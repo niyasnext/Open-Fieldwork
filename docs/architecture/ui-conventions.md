@@ -7,6 +7,8 @@ How screens in `apps/web` look and behave. What a particular screen must do is o
 
 - Colors, shadow and the sidebar width are CSS variables at the top of `apps/web/app/globals.css` (`--forest`, `--green`,
   `--mint`, `--lime`, `--canvas`, `--surface`, `--ink`, `--muted`, `--line`, `--red`). Use them instead of new values.
+- Text needs a contrast of at least 4.5:1. `--muted` reaches that on white and on the canvas; use `--muted-strong` on tinted
+  backgrounds, and `--red-text`, `--amber-text`, `--blue-text` or `--purple-text` for colored text.
 - The app uses the system's sans-serif font and [Lucide](https://lucide.dev) icons. It loads no fonts, scripts or images
   from other sites; only an installation with Google Maps switched on loads that one.
 - Shared classes and component styles live in `globals.css`. Tailwind CSS is available for small layout needs.
@@ -46,8 +48,6 @@ Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dat
 
 - Every control has a label, icon-only buttons have an `aria-label`, and everything works with the keyboard.
 - State is never shown by color alone; badges also carry a word.
-- Known gaps are listed in the [roadmap](../../ROADMAP.md): low contrast of grey text, and one page
-  title for all pages.
 
 ## Structure
 

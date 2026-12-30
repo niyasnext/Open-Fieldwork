@@ -10,7 +10,6 @@ What works today is in the [product overview](docs/product/overview.md).
 
 - **A second pair of eyes on security.** The [security model](docs/architecture/security.md) is documented and tested, but
   nobody outside the project has reviewed it yet.
-- **Accessibility.** Raise the contrast of grey text, give each page its own title.
 - **Browser tests** for the main path from request to payment. The API has broad integration tests; the web app has tests
   only for its helpers.
 
