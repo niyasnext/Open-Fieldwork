@@ -166,7 +166,7 @@ Every Clients and Properties level applies "for their assigned jobs" when the cl
 
 ## Database guard
 
-`User_permissions_check` guards `User.permissions`. Its current definition is in migration 098 (`202610190098_client_name_address`); a change to the keys or levels needs a new migration that replaces the check. It enforces:
+`User_permissions_check` guards `User.permissions`. Its current definition is in the [baseline](../architecture/database.md#the-baseline); a change to the keys or levels needs a new migration that replaces the check. It enforces:
 
 - settings on office users only;
 - an object with exactly the defined permission keys;

@@ -1,5 +1,6 @@
-// Runs the migration guards (tests/migrations/*.mjs): each one applies the migrations before the one it covers to a new,
-// throwaway database, fills it with rows, applies the migration and checks what it kept and what it refuses.
+// Runs the migration guards (tests/migrations/*.mjs): each one applies every migration to a new, throwaway database, fills
+// it with rows and checks what the database refuses. Two of them check the baseline itself: that it builds the same
+// database as the migrations of 0.1.0, and that a 0.1.0 database is upgraded safely.
 //
 //   pnpm test:migrations                  every guard
 //   pnpm test:migrations crews deposits   only the guards whose file name contains one of these words

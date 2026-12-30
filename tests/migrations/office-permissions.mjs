@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/office-permissions.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160018_office_permissions');
-assert.equal(target, 17, 'Expected migrations001–017 before 018');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,25 +61,27 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/office-permissions.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–017; populate two companies with administrator, office, field and inactive users plus sessions; snapshot; apply018; compare every original column and require NULL settings; then store presets and exercise invalid settings',
   migrationSha256: {},
   checks: [],
 };
+const menu = { clients: true, requests: true, quotes: true, jobs: true, invoices: true };
 const manager = {
   clients: 'DELETE',
   requests: 'DELETE',
   quotes: 'DELETE',
   jobs: 'DELETE',
   invoices: 'DELETE',
-  schedule: 'EDIT_ALL',
+  schedule: 'DELETE_ALL',
   timesheets: 'ALL',
+  expenses: 'ALL',
   showPricing: true,
   payments: true,
   jobCosting: true,
   reports: true,
   clientCommunications: true,
+  filesAndMedia: true,
+  notes: 'DELETE_ALL',
+  menu,
 };
 const crewLead = {
   ...manager,
@@ -100,11 +101,15 @@ const viewer = {
   invoices: 'VIEW',
   schedule: 'VIEW_ALL',
   timesheets: 'OWN',
+  expenses: 'OWN',
   showPricing: true,
   payments: false,
   jobCosting: false,
   reports: false,
   clientCommunications: false,
+  filesAndMedia: false,
+  notes: 'VIEW_ALL',
+  menu,
 };
 const json = (value) => quote(JSON.stringify(value));
 let created = false,
@@ -119,7 +124,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Permission fixture A','Asia/Kolkata'),('co-b','Permission fixture B','America/New_York');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role,active,"hourlyCostCents","createdAt") VALUES
@@ -131,34 +136,12 @@ try {
       ('office-other','co-b','office-other@example.invalid','Office other company','scrypt:fixture','OFFICE',true,0,'2026-10-01T04:34:00.000');
     INSERT INTO "Session" (id,"tokenHash","userId","expiresAt","createdAt") VALUES ('session-office','hash-office','office-a','2026-11-01T00:00:00.000','2026-10-01T05:00:00.000');
   `);
-  const tables = ['Company', 'User', 'Session'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  for (const table of tables) {
-    const keys = Object.keys(before[table][0]);
-    assert.deepEqual(
-      after[table].map((row) => Object.fromEntries(keys.map((key) => [key, row[key]]))),
-      before[table],
-      `${table}: original columns changed`,
-    );
-  }
-  assert.ok(
-    after.User.every((row) => row.permissions === null),
-    'No settings are backfilled; office users read as the manager preset',
+  assert.equal(
+    sql(`SELECT count(*) FROM "User" WHERE permissions IS NOT NULL;`),
+    '0',
+    'a user starts without settings; office users then read as the manager preset',
   );
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.originalSnapshotSha256 = sha(JSON.stringify(before));
-  evidence.checks.push(
-    'Every original column of companies, administrator/office/field/inactive users and a session is unchanged; every user starts with NULL settings',
-  );
+  evidence.checks.push('Every user starts without settings');
   sql(`UPDATE "User" SET permissions=${json(manager)} WHERE id='office-a';
     UPDATE "User" SET permissions=${json(crewLead)} WHERE id='office-b';
     UPDATE "User" SET permissions=${json(viewer)} WHERE id='office-other';
@@ -186,7 +169,7 @@ try {
   const { reports: _reports, ...missing } = crewLead;
   reject('every key is present', set('office-b', missing));
   reject('unknown keys are refused', set('office-b', { ...crewLead, sms: true }));
-  reject('record levels use the vocabulary', set('office-b', { ...crewLead, quotes: 'NONE' }));
+  reject('record levels use the vocabulary', set('office-b', { ...crewLead, quotes: 'OWN' }));
   reject('schedule scope uses the vocabulary', set('office-b', { ...crewLead, schedule: 'OWN' }));
   reject('switches are booleans', set('office-b', { ...crewLead, reports: 'false' }));
   reject('editing quotes needs pricing', set('office-b', { ...viewer, quotes: 'EDIT', showPricing: false }));
@@ -234,6 +217,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Permission migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Permission rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

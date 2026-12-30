@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/deposits.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160015_deposits');
-assert.equal(target, 14, 'Expected migrations001–014 before 015');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/deposits.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–014; populate two companies with quotes (draft, approved, converted), invoices (draft, partly paid with payments, paid, voided) and payments; snapshot; apply015; compare every original column; then exercise a percentage deposit requirement, quote and client deposits, application, release on void, re-application and a deposit void, and invalid mutations',
   migrationSha256: {},
   checks: [],
 };
@@ -80,8 +76,9 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
-  sql(`
+  migrations.forEach(apply);
+  // These rows start in a later state, which the triggers refuse; they rest during this one statement.
+  sql(`SET session_replication_role = replica;
     BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Deposit fixture A','Asia/Kolkata'),('co-b','Deposit fixture B','America/New_York');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A','2026-10-15T06:59:59.123'),('client-a2','co-a','Client A2','2026-10-15T06:59:59.123'),('client-b','co-b','Client B','2026-10-15T05:59:59.789');
@@ -104,39 +101,16 @@ try {
       ('pay-paid','co-a','inv-paid',3000,'CHECK','historical-paid','2026-10-14T08:00:00.000');
     COMMIT;
   `);
-  const tables = ['Company', 'Client', 'Quote', 'QuoteLineItem', 'Invoice', 'Payment'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  for (const table of tables) {
-    const keys = Object.keys(before[table][0]);
-    assert.deepEqual(
-      after[table].map((row) => Object.fromEntries(keys.map((key) => [key, row[key]]))),
-      before[table],
-      `${table}: original columns changed`,
-    );
-  }
+  const rows = (table) => data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM ${identifier(table)} t;`);
   assert.ok(
-    after.Quote.every((row) => row.depositKind === 'NONE' && row.depositValue === 0 && row.depositCents === 0),
-    'Existing quotes require no deposit',
+    rows('Quote').every((row) => row.depositKind === 'NONE' && row.depositValue === 0 && row.depositCents === 0),
+    'A quote requires no deposit by default',
   );
   assert.ok(
-    after.Invoice.every((row) => row.depositCents === 0),
-    'Existing invoices have no applied deposits',
+    rows('Invoice').every((row) => row.depositCents === 0),
+    'An invoice starts without applied deposits',
   );
-  assert.equal(sql('SELECT count(*) FROM "Deposit";'), '0');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.originalSnapshotSha256 = sha(JSON.stringify(before));
-  evidence.checks.push(
-    'Every original column of companies, clients, quotes, items, invoices (draft, partly paid, paid, voided) and payments is unchanged; existing quotes require no deposit and no invoice has applied deposits',
-  );
+  evidence.checks.push('A quote starts without a required deposit and an invoice without applied deposits');
   // A 25% requirement on the approved 200.00 quote, a quote deposit and a client deposit, then application and void.
   sql(`UPDATE "Quote" SET "depositKind"='PERCENT',"depositValue"=2500,"depositCents"=5000 WHERE id='q-approved';`);
   sql(`INSERT INTO "Deposit" (id,"companyId","clientId","quoteId","amountCents",method,reference,"receivedAt","idempotencyKey") VALUES
@@ -303,9 +277,7 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Deposit migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Deposit rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else
-  console.log(
-    'PASS: existing rows preserved; deposit, application and paid-amount invariants enforced; disposable database cleanup verified.',
-  );
+  console.log('PASS: deposit, application and paid-amount invariants enforced; disposable database cleanup verified.');

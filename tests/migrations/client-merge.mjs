@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/client-merge.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180070_client_merge');
-assert.equal(target, 69, 'Expected migrations 001–069 before 070');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/client-merge.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–069; populate a secondary client with a property, request, approved quote (accepted version) with a deposit, job, chemical treatment, notes (one deleted), a file and a contact; apply 070; compare rows, guard bodies and keys; try unsanctioned moves; merge in one transaction; try a later move',
   migrationSha256: {},
   checks: [],
 };
@@ -118,7 +114,6 @@ const moved = [
   'Attachment',
   'ClientContact',
 ];
-const inserted = `BEGIN\n  -- A sanctioned client merge moves the row with nothing else changed.\n  IF TG_OP = 'UPDATE' AND "fieldwork_client_merge_move"(to_jsonb(OLD), to_jsonb(NEW)) THEN RETURN NEW; END IF;`;
 let created = false,
   failure;
 try {
@@ -131,7 +126,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-18T07:00:00.000'";
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Merge fixture','Asia/Kolkata');
@@ -161,48 +156,19 @@ try {
           data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.id),'[]') FROM ${identifier(table)} t;`),
         ]),
     );
-  const definitions = () =>
-    Object.fromEntries(
-      guards.map((name) => [
-        name,
-        sql(
-          `SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = ${quote(name)};`,
-        ),
-      ]),
-    );
-  const keys = () =>
-    data(
-      `SELECT jsonb_object_agg(conname, jsonb_build_array(condeferrable, condeferred, pg_get_constraintdef(oid))) FROM pg_constraint WHERE contype = 'f' AND connamespace = 'public'::regnamespace;`,
-    );
-  const before = { rows: snapshot(), definitions: definitions(), keys: keys() };
-  apply(migrations[target]);
-  assert.deepEqual(snapshot(), before.rows, 'Migration 070 changes no row');
-  const after = definitions();
+  const before = snapshot();
   for (const name of guards) {
-    assert.equal(
-      (after[name].match(/fieldwork_client_merge_move/g) ?? []).length,
-      1,
-      `${name} checks for a merge once`,
+    const definition = sql(
+      `SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = ${quote(name)};`,
     );
-    assert.equal(after[name].replace(inserted, 'BEGIN'), before.definitions[name], `${name} is otherwise unchanged`);
+    assert.equal((definition.match(/fieldwork_client_merge_move/g) ?? []).length, 1, `${name} checks for a merge once`);
   }
-  const keysAfter = keys();
-  for (const [name, [deferrable, initially, definition]] of Object.entries(keysAfter)) {
-    assert.equal(
-      definition,
-      before.keys[name][2] + (deferred.includes(name) ? ' DEFERRABLE' : ''),
-      `${name} definition unchanged`,
-    );
-    assert.deepEqual(
-      [deferrable, initially],
-      deferred.includes(name) ? [true, false] : before.keys[name].slice(0, 2),
-      `${name} deferrability`,
-    );
-  }
-  assert.equal(Object.keys(keysAfter).length, Object.keys(before.keys).length);
-  evidence.preservedRows = Object.fromEntries(Object.entries(before.rows).map(([table, list]) => [table, list.length]));
+  const keys = data(
+    `SELECT jsonb_object_agg(conname, jsonb_build_array(condeferrable, condeferred)) FROM pg_constraint WHERE contype = 'f' AND connamespace = 'public'::regnamespace;`,
+  );
+  for (const name of deferred) assert.deepEqual(keys[name], [true, false], `${name} deferrability`);
   evidence.checks.push(
-    `No row changes; each of the ${guards.length} guards gains only the merge check after its BEGIN; ${deferred.length} composite client keys become deferrable (initially immediate) and every other foreign key is unchanged`,
+    `Each of the ${guards.length} guards checks for a merge; the ${deferred.length} composite client keys are deferrable (initially immediate)`,
   );
   const rejected = [];
   const reject = (label, statement, expected) => {
@@ -268,16 +234,14 @@ try {
     `${marker('client-s>client-p')} UPDATE "Note" SET "clientId"='client-p' WHERE id='note-s';`,
     /Note_owner_fixed/,
   );
-  assert.deepEqual(snapshot(), before.rows, 'nothing changed for the rejected moves');
+  assert.deepEqual(snapshot(), before, 'nothing changed for the rejected moves');
   sql(`BEGIN; ${marker('client-s>client-p')} SET CONSTRAINTS ALL DEFERRED;
     ${moved.map((table) => `UPDATE ${identifier(table)} SET "clientId"='client-p' WHERE "clientId"='client-s' AND "companyId"='co-a';`).join('\n    ')}
     DELETE FROM "Client" WHERE id='client-s';
     COMMIT;`);
   const merged = snapshot();
   for (const table of moved) {
-    const expected = before.rows[table].map((row) =>
-      row.clientId === 'client-s' ? { ...row, clientId: 'client-p' } : row,
-    );
+    const expected = before[table].map((row) => (row.clientId === 'client-s' ? { ...row, clientId: 'client-p' } : row));
     assert.deepEqual(merged[table], expected, `${table}: only the client changed`);
   }
   assert.deepEqual(
@@ -286,7 +250,7 @@ try {
   );
   evidence.mergedRows = Object.fromEntries(
     moved
-      .map((table) => [table, before.rows[table].filter((row) => row.clientId === 'client-s').length])
+      .map((table) => [table, before[table].filter((row) => row.clientId === 'client-s').length])
       .filter(([, count]) => count > 0),
   );
   evidence.checks.push(
@@ -333,6 +297,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Client merge migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Client merge rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

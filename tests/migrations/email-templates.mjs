@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/email-templates.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180085_email_templates');
-assert.equal(target, 84, 'Expected migrations 001–084 before 085');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/email-templates.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–084; populate two companies with administrators; apply 085; check no template exists and companies and users are unchanged; store a quote and an invoice template; try invalid kinds, subjects, messages, editors and duplicates',
   migrationSha256: {},
   checks: [],
 };
@@ -80,23 +76,11 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Templates fixture A','Asia/Kolkata'),('co-b','Templates fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','templates-a@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','templates-b@example.invalid','Admin B','x','ADMIN');
     COMMIT;`);
-  const rows = () =>
-    data(
-      `SELECT jsonb_build_object('companies', (SELECT jsonb_agg(jsonb_build_object('id', id, 'name', name) ORDER BY id) FROM "Company"), 'users', (SELECT jsonb_agg(jsonb_build_object('id', id, 'companyId', "companyId", 'role', role) ORDER BY id) FROM "User"));`,
-    );
-  const before = rows();
-  apply(migrations[target]);
-  assert.deepEqual(rows(), before, 'Migration 085 changes no company or user');
-  assert.equal(sql(`SELECT count(*) FROM "EmailTemplate";`), '0');
-  evidence.preservedRows = { Company: before.companies.length, User: before.users.length };
-  evidence.checks.push(
-    'Companies and users are unchanged and no template exists, so every company keeps the built-in messages',
-  );
   const row = (values = {}) => {
     const item = {
       companyId: 'co-a',
@@ -136,7 +120,7 @@ try {
   };
   reject(
     'an unknown kind',
-    row({ companyId: 'co-b', kind: 'RECEIPT', updatedById: 'u-b' }),
+    row({ companyId: 'co-b', kind: 'NEWSLETTER', updatedById: 'u-b' }),
     /EmailTemplate_content_check/,
   );
   reject(
@@ -205,6 +189,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Email templates migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Email templates rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

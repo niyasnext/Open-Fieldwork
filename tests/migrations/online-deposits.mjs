@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/online-deposits.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610200107_online_deposits');
-assert.equal(target, 106, 'Expected migrations 001–106 before 107');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/online-deposits.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–106; store invoice online payments (pending, paid, review, failed); apply 107; compare; store quote deposit online payments (pending, paid with its card deposit, review); then try the targets, links and changes the database refuses',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const row = (id, extra = {}) => {
     const values = {
       id,
@@ -126,26 +122,6 @@ try {
     UPDATE "Quote" SET status='AWAITING_RESPONSE';
     UPDATE "Quote" SET status='APPROVED';
     COMMIT;`);
-  const snapshot = () =>
-    data(
-      `SELECT jsonb_build_object('online', (SELECT jsonb_agg(to_jsonb(o) - 'quoteId' - 'depositId' ORDER BY id) FROM "OnlinePayment" o), 'payments', (SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM "Payment" p), 'quotes', (SELECT jsonb_agg(to_jsonb(q) ORDER BY id) FROM "Quote" q));`,
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 107 changes no stored online payment, payment or quote');
-  assert.equal(
-    sql(`SELECT count(*) FROM "OnlinePayment" WHERE "quoteId" IS NOT NULL OR "depositId" IS NOT NULL;`),
-    '0',
-  );
-  evidence.preservedRows = {
-    OnlinePayment: before.online.length,
-    Payment: before.payments.length,
-    Quote: before.quotes.length,
-  };
-  evidence.checks.push(
-    'Migration 107 keeps every stored online payment (pending, paid, review, failed), payment and quote unchanged; every existing online payment stays an invoice payment',
-  );
   const quoteRow = (id, extra = {}) => row(id, { invoiceId: null, quoteId: 'q-a', amountCents: 5000, ...extra });
   sql(`BEGIN;
     ${quoteRow('qp-pending')}
@@ -281,6 +257,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Online deposits migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Online deposits rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

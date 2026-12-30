@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/note-attachments.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170057_note_attachments');
-assert.equal(target, 56, 'Expected migrations 001–056 before 057');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/note-attachments.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–056; populate two companies with a client, job, notes, a job file and a client file; snapshot; apply 057; compare; then attach files to notes and exercise the rules',
   migrationSha256: {},
   checks: [],
 };
@@ -81,30 +77,18 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Note files fixture A','Asia/Kolkata'),('co-b','Note files fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','note-files-a@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','note-files-b@example.invalid','Admin B','x','ADMIN');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A',${at}),('client-b','co-b','Client B',${at});
     INSERT INTO "Job" (id,"companyId",number,"clientId",title,"subtotalCents","taxCents","totalCents","updatedAt") VALUES ('job-a','co-a',1,'client-a','Hedges',0,0,0,${at});
-    INSERT INTO "Note" (id,"companyId","clientId","authorId",body) VALUES ('n-client','co-a','client-a','u-a','Gate photo'),('n-other','co-b','client-b','u-b','Other company');
-    INSERT INTO "Note" (id,"companyId","jobId","authorId",body) VALUES ('n-job','co-a','job-a','u-a','Site plan');
+    INSERT INTO "Note" (id,"companyId","clientId","authorId",body,linked) VALUES ('n-client','co-a','client-a','u-a','Gate photo',false),('n-other','co-b','client-b','u-b','Other company',false);
+    INSERT INTO "Note" (id,"companyId","jobId","authorId",body,linked) VALUES ('n-job','co-a','job-a','u-a','Site plan',false);
     INSERT INTO "Note" (id,"companyId","clientId","authorId",body,"deletedAt","deletedById") VALUES ('n-deleted','co-a','client-a','u-a','Removed',${at},'u-a');
     INSERT INTO "Attachment" (id,"companyId","jobId","uploadedById","fileName","contentType",size,"objectKey",status,"completedAt") VALUES ('f-job','co-a','job-a','u-a','plan.pdf','application/pdf',1200,'co-a/job-a/1','READY',${at});
     INSERT INTO "Attachment" (id,"companyId","clientId","uploadedById","fileName","contentType",size,"objectKey",status) VALUES ('f-client','co-a','client-a','u-a','gate.png','image/png',800,'co-a/clients/client-a/1','PENDING');
     COMMIT;`);
-  const snapshot = () =>
-    data(`SELECT coalesce(jsonb_agg(to_jsonb(t) - 'noteId' ORDER BY id),'[]') FROM "Attachment" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 057 changes no existing file');
-  assert.deepEqual(data(`SELECT jsonb_agg(jsonb_build_array(id, "noteId") ORDER BY id) FROM "Attachment";`), [
-    ['f-client', null],
-    ['f-job', null],
-  ]);
-  evidence.preservedRows = { Attachment: before.length };
-  evidence.checks.push('Existing job and client files are unchanged and belong to no note');
   sql(`INSERT INTO "Attachment" (id,"companyId","noteId","uploadedById","fileName","contentType",size,"objectKey") VALUES ('f-note-client','co-a','n-client','u-a','gate.jpg','image/jpeg',900,'co-a/notes/n-client/1'),('f-note-job','co-a','n-job','u-a','site.pdf','application/pdf',1500,'co-a/notes/n-job/1');
     UPDATE "Attachment" SET status='READY', "completedAt"=${at} WHERE id='f-note-client';`);
   assert.deepEqual(
@@ -206,6 +190,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Note attachments migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Note attachments rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

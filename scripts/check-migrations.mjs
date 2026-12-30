@@ -8,14 +8,33 @@
 //   migration.sql, in strictly increasing order, and migration_lock.toml names postgresql.
 // - With --base (CI passes the pull request base): no migration that existed at that revision was
 //   changed, renamed or deleted since; only new folders may appear.
+// - One exception, once: the baseline replaces the 113 migrations of 0.1.0. They may only be deleted all together, in
+//   the change that adds the baseline. The baseline and the list of the migrations it replaces never change after that.
 // - No migration file runs "prisma db push" style resets (DROP SCHEMA public) or drops the Prisma history table.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATIONS = 'packages/database/prisma/migrations';
+const BASELINE = '202612310114_baseline';
+const REPLACED = 'packages/database/migrations-0.1.0.json';
+const FIXED = {
+  [`${MIGRATIONS}/${BASELINE}/migration.sql`]: 'aa0ca3f88b864184ee207d1d414ea321c05459c16e8e67a8f5da358200336298',
+  [REPLACED]: '022bd57ad1ae8c596677f6a4fa96e6a91f698b5ba6c214057cadcb65bbd04c0b',
+};
+
+/** Leaves out the deletions of the one allowed replacement: all migrations of 0.1.0, and the baseline added. */
+function withoutReplacement(changed, added) {
+  const replaced = new Set(
+    JSON.parse(readFileSync(resolve(root, REPLACED), 'utf8')).map((name) => `${MIGRATIONS}/${name}/migration.sql`),
+  );
+  const allowed = ({ status, path }) => status === 'D' && replaced.has(path);
+  if (!added.includes(BASELINE) || changed.filter(allowed).length !== replaced.size) return changed;
+  return changed.filter((row) => !allowed(row));
+}
 
 export function checkMigrations({ dir = resolve(root, MIGRATIONS), changed = [], added = [] } = {}) {
   const problems = [];
@@ -49,7 +68,13 @@ export function checkMigrations({ dir = resolve(root, MIGRATIONS), changed = [],
   const lock = resolve(dir, 'migration_lock.toml');
   if (!existsSync(lock) || !/provider\s*=\s*"postgresql"/.test(readFileSync(lock, 'utf8')))
     problems.push('migration_lock.toml must name provider = "postgresql"');
-  for (const { status, path } of changed)
+  for (const [path, sha256] of Object.entries(FIXED)) {
+    const file = resolve(root, path);
+    const text = existsSync(file) ? readFileSync(file, 'utf8').replaceAll('\r\n', '\n') : '';
+    if (createHash('sha256').update(text).digest('hex') !== sha256)
+      problems.push(`${path}: changed or missing; the baseline and what it replaces never change (add a migration)`);
+  }
+  for (const { status, path } of withoutReplacement(changed, added))
     problems.push(
       `${path}: ${status === 'D' ? 'deleted' : status.startsWith('R') ? 'renamed' : 'changed'} after it existed; applied migrations are never edited (add a corrective migration)`,
     );

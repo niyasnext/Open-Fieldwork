@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/attachment-file-types.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180065_attachment_file_types');
-assert.equal(target, 64, 'Expected migrations 001–064 before 065');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/attachment-file-types.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–064; populate job and client files of the four old types, one at the old 20 MiB limit; apply 065; compare; store every newly allowed type and a 500 MB video; then try invalid files',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-18T07:00:00.000'";
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','File types fixture','Asia/Kolkata');
@@ -93,14 +89,6 @@ try {
       ('file-webp','co-a','job-a',NULL,'u-a','deck.webp','image/webp',1024,'co-a/job-a/webp','PENDING',${at},NULL),
       ('file-pdf','co-a',NULL,'client-a','u-a','survey.pdf','application/pdf',4096,'co-a/client-a/pdf','READY',${at},${at});
     COMMIT;`);
-  const snapshot = () => data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM "Attachment" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 065 changes no stored file');
-  evidence.preservedRows = { Attachment: before.length };
-  evidence.checks.push('Stored JPEG, PNG (at the old 20 MiB limit), WebP and PDF files are unchanged');
-  // The new types and the new limit can be stored.
   const types = [
     'image/gif',
     'image/avif',
@@ -127,7 +115,7 @@ try {
   );
   assert.equal(sql(`SELECT count(*) FROM "Attachment" WHERE id LIKE 'new-%';`), String(types.length));
   assert.equal(sql(`SELECT size FROM "Attachment" WHERE "contentType"='video/mp4';`), '500000000');
-  evidence.checks.push(`${types.length} newly allowed types store, and a 500 MB video`);
+  evidence.checks.push(`${types.length} other types store, and a 500 MB video`);
   const rejected = [];
   const reject = (label, constraint, statement) => {
     let output;
@@ -187,6 +175,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Attachment file types migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Attachment file types rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

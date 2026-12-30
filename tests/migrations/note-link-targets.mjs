@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/note-link-targets.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180066_note_link_targets');
-assert.equal(target, 65, 'Expected migrations 001–065 before 066');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/note-link-targets.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–065; populate linked and unlinked notes on a client, request, quote, job and invoice; apply 066; compare; store chosen places; then try invalid places',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-18T07:00:00.000'";
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Note links fixture','Asia/Kolkata');
@@ -90,37 +86,18 @@ try {
     INSERT INTO "Quote" (id,"companyId",number,"clientId",title,"subtotalCents","taxCents","totalCents","updatedAt") VALUES ('q-a','co-a',1,'client-a','Hedges',0,0,0,${at});
     INSERT INTO "Job" (id,"companyId",number,"clientId",title,"subtotalCents","taxCents","totalCents","updatedAt") VALUES ('job-a','co-a',1,'client-a','Hedges',0,0,0,${at});
     INSERT INTO "Invoice" (id,"companyId",number,"clientId",title,status,"taxBps","subtotalCents","discountCents","taxCents","totalCents","updatedAt") VALUES ('i-a','co-a',1,'client-a','Hedges','DRAFT',0,4500,0,0,4500,${at});
-    INSERT INTO "Note" (id,"companyId","clientId","requestId","quoteId","jobId","invoiceId","authorId",body,linked,"createdAt") VALUES
-      ('n-client','co-a','client-a',NULL,NULL,NULL,NULL,'u-a','Prefers mornings',true,${at}),
-      ('n-client-off','co-a','client-a',NULL,NULL,NULL,NULL,'u-a','Office only',false,${at}),
-      ('n-request','co-a',NULL,'req-a',NULL,NULL,NULL,'u-a','Side gate',true,${at}),
-      ('n-quote','co-a',NULL,NULL,'q-a',NULL,NULL,'u-a','Price held',true,${at}),
-      ('n-quote-off','co-a',NULL,NULL,'q-a',NULL,NULL,'u-a','Margin note',false,${at}),
-      ('n-job','co-a',NULL,NULL,NULL,'job-a',NULL,'u-a','Gate code 2468',true,${at}),
-      ('n-invoice','co-a',NULL,NULL,NULL,NULL,'i-a','u-a','Paid by cheque',true,${at}),
-      ('n-invoice-off','co-a',NULL,NULL,NULL,NULL,'i-a','u-a','Internal',false,${at}),
-      ('n-deleted','co-a','client-a',NULL,NULL,NULL,NULL,'u-a','Old gate code',true,${at});
+    INSERT INTO "Note" (id,"companyId","clientId","requestId","quoteId","jobId","invoiceId","authorId",body,linked,"linkedTo","createdAt") VALUES
+      ('n-client','co-a','client-a',NULL,NULL,NULL,NULL,'u-a','Prefers mornings',true,ARRAY['REQUEST','QUOTE','JOB','INVOICE'],${at}),
+      ('n-client-off','co-a','client-a',NULL,NULL,NULL,NULL,'u-a','Office only',false,'{}',${at}),
+      ('n-request','co-a',NULL,'req-a',NULL,NULL,NULL,'u-a','Side gate',true,ARRAY['QUOTE','JOB','INVOICE'],${at}),
+      ('n-quote','co-a',NULL,NULL,'q-a',NULL,NULL,'u-a','Price held',true,ARRAY['JOB','INVOICE'],${at}),
+      ('n-quote-off','co-a',NULL,NULL,'q-a',NULL,NULL,'u-a','Margin note',false,'{}',${at}),
+      ('n-job','co-a',NULL,NULL,NULL,'job-a',NULL,'u-a','Gate code 2468',true,ARRAY['INVOICE'],${at}),
+      ('n-invoice','co-a',NULL,NULL,NULL,NULL,'i-a','u-a','Paid by cheque',true,'{}',${at}),
+      ('n-invoice-off','co-a',NULL,NULL,NULL,NULL,'i-a','u-a','Internal',false,'{}',${at}),
+      ('n-deleted','co-a','client-a',NULL,NULL,NULL,NULL,'u-a','Old gate code',true,ARRAY['JOB'],${at});
     UPDATE "Note" SET "deletedAt"=${at}, "deletedById"='u-a' WHERE id='n-deleted';
     COMMIT;`);
-  const snapshot = () => data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM "Note" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  const places = {
-    'n-client': ['REQUEST', 'QUOTE', 'JOB', 'INVOICE'],
-    'n-request': ['QUOTE', 'JOB', 'INVOICE'],
-    'n-quote': ['JOB', 'INVOICE'],
-    'n-job': ['INVOICE'],
-  };
-  assert.deepEqual(
-    after,
-    before.map((row) => ({ ...row, linkedTo: places[row.id] ?? [] })),
-    'Linked notes get every later place; unlinked and invoice notes none; nothing else changes',
-  );
-  evidence.preservedRows = { Note: before.length };
-  evidence.checks.push(
-    'Every linked note gets every later place (client 4, request 3, quote 2, job 1); unlinked, invoice and deleted notes get none (a deleted note no longer changes, Note_deleted_fixed); every other value is unchanged',
-  );
   sql(`UPDATE "Note" SET "linkedTo"=ARRAY['QUOTE','JOB'] WHERE id='n-client';
     UPDATE "Note" SET "linkedTo"=ARRAY['INVOICE'] WHERE id='n-quote';
     UPDATE "Note" SET "linkedTo"='{}', linked=false WHERE id='n-request';`);
@@ -199,6 +176,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Note link targets migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Note link targets rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

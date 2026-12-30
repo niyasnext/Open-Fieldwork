@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/note-mentions.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180079_note_mentions');
-assert.equal(target, 78, 'Expected migrations 001–078 before 079');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/note-mentions.mjs',
-  migration: migrations[target],
-  method:
-    "Apply 001–078; populate two companies with users, clients and notes; apply 079; check the notes are unchanged; store mentions (one through @admins, one read); attempt a repeated mention, another company's user, note or mentioner, and a read time before the mention; check deleting a note removes its mentions; drop the exact disposable database",
   migrationSha256: {},
   checks: [],
 };
@@ -80,19 +76,13 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Mentions fixture','Asia/Kolkata'),('co-b','Other fixture','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('user-a','co-a','mentions-a@example.invalid','Admin A','x','ADMIN'),('user-a2','co-a','mentions-a2@example.invalid','Office A','x','OFFICE'),('user-b','co-b','mentions-b@example.invalid','Admin B','x','ADMIN');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A','2026-10-18T07:00:00.000'),('client-b','co-b','Client B','2026-10-18T07:00:00.000');
     INSERT INTO "Note" (id,"companyId","clientId","authorId",body,linked,"linkedTo") VALUES ('note-a','co-a','client-a','user-a','Gate code changed',false,ARRAY[]::text[]),('note-a2','co-a','client-a','user-a','Second',false,ARRAY[]::text[]),('note-b','co-b','client-b','user-b','Other company',false,ARRAY[]::text[]);
     COMMIT;`);
-  const notes = () => data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM "Note" t;`);
-  const before = notes();
-  apply(migrations[target]);
-  assert.deepEqual(notes(), before, 'Migration 079 changes no note');
-  evidence.preservedRows = { Note: before.length };
-  evidence.checks.push('Notes are unchanged; the mention table starts empty');
   const mention = (id, values = {}) => {
     const row = {
       id,
@@ -174,6 +164,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Note mentions migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Note mentions rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

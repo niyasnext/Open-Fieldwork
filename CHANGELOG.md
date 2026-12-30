@@ -19,6 +19,13 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ### Changed
 
+- A single baseline replaces the 113 database migrations of 0.1.0. A complete 0.1.0 installation upgrades
+  with the usual command and keeps all its data:
+  1. Back up the database and the files ([how](docs/operations/backup-and-restore.md)), and keep a copy of `.env`.
+  2. Upgrade as always ([steps](docs/operations/upgrades.md#from-010)). The migration step recognizes 0.1.0 and only
+     records the baseline.
+  3. A database with only some of the 113 migrations, or with one that failed, is refused before anything changes.
+     Upgrade it to 0.1.0 first.
 - Grey and colored text has more contrast on every screen.
 - Table headers and the questions of public request forms are connected to their cells and fields for screen readers.
 - The history of a request from a public form says "Submitted online".

@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/password-reset.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610190096_password_reset');
-assert.equal(target, 95, 'Expected migrations 001–095 before 096');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/password-reset.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–095; store two companies with administrators and field users; apply 096; store self-service and administrator requests, then attempt forbidden rows, links and changes in this disposable database.',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(text);
     evidence.migrationSha256[name] = sha(text);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Reset fixture A','Asia/Kolkata'),('co-b','Reset fixture B','Asia/Dubai');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES
@@ -88,11 +84,6 @@ try {
       ('spare-a','co-a','spare-a@example.invalid','Spare admin A','x','ADMIN'),('leaver-a','co-a','leaver-a@example.invalid','Leaver A','x','FIELD'),
       ('admin-b','co-b','admin-b@example.invalid','Admin B','x','ADMIN');
     COMMIT;`);
-  const usersBefore = sql(`SELECT count(*) FROM "User";`);
-  apply(migrations[target]);
-  assert.equal(sql(`SELECT count(*) FROM "User";`), usersBefore, 'Migration 096 keeps every user');
-  assert.equal(sql(`SELECT count(*) FROM "PasswordReset";`), '0', 'and creates no reset request');
-  evidence.checks.push('Every user kept; no reset request created by the upgrade');
   const hex = 'a'.repeat(64),
     hex2 = 'b'.repeat(64);
   sql(`INSERT INTO "PasswordReset" (id,"companyId","userId","requestedAt","expiresAt") VALUES ('r-self','co-a','field-a',now(),now() + interval '1 hour');
@@ -251,6 +242,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Password reset migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Password reset rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

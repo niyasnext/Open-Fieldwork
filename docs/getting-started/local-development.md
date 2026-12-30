@@ -84,7 +84,7 @@ forwarded address of port 3100, and `S3_PUBLIC_ENDPOINT` to that of port 59000. 
 | `pnpm typecheck`, `pnpm test`      | Only the types, or only the unit tests                                |
 | `pnpm test:integration`            | The API against a real database, file storage and mail server (below) |
 | `pnpm test:e2e`                    | The main path through the screens, in a real browser (below)          |
-| `pnpm test:migrations`             | Every migration against a database that already has data (below)      |
+| `pnpm test:migrations`             | The rules inside the database and the upgrade from 0.1.0 (below)      |
 | `pnpm db:migrate`                  | Applies new migrations, for example after pulling changes             |
 | `pnpm infra:up`, `pnpm infra:down` | Starts or stops the services in Docker                                |
 
@@ -125,8 +125,8 @@ pnpm test:e2e
 They use the database `open_fieldwork_e2e`, which is emptied at the start of each run. A failed test leaves a trace, a
 screenshot and the logs of both servers in `test-results/`.
 
-**Migration guards** apply the migrations up to a certain point to a new database, add data, apply the next migration
-and check what became of the data:
+**Migration guards** apply every migration to a new database, add data and check what the database refuses. Two of them
+compare the baseline with the 113 migrations of 0.1.0 and run the upgrade from 0.1.0; they need the git tag `v0.1.0`:
 
 ```bash
 pnpm test:migrations

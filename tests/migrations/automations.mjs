@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/automations.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170043_automations');
-assert.equal(target, 42, 'Expected migrations001–042 before 043');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/automations.mjs',
-  migration: migrations[target],
-  method:
-    "Apply001–042; populate two companies with users and tags; snapshot; apply043; compare; create rules for each action and a run; then exercise titles, event pairs, timing and days, the condition count, each action's own fields, archiving for quotes only, company scope for tags, authors and runs, run outcomes, details and trigger order, one run per rule, record and event, and that runs only gain their outbox link once",
   migrationSha256: {},
   checks: [],
 };
@@ -81,26 +77,12 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Automation fixture A','Asia/Kolkata'),('co-b','Automation fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','a@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','b@example.invalid','Admin B','x','ADMIN');
     INSERT INTO "Tag" (id,"companyId",name,"normalizedName") VALUES ('tag-a','co-a','VIP','vip'),('tag-b','co-b','VIP','vip');
     COMMIT;`);
-  const tables = ['Tag'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 043 changes no existing values');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push('Existing tags are unchanged');
   const rule = (id, fields = {}) => {
     const row = {
       companyId: 'co-a',
@@ -259,6 +241,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Automation migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Automation rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

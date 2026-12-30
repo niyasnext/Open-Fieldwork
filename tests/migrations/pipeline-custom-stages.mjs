@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/pipeline-custom-stages.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180081_pipeline_custom_stages');
-assert.equal(target, 80, 'Expected migrations 001–080 before 081');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/pipeline-custom-stages.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–080; populate two companies with users, clients, requests and quotes; apply 081; check the requests and quotes are unchanged; store custom stages and placements; attempt bad sections, built-in stages, names and positions, a 26th stage, a duplicate order, cross-company stages, records and placers, two targets or none, and an unknown built-in stage; swap two positions in one transaction; check deleting a stage or a request removes its placements; drop the exact disposable database',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-18T07:00:00.000'";
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Stages fixture A','Asia/Kolkata'),('co-b','Stages fixture B','Asia/Kolkata');
@@ -89,15 +85,6 @@ try {
     INSERT INTO "ServiceRequest" (id,"companyId","clientId",title,"updatedAt") VALUES ('req-a','co-a','client-a','Hedge trim',${at}),('req-b','co-b','client-b','Other',${at});
     INSERT INTO "Quote" (id,"companyId",number,"clientId",title,"subtotalCents","taxCents","totalCents","updatedAt") VALUES ('q-a','co-a',1,'client-a','Patio',0,0,0,${at}),('q-a2','co-a',2,'client-a','Deck',0,0,0,${at}),('q-b','co-b',1,'client-b','Other',0,0,0,${at});
     COMMIT;`);
-  const records = () =>
-    data(
-      `SELECT jsonb_build_object('requests', (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM "ServiceRequest" r), 'quotes', (SELECT jsonb_agg(to_jsonb(q) ORDER BY id) FROM "Quote" q));`,
-    );
-  const before = records();
-  apply(migrations[target]);
-  assert.deepEqual(records(), before, 'Migration 081 changes no request or quote');
-  evidence.preservedRows = { ServiceRequest: before.requests.length, Quote: before.quotes.length };
-  evidence.checks.push('Requests and quotes are unchanged; the stage and placement tables start empty');
   const stage = (id, values = {}) => {
     const row = {
       id,
@@ -241,6 +228,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Pipeline custom stages migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Pipeline custom stages rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

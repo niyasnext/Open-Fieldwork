@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/invoicing.mjs
-// Confined to one uniquely named disposable local database; never migrates the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -20,9 +21,8 @@ assert.match(database, exactName);
 assert.ok(database.length <= 63);
 const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
-  .filter((name) => /^20261015000[1-9]_/.test(name))
+  .filter((name) => /^\d{12}_/.test(name))
   .sort();
-assert.equal(migrations.length, 9, 'Expected migrations001–009');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -61,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/invoicing.mjs',
-  migration: migrations.at(-1),
-  method:
-    'Apply001–008, populate historical job/visit/invoice/reservation records across two companies, snapshot every original column, apply009 and verify preservation without historical enrollment',
   database,
   status: 'RUNNING',
   cleanup: 'PENDING',
@@ -82,8 +79,10 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, 8).forEach(apply);
+  migrations.forEach(apply);
   sql(`
+    -- These rows start in a later state, which the triggers refuse; they rest during this one statement.
+    SET session_replication_role = replica;
     INSERT INTO "Company" ("id","name","timeZone") VALUES ('legacy-a','Fixture A','America/New_York'),('legacy-b','Fixture B','Asia/Kolkata');
     INSERT INTO "Client" ("id","companyId","name","updatedAt") VALUES ('client-a','legacy-a','Client A','2024-03-10T06:59:59.123'),('client-b','legacy-b','Client B','2024-11-03T05:59:59.789');
     INSERT INTO "Job" ("id","companyId","number","clientId","title","status","recurringRule","billingBasis","subtotalCents","taxCents","totalCents","completedAt","updatedAt") VALUES
@@ -95,35 +94,12 @@ try {
     INSERT INTO "Invoice" ("id","companyId","number","clientId","jobId","title","status","billingBasis","billingKey","billingFingerprint","periodStart","periodEnd","subtotalCents","taxCents","totalCents","paidCents","dueAt","issuedAt","updatedAt") VALUES
       ('invoice-a','legacy-a',1,'client-a','job-a','Historical partial invoice','PARTIALLY_PAID','PER_VISIT','cycle:legacy-a','legacy-fingerprint-a',null,null,10000,0,10000,2500,'2024-03-31T04:00:00.123','2024-03-10T07:30:00.789','2024-03-11T07:30:00.456'),
       ('invoice-b','legacy-b',1,'client-b','job-b','Historical fixed draft','DRAFT','FIXED_PERIOD','cycle:legacy-b','legacy-fingerprint-b','2024-10-31T18:30:00.000','2024-11-30T18:30:00.000',20000,0,20000,0,null,null,'2024-11-03T07:30:00.456');
+    INSERT INTO "InvoiceJob" ("id","companyId","clientId","invoiceId","jobId","jobNumber","snapshotOrigin","subtotalCents","discountCents","taxCents","totalCents") VALUES
+      ('member-a','legacy-a','client-a','invoice-a','job-a',1,'CREATION',10000,0,0,10000),('member-b','legacy-b','client-b','invoice-b','job-b',1,'CREATION',20000,0,0,20000);
     INSERT INTO "InvoiceVisit" ("companyId","visitId","invoiceId","serviceDate","createdAt") VALUES
       ('legacy-a','visit-a','invoice-a','2024-03-10T06:30:00.123','2024-03-10T07:30:00.789'),
       ('legacy-b','visit-b','invoice-b','2024-11-03T05:30:00.123','2024-11-03T07:30:00.789');
   `);
-  const tables = ['Company', 'Client', 'Job', 'Visit', 'Invoice', 'InvoiceVisit'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations.at(-1));
-  const after = snapshot();
-  // The migration is additive; all pre-existing table columns and values must remain unchanged.
-  for (const table of tables) {
-    const keys = Object.keys(before[table][0]);
-    const retained = after[table].map((row) => Object.fromEntries(keys.map((key) => [key, row[key]])));
-    assert.deepEqual(retained, before[table], `${table} original values changed`);
-  }
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.originalSnapshotSha256 = sha(JSON.stringify(before));
-  evidence.checks.push(
-    'Every original column in twelve records across six tables and two companies preserved, including subsecond timestamps, completed work, partial balance, fixed periods and visit reservations',
-  );
-  for (const table of ['InvoicingSettings', 'JobInvoicingPlan', 'InvoicingReminder', 'InvoicingMutation'])
-    assert.equal(sql(`SELECT count(*) FROM ${identifier(table)};`), '0');
-  evidence.checks.push('No settings, historical plans, reminders or replay records created by migration');
   const rejected = [];
   const reject = (label, statement, constraint) => {
     const output = sql(statement, database, true);
@@ -276,7 +252,7 @@ try {
   reject(
     'resolved invoice belongs to same company and job',
     `UPDATE "InvoicingReminder" SET state='INVOICED',"invoiceId"='invoice-b',"resolvedAt"=CURRENT_TIMESTAMP,"resolvedById"='actor-a',"resolutionReason"='DRAFT_CREATED' WHERE id='reminder-a';`,
-    'InvoicingReminder_company_invoice_fkey',
+    'InvoicingReminder_membership_fkey',
   );
   reject(
     'resolver company ownership',
@@ -330,7 +306,7 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Invoicing migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Invoicing rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else
   console.log(

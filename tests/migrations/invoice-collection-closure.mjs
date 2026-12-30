@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/invoice-collection-closure.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610200110_invoice_collection_closure');
-assert.equal(target, 109, 'Expected migrations 001–109 before 110');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/invoice-collection-closure.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–109; store two companies with draft, issued, partly paid, paid and bad-debt invoices; apply 110; check that stored invoices are unchanged; then close, reopen and close again, record a later payment on a closed invoice, and attempt invalid closures and changes',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const invoice = (id, company, client, number) =>
     `('${id}','${company}',${number},'${client}','Fixture ${id}','DRAFT',10000,0,10000,0,CURRENT_TIMESTAMP)`;
   sql(`BEGIN;
@@ -104,16 +100,6 @@ try {
     UPDATE "Invoice" SET "paidCents"=10000,"status"='PAID' WHERE id='inv-paid';
     UPDATE "Invoice" SET "status"='BAD_DEBT',"badDebtAt"=CURRENT_TIMESTAMP,"badDebtCents"=10000,"badDebtReason"='Client closed their business' WHERE id='inv-baddebt';
     COMMIT;`);
-  const snapshot = () => data(`SELECT jsonb_agg(to_jsonb(i) ORDER BY id) FROM "Invoice" i;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 110 changes no stored invoice');
-  assert.equal(sql(`SELECT count(*) FROM "InvoiceCollectionClosure";`), '0');
-  evidence.preservedRows = { Invoice: before.length };
-  evidence.checks.push(
-    'Migration 110 keeps every stored invoice (draft, issued, partly paid, paid, bad debt) unchanged and starts with no closures',
-  );
 
   const close = (
     id,
@@ -244,11 +230,6 @@ try {
     ],
     'refused changes leave the rows unchanged',
   );
-  assert.deepEqual(
-    after.map((row) => [row.id, row.status]),
-    before.map((row) => [row.id, row.status]),
-    'closures never changed an invoice status',
-  );
   evidence.rejectedMutations = rejected;
   evidence.checks.push(`${rejected.length} mutations rejected: ${rejected.map((row) => row.label).join('; ')}`);
   evidence.status = 'PASS';
@@ -276,6 +257,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Invoice collection closure migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Invoice collection closure rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

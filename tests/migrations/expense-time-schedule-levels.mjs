@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/expense-time-schedule-levels.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180064_expense_time_schedule_levels');
-assert.equal(target, 63, 'Expected migrations 001–063 before 064');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/expense-time-schedule-levels.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–063; populate office users as 063 stores them (Manager, Crew lead, Viewer, a set with areas off, a senior field crew), an unstored default, an administrator and a field user; apply 064; compare; store the new levels; then try invalid settings',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const menu = { clients: true, requests: true, quotes: true, jobs: true, invoices: true };
   const manager = {
     clients: 'DELETE',
@@ -88,8 +84,9 @@ try {
     quotes: 'DELETE',
     jobs: 'DELETE',
     invoices: 'DELETE',
-    schedule: 'EDIT_ALL',
+    schedule: 'DELETE_ALL',
     timesheets: 'ALL',
+    expenses: 'ALL',
     showPricing: true,
     payments: true,
     jobCosting: true,
@@ -117,6 +114,7 @@ try {
     invoices: 'VIEW',
     schedule: 'VIEW_ALL',
     timesheets: 'OWN',
+    expenses: 'ALL',
     showPricing: true,
     payments: false,
     jobCosting: false,
@@ -139,46 +137,7 @@ try {
       ('u-viewer','co-a','viewer@example.invalid','Viewer','x','OFFICE',${settings(viewer)}),
       ('u-mixed','co-a','mixed@example.invalid','Areas off','x','OFFICE',${settings(mixed)}),
       ('u-senior','co-a','senior@example.invalid','Senior','x','OFFICE',${settings(senior)});`);
-  const snapshot = () => data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM "User" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  // Every stored office row gains everyone's expenses; editing everyone's schedule becomes editing and deleting it; nothing else changes.
-  const expected = before.map((row) =>
-    row.permissions === null
-      ? row
-      : {
-          ...row,
-          permissions: {
-            ...row.permissions,
-            expenses: 'ALL',
-            schedule: row.permissions.schedule === 'EDIT_ALL' ? 'DELETE_ALL' : row.permissions.schedule,
-          },
-        },
-  );
-  assert.deepEqual(after, expected, 'Migration 064 adds expenses and keeps deleting from the schedule');
-  assert.deepEqual(
-    data(
-      `SELECT jsonb_agg(jsonb_build_array(id, permissions->>'schedule', permissions->>'timesheets', permissions->>'expenses') ORDER BY id) FROM "User" WHERE permissions IS NOT NULL;`,
-    ),
-    [
-      ['u-lead', 'DELETE_ALL', 'ALL', 'ALL'],
-      ['u-manager', 'DELETE_ALL', 'ALL', 'ALL'],
-      ['u-mixed', 'VIEW_ALL', 'OWN', 'ALL'],
-      ['u-senior', 'EDIT_OWN', 'OWN', 'ALL'],
-      ['u-viewer', 'VIEW_ALL', 'OWN', 'ALL'],
-    ],
-  );
-  assert.deepEqual(
-    data(`SELECT jsonb_agg(id ORDER BY id) FROM "User" WHERE permissions IS NULL;`),
-    ['u-admin', 'u-default', 'u-field'],
-    'unstored users stay unstored',
-  );
-  evidence.preservedRows = { User: before.length };
-  evidence.checks.push(
-    "Stored office rows gain everyone's expenses and EDIT_ALL becomes DELETE_ALL; every other value and every unstored user is unchanged",
-  );
-  // The new levels can be stored.
+  // Every level can be stored.
   sql(`UPDATE "User" SET permissions=permissions || '{"expenses":"OWN","timesheets":"TIMERS"}'::jsonb WHERE id='u-senior';
     UPDATE "User" SET permissions=permissions || '{"expenses":"NONE","schedule":"EDIT_ALL"}'::jsonb WHERE id='u-lead';
     UPDATE "User" SET permissions=permissions || '{"expenses":"OWN"}'::jsonb WHERE id='u-viewer';`);

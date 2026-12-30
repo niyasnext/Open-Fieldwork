@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/notes-record-level.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180062_notes_record_level');
-assert.equal(target, 61, 'Expected migrations 001–061 before 062');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/notes-record-level.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–061; populate office users as 061 stores them (Manager, Crew lead, Senior field crew, Viewer, two mixed custom sets, a Viewer moved to jobs and visits only), an unstored default, an administrator and a field user; apply 062; compare; then try invalid settings',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const menu = { clients: true, requests: true, quotes: true, jobs: true, invoices: true };
   const manager = {
     clients: 'DELETE',
@@ -88,8 +84,9 @@ try {
     quotes: 'DELETE',
     jobs: 'DELETE',
     invoices: 'DELETE',
-    schedule: 'EDIT_ALL',
+    schedule: 'DELETE_ALL',
     timesheets: 'ALL',
+    expenses: 'ALL',
     showPricing: true,
     payments: true,
     jobCosting: true,
@@ -118,6 +115,7 @@ try {
     invoices: 'VIEW',
     schedule: 'VIEW_ALL',
     timesheets: 'OWN',
+    expenses: 'OWN',
     showPricing: true,
     payments: false,
     jobCosting: false,
@@ -127,7 +125,6 @@ try {
     notes: 'VIEW_ALL',
     menu,
   };
-  // 061 gave both mixed sets "view, edit and delete all"; one also has invoices off the menu, which 062 keeps.
   const mixed = { ...viewer, clients: 'EDIT', notes: 'DELETE_ALL' };
   const mixedJobs = {
     ...viewer,
@@ -150,29 +147,6 @@ try {
       ('u-mixed','co-a','mixed@example.invalid','Clients only','x','OFFICE',${settings(mixed)}),
       ('u-mixedjobs','co-a','mixedjobs@example.invalid','Jobs only','x','OFFICE',${settings(mixedJobs)}),
       ('u-jobsonly','co-a','jobsonly@example.invalid','Job notes only','x','OFFICE',${settings(jobsOnly)});`);
-  const snapshot = () =>
-    data(`SELECT coalesce(jsonb_agg(to_jsonb(t) - 'permissions' ORDER BY id),'[]') FROM "User" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 062 changes nothing but the stored settings');
-  const stored = data(`SELECT jsonb_object_agg(id, permissions) FROM "User";`);
-  assert.deepEqual([stored['u-admin'], stored['u-field'], stored['u-default']], [null, null, null]);
-  for (const [id, original, notes] of [
-    ['u-manager', manager, 'DELETE_ALL'],
-    ['u-lead', crewLead, 'DELETE_ALL'],
-    ['u-senior', senior, 'DELETE_ALL'],
-    ['u-viewer', viewer, 'VIEW_ALL'],
-    ['u-mixed', mixed, 'RECORDS'],
-    ['u-mixedjobs', mixedJobs, 'RECORDS'],
-    ['u-jobsonly', jobsOnly, 'JOBS'],
-  ]) {
-    assert.deepEqual(stored[id], { ...original, notes }, id);
-  }
-  evidence.preservedRows = { User: before.length };
-  evidence.checks.push(
-    'Users who edit some areas but not others move from "view, edit and delete all" to "as their record permissions", keeping every other value (menu included); users who edit every area, view-only seats and other levels are unchanged; unstored rows stay unstored',
-  );
   sql(`UPDATE "User" SET permissions=${settings({ ...viewer, notes: 'RECORDS' })} WHERE id='u-viewer';`);
   assert.equal(sql(`SELECT permissions->>'notes' FROM "User" WHERE id='u-viewer';`), 'RECORDS');
   evidence.checks.push('"As their record permissions" can be stored on any set');
@@ -241,6 +215,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Notes record level migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Notes record level rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

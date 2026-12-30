@@ -50,7 +50,8 @@ The rules that matter most:
 - The API decides. Business rules, money and permissions live in `apps/api`; the web app only shows them.
 - Money is whole cents, and totals are calculated on the server.
 - Every query is limited to the signed-in user's company.
-- A change to the database is a **new** migration. Never edit an existing one.
+- A change to the database is a **new** migration, numbered after the last one. Never edit an existing one, the baseline
+  included.
 - New behavior comes with a test and an updated page in `docs/`.
 
 ## Check your change
@@ -61,7 +62,7 @@ The rules that matter most:
 | `pnpm build`                                           | Production build                                                  | no           | 15 s    |
 | `pnpm test:integration`                                | The compiled API against a real database, storage and mail server | yes          | 1–5 min |
 | `pnpm test:e2e`                                        | The main path through the screens, in a real browser              | yes          | 1 min   |
-| `pnpm test:migrations`                                 | Every migration against a database that already holds data        | yes          | 2–5 min |
+| `pnpm test:migrations`                                 | The rules inside the database, and the upgrade from 0.1.0         | yes          | 2–5 min |
 | `node scripts/check-migrations.mjs --base origin/main` | No existing migration was edited                                  | no           | 1 s     |
 
 Always run the first two. Run the integration tests when you change the API, the database, file storage or email, after

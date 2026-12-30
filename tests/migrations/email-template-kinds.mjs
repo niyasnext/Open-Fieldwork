@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/email-template-kinds.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180086_email_template_kinds');
-assert.equal(target, 85, 'Expected migrations 001–085 before 086');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/email-template-kinds.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–085; store a quote and an invoice template; apply 086; check they are unchanged; store the five new kinds; try an unknown kind and the kept length and line rules',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const row = (values = {}) => {
     const item = {
       companyId: 'co-a',
@@ -99,12 +95,6 @@ try {
     ${row()}
     ${row({ kind: 'INVOICE', subject: 'Invoice #{{document_number}}', body: 'You owe {{balance}}' })}
     COMMIT;`);
-  const rows = () => data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY kind) FROM "EmailTemplate" t;`);
-  const before = rows();
-  apply(migrations[target]);
-  assert.deepEqual(rows(), before, 'Migration 086 changes no saved template');
-  evidence.preservedRows = { EmailTemplate: before.length };
-  evidence.checks.push('The saved quote and invoice templates are unchanged');
   sql(
     ['RECEIPT', 'QUOTE_APPROVED', 'STATEMENT', 'SIGNED_DOCUMENT', 'BOOKING_CONFIRMED']
       .map((kind) => row({ kind, subject: `${kind} subject`, body: 'Hi {{client_name}}' }))
@@ -144,7 +134,7 @@ try {
   evidence.rejectedMutations = rejected;
   assert.equal(sql(`SELECT count(*) FROM "EmailTemplate";`), '7', 'refused writes change nothing');
   evidence.checks.push(
-    `${rejected.length} mutations rejected: an unknown kind, a two-line subject and a blank message on new kinds (the 085 rules kept), and a duplicate`,
+    `${rejected.length} mutations rejected: an unknown kind, a two-line subject and a blank message on new kinds, and a duplicate`,
   );
   evidence.status = 'PASS';
 } catch (error) {
@@ -171,6 +161,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Email template kinds migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Email template kinds rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

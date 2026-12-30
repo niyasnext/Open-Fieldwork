@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/property-deletion.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160034_property_deletion');
-assert.equal(target, 33, 'Expected migrations001–033 before 034');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/property-deletion.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–033; populate a company with a client, six properties and a request, quote, job and invoice each on its own property; snapshot; apply034; compare; then try to delete each used property (rejected), move the job off its property and delete that one, and delete an unused property',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-16T07:00:00.000'";
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Property deletion fixture','Asia/Kolkata');
@@ -94,20 +90,6 @@ try {
     INSERT INTO "Job" (id,"companyId",number,"clientId","propertyId",title,"subtotalCents","taxBps","taxCents","totalCents","updatedAt") VALUES ('job-a','co-a',1,'client-a','p-job','Job',0,0,0,0,${at}), ('job-b','co-a',2,'client-a','p-moved','Job',0,0,0,0,${at});
     INSERT INTO "Invoice" (id,"companyId",number,"clientId","propertyId",title,"subtotalCents","taxCents","totalCents","updatedAt") VALUES ('inv-a','co-a',1,'client-a','p-invoice','Invoice',0,0,0,${at});
     COMMIT;`);
-  const tables = ['Property', 'ServiceRequest', 'Quote', 'Job', 'Invoice'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 034 changes no rows');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push('Properties and the work using them are unchanged by the migration');
   const rejected = [];
   for (const id of ['p-request', 'p-quote', 'p-job', 'p-invoice']) {
     const output = sql(`DELETE FROM "Property" WHERE id=${quote(id)};`, database, true);
@@ -159,6 +141,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Property deletion migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Property deletion rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/deposit-refunds.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610200106_deposit_refunds');
-assert.equal(target, 105, 'Expected migrations 001–105 before 106');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/deposit-refunds.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–105; store an open deposit, a partly applied deposit (with its draft invoice), a voided deposit and a refunded deposit; apply 106; compare; refund parts of the unapplied credit; then try the refunds and changes the database refuses',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const deposit = (id, client, amount) =>
     `INSERT INTO "Deposit" ("id","companyId","clientId","amountCents","method","receivedAt","idempotencyKey") VALUES (${quote(id)},${client === 'client-b' ? "'co-b'" : "'co-a'"},${quote(client)},${amount},'CASH','2026-10-01T09:00:00Z',${quote(`key-${id}-0000`)});`;
   sql(`BEGIN;
@@ -96,22 +92,6 @@ try {
     UPDATE "Deposit" SET "voidedAt"=CURRENT_TIMESTAMP, "voidReason"='DUPLICATE' WHERE id='d-void';
     UPDATE "Deposit" SET "voidedAt"=CURRENT_TIMESTAMP, "voidReason"='REFUNDED' WHERE id='d-refunded';
     COMMIT;`);
-  const snapshot = () =>
-    data(
-      `SELECT jsonb_build_object('deposits', (SELECT jsonb_agg(to_jsonb(d) ORDER BY id) FROM "Deposit" d), 'applications', (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM "DepositApplication" a), 'invoices', (SELECT jsonb_agg(to_jsonb(i) ORDER BY id) FROM "Invoice" i));`,
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 106 changes no stored deposit, application or invoice');
-  evidence.preservedRows = {
-    Deposit: before.deposits.length,
-    DepositApplication: before.applications.length,
-    Invoice: before.invoices.length,
-  };
-  evidence.checks.push(
-    'Migration 106 keeps every stored deposit (open, partly applied, voided, refunded), application and invoice unchanged',
-  );
   const refund = (id, depositId, amount, extra = {}) => {
     const v = { companyId: 'co-a', method: 'CASH', reference: null, note: null, key: `rk-${id}-0000`, ...extra };
     return `INSERT INTO "DepositRefund" ("id","companyId","depositId","amountCents","method","reference","note","refundedAt","idempotencyKey","createdById") VALUES (${quote(id)},${quote(v.companyId)},${quote(depositId)},${amount},${quote(v.method)},${v.reference === null ? 'NULL' : quote(v.reference)},${v.note === null ? 'NULL' : quote(v.note)},CURRENT_TIMESTAMP,${quote(v.key)},'someone');`;
@@ -214,6 +194,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Deposit refunds migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Deposit refunds rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

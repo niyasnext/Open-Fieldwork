@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/property-location.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,11 +23,7 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610190100_property_location');
-assert.equal(target, 99, 'Expected migrations 001–099 before 100');
 // 101 corrects 100's check (a pin needs both coordinates); the two are verified together.
-const correction = migrations.indexOf('202610190101_property_location_check');
-assert.equal(correction, 100, 'Expected 101 right after 100');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -65,9 +62,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/property-location.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–099; store properties with and without city and postal code; apply 100 and its correction 101; compare every stored column; place pins by hand and from a lookup, record a lookup that found nothing; change the address, city and postal code and see each clear its pin while other edits keep it; then try the location sets the check refuses',
   migrationSha256: {},
   checks: [],
 };
@@ -83,7 +77,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" ("id","name","timeZone","country") VALUES ('co-a','Location fixture','Asia/Dubai','AE');
     INSERT INTO "Client" ("id","companyId","name","updatedAt") VALUES ('client-a','co-a','Client A',CURRENT_TIMESTAMP);
@@ -93,26 +87,6 @@ try {
       ('p-geo','co-a','client-a','Office','Tower 3','Dubai',NULL,NULL,CURRENT_TIMESTAMP),
       ('p-none','co-a','client-a','Plot','1 Nowhere Lane','Dubai','00001',NULL,CURRENT_TIMESTAMP);
     COMMIT;`);
-  const snapshot = () =>
-    data(
-      `SELECT coalesce(jsonb_agg(to_jsonb(t) - 'latitude' - 'longitude' - 'locationSource' - 'locatedAt' - 'locationPlaceId' ORDER BY id),'[]') FROM "Property" t;`,
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  apply(migrations[correction]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migrations 100 and 101 change no stored property');
-  evidence.correction = migrations[correction];
-  assert.equal(
-    sql(
-      `SELECT count(*) FROM "Property" WHERE "latitude" IS NOT NULL OR "longitude" IS NOT NULL OR "locationSource" IS NOT NULL OR "locatedAt" IS NOT NULL OR "locationPlaceId" IS NOT NULL;`,
-    ),
-    '0',
-  );
-  evidence.preservedRows = { Property: before.length };
-  evidence.checks.push(
-    'Migrations 100 and 101 keep every stored property column unchanged and every existing property starts with no location',
-  );
   sql(`UPDATE "Property" SET "latitude"=25.204812,"longitude"=55.2708,"locationSource"='MANUAL',"locatedAt"=CURRENT_TIMESTAMP WHERE id='p-full';
     UPDATE "Property" SET "latitude"=-33.86,"longitude"=151.21,"locationSource"='MANUAL',"locatedAt"=CURRENT_TIMESTAMP WHERE id='p-bare';
     UPDATE "Property" SET "latitude"=25.1972,"longitude"=55.2744,"locationSource"='GEOCODED',"locatedAt"=CURRENT_TIMESTAMP,"locationPlaceId"='ChIJ-fixture' WHERE id='p-geo';
@@ -230,6 +204,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Property location migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Property location rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

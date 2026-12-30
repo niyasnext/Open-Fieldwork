@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/note-files-in-emails.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180084_note_files_in_emails');
-assert.equal(target, 83, 'Expected migrations 001–083 before 084');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/note-files-in-emails.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–083; populate a company with a client note holding a ready, a pending and a removed file, plus a job file; apply 084; check existing files are unchanged and never sent; mark a note file sent; try invalid and repeated marks',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-18T07:00:00.000'";
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Email files fixture','Asia/Kolkata');
@@ -93,16 +89,6 @@ try {
     INSERT INTO "Attachment" (id,"companyId","jobId","uploadedById","fileName","contentType",size,"objectKey",status,"completedAt") VALUES ('f-job','co-a','job-a','u-a','plan.pdf','application/pdf',1200,'k-job','READY',${at});
     UPDATE "Attachment" SET "removedAt" = ${at}, "removedById" = 'u-a' WHERE id = 'f-removed';
     COMMIT;`);
-  const rows = () =>
-    data(
-      `SELECT jsonb_agg(jsonb_build_object('id', id, 'noteId', "noteId", 'jobId', "jobId", 'status', status, 'size', size, 'removedAt', "removedAt", 'objectKey', "objectKey") ORDER BY id) FROM "Attachment";`,
-    );
-  const before = rows();
-  apply(migrations[target]);
-  assert.deepEqual(rows(), before, 'Migration 084 changes no file');
-  evidence.preservedRows = { Attachment: before.length };
-  assert.equal(sql(`SELECT count(*) FROM "Attachment" WHERE "sentToClientAt" IS NOT NULL;`), '0');
-  evidence.checks.push('Existing files are unchanged and none counts as sent to a client');
   sql(
     `UPDATE "Attachment" SET "sentToClientAt" = '2026-10-18T08:00:00' WHERE id = 'f-note'; UPDATE "Attachment" SET "sentToClientAt" = '2026-10-18T08:00:00' WHERE id = 'f-removed';`,
   );
@@ -186,6 +172,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Note files in emails migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Note files in emails rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

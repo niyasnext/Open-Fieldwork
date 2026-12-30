@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/item-images.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170049_item_images');
-assert.equal(target, 48, 'Expected migrations 001–048 before 049');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/item-images.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–048; populate two companies with catalog items, draft quotes with line items and a direct job; snapshot; apply 049; compare; then add sealed and pending images, use them on catalog items and quote items, convert a quote with its image to a job, and exercise the file, sealing, append-only, same-company, converted-quote and quote-lock rules',
   migrationSha256: {},
   checks: [],
 };
@@ -83,7 +79,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Item image fixture A','Asia/Kolkata'),('co-b','Item image fixture B','Asia/Kolkata');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A',${at}),('client-b','co-b','Client B',${at});
@@ -95,30 +91,6 @@ try {
     INSERT INTO "Job" (id,"companyId",number,"clientId",title,"subtotalCents","taxCents","totalCents","updatedAt") VALUES ('j-direct','co-a',1,'client-a','Direct job',2000,0,2000,${at});
     INSERT INTO "JobLineItem" (id,"jobId",name,quantity,"unitPriceCents","totalCents",position) VALUES ('jl-direct','j-direct','Mulch',1,2000,2000,0);
     COMMIT;`);
-  const added = { Product: ['imageId'], QuoteLineItem: ['imageId'], JobLineItem: ['imageId'] };
-  const tables = Object.keys(added);
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t) ${added[table].map((column) => `- ${quote(column)}`).join(' ')} ORDER BY id),'[]') FROM ${identifier(table)} t;`,
-        ),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 049 changes no existing values');
-  assert.equal(
-    sql(
-      `SELECT (SELECT count(*) FROM "Product" WHERE "imageId" IS NOT NULL) + (SELECT count(*) FROM "QuoteLineItem" WHERE "imageId" IS NOT NULL) + (SELECT count(*) FROM "JobLineItem" WHERE "imageId" IS NOT NULL);`,
-    ),
-    '0',
-    'no existing item has an image',
-  );
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push('Existing catalog items, quote line items and job line items are unchanged and have no image');
   sql(
     sealed('img-a1', 'co-a') +
       sealed('img-a2', 'co-a') +
@@ -273,6 +245,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Item image migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Item image rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

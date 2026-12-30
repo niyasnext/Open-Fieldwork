@@ -16,7 +16,7 @@ Methods:
 
 - `PORTAL_TYPED_NAME`: typed name and portal access id, from `POST /portal/quotes/:id/approve`. The client's optional-item selection is applied first.
 - `STAFF_RECORDED`: the staff user, from `POST /quotes/:id/transition {action:'approve'}`.
-- `RECORDED_BEFORE_VERSIONING`: a quote approved before versions were stored. Only migration 016 writes it.
+- `RECORDED_BEFORE_VERSIONING`: a quote approved before versions were stored. Only an upgrade from before migration 016 wrote it.
 
 `GET /quotes/:id` adds `versions` (newest first, without snapshots), `acceptance` (the standing version or null) and `acceptanceRemoved` (APPROVED with no standing acceptance). Portal quotes carry `versions` holding only the standing acceptance.
 

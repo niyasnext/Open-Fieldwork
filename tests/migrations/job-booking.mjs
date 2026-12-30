@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/job-booking.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170046_job_booking');
-assert.equal(target, 45, 'Expected migrations 001–045 before 046');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/job-booking.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–045; populate two companies with users, catalog items, a client, a job, a request form and an assessment booking form with approval; snapshot; apply 046; compare; then save a job booking form with catalog-linked and unlinked services and a booked job, and exercise the booking kinds and their settings, company scope for services and catalog items, the service content and quantity rules, one copy per catalog item, that deleting a catalog item keeps its copy and that deleting a form removes its services',
   migrationSha256: {},
   checks: [],
 };
@@ -81,7 +77,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Job booking fixture A','Asia/Kolkata'),('co-b','Job booking fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','a@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','b@example.invalid','Admin B','x','ADMIN');
@@ -91,26 +87,6 @@ try {
     INSERT INTO "RequestForm" (id,"companyId",slug,title,sections,"createdById","updatedAt") VALUES ('f-request','co-a','requestform00001','Lawn request','[]','u-a',${at});
     INSERT INTO "RequestForm" (id,"companyId",slug,title,sections,"createdById","updatedAt","bookingKind","bookingMinutes","bookingInterval","bookingEarliestDays","bookingBuffer","bookingApproval") VALUES ('f-assess','co-a','assessform000001','Book an assessment','[]','u-a',${at},'ASSESSMENT',60,30,1,30,true);
     COMMIT;`);
-  const added = { Job: ['bookedAt'], RequestForm: [], Product: [] };
-  const tables = Object.keys(added);
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t) ${added[table].map((column) => `- ${quote(column)}`).join(' ')} ORDER BY id),'[]') FROM ${identifier(table)} t;`,
-        ),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 046 changes no existing values');
-  assert.equal(sql(`SELECT count(*) FROM "Job" WHERE "bookedAt" IS NOT NULL;`), '0');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push(
-    'Existing jobs, catalog items, request forms and assessment booking forms (with approval) are unchanged and still valid; no job is marked as booked online',
-  );
   const form = (id, fields = {}) => {
     const row = {
       companyId: 'co-a',
@@ -285,6 +261,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Job booking migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Job booking rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

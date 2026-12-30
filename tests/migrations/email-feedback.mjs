@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/email-feedback.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610200113_email_feedback');
-assert.equal(target, 112, 'Expected migrations 001–112 before 113');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/email-feedback.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–112; store outbox emails of two companies; apply 113; check that outbox rows are unchanged; record bounces, a complaint and a subscription message, suppress and lift addresses, delete an outbox row, then attempt invalid writes, each in its own transaction.',
   migrationSha256: {},
   checks: [],
 };
@@ -80,24 +76,13 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const digest = 'a'.repeat(64);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Email feedback fixture A','Asia/Kolkata'),('co-b','Email feedback fixture B','UTC');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','feedback-admin-a@example.invalid','Admin A','x','ADMIN'),('u-office','co-a','feedback-office-a@example.invalid','Office A','x','OFFICE'),('u-b','co-b','feedback-admin-b@example.invalid','Admin B','x','ADMIN');
     INSERT INTO "OutboxEvent" (id,"companyId",type,payload,status) VALUES ('o-a','co-a','client.general_email','{"clientId":"c"}','DELIVERED'),('o-a2','co-a','client.general_email','{"clientId":"c"}','DELIVERED'),('o-b','co-b','client.general_email','{"clientId":"c"}','PENDING');
     COMMIT;`);
-  const snapshot = () => data(`SELECT jsonb_agg(to_jsonb(e) ORDER BY id) FROM "OutboxEvent" e;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 113 changes no outbox row');
-  assert.equal(sql(`SELECT count(*) FROM "EmailFeedbackEvent";`), '0');
-  assert.equal(sql(`SELECT count(*) FROM "EmailSuppression";`), '0');
-  evidence.preservedRows = { OutboxEvent: before.length };
-  evidence.checks.push(
-    'Migration 113 keeps every outbox row unchanged and starts with no feedback and no suppressions',
-  );
 
   const feedback = (id, kind, recipients, extra = '') =>
     `INSERT INTO "EmailFeedbackEvent" (id,provider,"providerEventId",kind,detail,recipients,"companyId","outboxEventId","occurredAt","payloadSha256") VALUES (${quote(id)},'ses',${quote(`sns-${id}`)},${quote(kind)},${kind === 'SUBSCRIPTION' ? "'CONFIRMED'" : kind === 'BOUNCE' ? "'PERMANENT/General'" : "'abuse'"},${recipients},${extra || "'co-a','o-a'"},CURRENT_TIMESTAMP,'${digest}');`;
@@ -314,6 +299,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Email feedback migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Email feedback rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

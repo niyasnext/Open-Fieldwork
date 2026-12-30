@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/appointment-reminders.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160017_appointment_reminders');
-assert.equal(target, 16, 'Expected migrations001–016 before 017');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/appointment-reminders.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–016; populate two companies with clients, a contact, scheduled and completed visits, an assessment, users and an outbox event; snapshot; apply017; compare every original column and the new defaults; then exercise automatic, skipped, failed-and-retried and manual reminders and invalid mutations',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Reminder fixture A','Asia/Kolkata'),('co-b','Reminder fixture B','America/New_York');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('admin-a','co-a','admin-a@example.invalid','Admin A','x','ADMIN'),('admin-b','co-b','admin-b@example.invalid','Admin B','x','ADMIN');
@@ -95,47 +91,13 @@ try {
     INSERT INTO "RequestAssessment" (id,"companyId","requestId","startAt","endAt","updatedAt") VALUES ('assess-a','co-a','req-a','2026-10-21T05:00:00.000','2026-10-21T06:00:00.000','2026-10-15T07:00:00.000');
     INSERT INTO "OutboxEvent" (id,"companyId",type,payload) VALUES ('out-1','co-a','appointment.reminder','{}'),('out-2','co-a','appointment.reminder','{}'),('out-3','co-a','appointment.reminder','{}'),('out-b','co-b','appointment.reminder','{}');
     COMMIT;`);
-  const tables = [
-    'Company',
-    'User',
-    'Client',
-    'ClientContact',
-    'Job',
-    'Visit',
-    'ServiceRequest',
-    'RequestAssessment',
-    'OutboxEvent',
-  ];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  for (const table of tables) {
-    const keys = Object.keys(before[table][0]);
-    assert.deepEqual(
-      after[table].map((row) => Object.fromEntries(keys.map((key) => [key, row[key]]))),
-      before[table],
-      `${table}: original columns changed`,
-    );
-  }
+  const rows = (table) => data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM ${identifier(table)} t;`);
   assert.ok(
-    after.Client.every((row) => row.appointmentRemindersEnabled === true) &&
-      after.ClientContact.every((row) => row.appointmentRemindersEnabled === true),
-    'Clients and contacts receive appointment reminders by default (on by default)',
+    [...rows('Client'), ...rows('ClientContact')].every((row) => row.appointmentRemindersEnabled === true),
+    'Clients and contacts receive appointment reminders by default',
   );
-  assert.ok(after.Visit.every((row) => row.clientConfirmedAt === null));
-  assert.equal(sql('SELECT count(*) FROM "AppointmentReminder";'), '0');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.originalSnapshotSha256 = sha(JSON.stringify(before));
-  evidence.checks.push(
-    'Every original column of companies, users, clients, a contact, jobs, scheduled and completed visits, a request, an assessment and outbox events is unchanged; clients and contacts default to receiving appointment reminders; no visit is confirmed and no reminder exists',
-  );
+  assert.ok(rows('Visit').every((row) => row.clientConfirmedAt === null));
+  evidence.checks.push('Clients and contacts default to receiving appointment reminders; a visit starts unconfirmed');
   const cols =
     '(id,"companyId",kind,"visitId","assessmentId",slot,manual,"appointmentStartAt","dueAt","timeZone",state,reason,recipients,subject,body,"outboxId","sentById","configVersion","updatedAt")';
   sql(
@@ -279,9 +241,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Appointment reminder migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Appointment reminder rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
-} else
-  console.log(
-    'PASS: existing rows preserved; appointment reminder invariants enforced; disposable database cleanup verified.',
-  );
+} else console.log('PASS: appointment reminder invariants enforced; disposable database cleanup verified.');

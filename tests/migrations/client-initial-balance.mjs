@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/client-initial-balance.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180071_client_initial_balance');
-assert.equal(target, 70, 'Expected migrations 001–070 before 071');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/client-initial-balance.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–070; populate two companies with clients and users; apply 071; compare; store, remove and merge-move initial balances; then try invalid rows and changes',
   migrationSha256: {},
   checks: [],
 };
@@ -80,23 +76,13 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-18T07:00:00.000'";
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Opening fixture','Asia/Kolkata'),('co-b','Other fixture','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('user-a','co-a','opening-a@example.invalid','Admin','x','ADMIN'),('user-b','co-b','opening-b@example.invalid','Other','x','ADMIN');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A',${at}),('client-s','co-a','Client S',${at}),('client-x','co-b','Client X',${at});
     COMMIT;`);
-  const snapshot = () =>
-    data(
-      `SELECT jsonb_build_object('Company', (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM "Company" t), 'Client', (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM "Client" t), 'User', (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM "User" t));`,
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  assert.deepEqual(snapshot(), before, 'Migration 071 changes no company, client or user');
-  assert.equal(sql(`SELECT count(*) FROM "ClientInitialBalance";`), '0');
-  evidence.preservedRows = Object.fromEntries(Object.entries(before).map(([table, rows]) => [table, rows.length]));
-  evidence.checks.push('Companies, clients and users are unchanged; the table starts empty');
   const insert = (id, values = {}) => {
     const row = {
       id,
@@ -130,7 +116,7 @@ try {
   evidence.checks.push(
     'Initial balances of 1 and 100000000 cents store, with and without details, and one is removed once',
   );
-  // A sanctioned client merge (migration 070) moves a balance with nothing else changed.
+  // A sanctioned client merge moves a balance with nothing else changed.
   sql(
     `BEGIN; SELECT set_config('fieldwork.client_merge', 'client-s>client-a', true); UPDATE "ClientInitialBalance" SET "clientId"='client-a' WHERE id='ib-2'; COMMIT;`,
   );
@@ -260,6 +246,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Client initial balance migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Client initial balance rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

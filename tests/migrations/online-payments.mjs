@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/online-payments.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610190102_online_payments');
-assert.equal(target, 101, 'Expected migrations 001–101 before 102');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/online-payments.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–101; store companies, clients, issued invoices and offline payments; apply 102; compare; store pending, succeeded (with its card payment), review, failed, canceled and expired online payments and provider events; then try the states, links, changes and deletes the database refuses',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" ("id","name","timeZone","currency") VALUES ('co-a','Online fixture','Asia/Kolkata','INR'), ('co-b','Other fixture','Asia/Dubai','AED');
     INSERT INTO "Client" ("id","companyId","name","updatedAt") VALUES ('client-a','co-a','Client A',CURRENT_TIMESTAMP), ('client-a2','co-a','Client A2',CURRENT_TIMESTAMP), ('client-b','co-b','Client B',CURRENT_TIMESTAMP);
@@ -93,27 +89,12 @@ try {
     INSERT INTO "Payment" ("id","companyId","invoiceId","amountCents","method","idempotencyKey") VALUES ('pay-offline','co-a','inv-a2',3000,'CASH','offline-1');
     UPDATE "Invoice" SET "paidCents"=3000,"status"='PARTIALLY_PAID' WHERE id='inv-a2';
     COMMIT;`);
-  const snapshot = () =>
-    data(
-      `SELECT jsonb_build_object('companies', (SELECT jsonb_agg(to_jsonb(c) - 'acceptOnlinePayments' ORDER BY id) FROM "Company" c), 'invoices', (SELECT jsonb_agg(to_jsonb(i) ORDER BY id) FROM "Invoice" i), 'payments', (SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM "Payment" p));`,
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 102 changes no stored company, invoice or payment');
   assert.equal(
     sql(`SELECT count(*) FROM "Company" WHERE "acceptOnlinePayments";`),
     '0',
-    'online payments start off for every company',
+    'online payments start off for a company',
   );
-  evidence.preservedRows = {
-    Company: before.companies.length,
-    Invoice: before.invoices.length,
-    Payment: before.payments.length,
-  };
-  evidence.checks.push(
-    'Migration 102 keeps every stored company, invoice and payment unchanged, and online payments start off for every company',
-  );
+  evidence.checks.push('Online payments start off for a company');
   const row = (id, extra = {}) => {
     const values = {
       id,
@@ -308,6 +289,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Online payments migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Online payments rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

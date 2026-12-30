@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/request-received-template.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180087_request_received_template');
-assert.equal(target, 86, 'Expected migrations 001–086 before 087');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/request-received-template.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–086; store templates of the seven kinds 086 allows; try a REQUEST_RECEIVED template (refused); apply 087; store one; try invalid writes',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const row = (values = {}) => {
     const item = {
       companyId: 'co-a',
@@ -100,20 +96,6 @@ try {
     ${row({ kind: 'INVOICE', subject: 'Invoice #{{document_number}}', body: 'You owe {{balance}}' })}
     ${['RECEIPT', 'QUOTE_APPROVED', 'STATEMENT', 'SIGNED_DOCUMENT', 'BOOKING_CONFIRMED'].map((kind) => row({ kind, subject: `${kind} subject`, body: 'Hi {{client_name}}' })).join('\n')}
     COMMIT;`);
-  const rows = () => data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY kind) FROM "EmailTemplate" t;`);
-  const before = rows();
-  assert.equal(before.length, 7);
-  const early = sql(row({ kind: 'REQUEST_RECEIVED' }), database, true);
-  assert.match(early, /EmailTemplate_content_check/);
-  evidence.rejectedBeforeMigration = [
-    { label: 'a request received template before 087', sqlState: early.match(/ERROR:\s+(\w{5}):/)?.[1] ?? null },
-  ];
-  apply(migrations[target]);
-  assert.deepEqual(rows(), before, 'Migration 087 changes no saved template');
-  evidence.preservedRows = { EmailTemplate: before.length };
-  evidence.checks.push(
-    'Before 087 a request received template is refused; after it the seven saved templates are unchanged',
-  );
   sql(
     row({
       kind: 'REQUEST_RECEIVED',
@@ -158,7 +140,7 @@ try {
   evidence.rejectedMutations = rejected;
   assert.equal(sql(`SELECT count(*) FROM "EmailTemplate";`), '8', 'refused writes change nothing');
   evidence.checks.push(
-    `${rejected.length} mutations rejected after 087: an unknown kind, a two-line subject, a blank and an over-long message on the new kind (the 085 rules kept), and a duplicate`,
+    `${rejected.length} mutations rejected: an unknown kind, a two-line subject, a blank and an over-long message, and a duplicate`,
   );
   evidence.status = 'PASS';
 } catch (error) {
@@ -185,6 +167,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Request received template migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Request received template rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

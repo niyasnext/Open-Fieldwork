@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/request-forms.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170044_request_forms');
-assert.equal(target, 43, 'Expected migrations001–043 before 044');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/request-forms.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–043; populate two companies with users, clients and requests; snapshot; apply044; compare; create forms and a submitted request; then exercise titles, links, descriptions, section counts, confirmation fields, one default per company, company scope for authors and forms, answers with consent, submission key format and pairing, one request per form and key, and that deleting a form keeps the request and its answers',
   migrationSha256: {},
   checks: [],
 };
@@ -81,30 +77,13 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Form fixture A','Asia/Kolkata'),('co-b','Form fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','a@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','b@example.invalid','Admin B','x','ADMIN');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A',${at}),('client-b','co-b','Client B',${at});
     INSERT INTO "ServiceRequest" (id,"companyId","clientId",title,"updatedAt") VALUES ('req-old','co-a','client-a','Existing request',${at});
     COMMIT;`);
-  const tables = ['ServiceRequest'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t) - 'formId' - 'answers' - 'consentGiven' - 'submissionKey' ORDER BY id),'[]') FROM ${identifier(table)} t;`,
-        ),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 044 changes no existing values');
-  assert.equal(sql(`SELECT count(*) FROM "ServiceRequest" WHERE "formId" IS NOT NULL OR answers IS NOT NULL;`), '0');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push('Existing requests are unchanged and have no form or answers');
   const form = (id, fields = {}) => {
     const row = {
       companyId: 'co-a',
@@ -235,6 +214,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Request form migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Request form rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/client-name-address.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610190098_client_name_address');
-assert.equal(target, 97, 'Expected migrations 001–097 before 098');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/client-name-address.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–097; populate office users as 097 stores them (Manager, Viewer, areas off, own schedule), an unstored default, an administrator and a field user; apply 098; compare; store "client name and address only"; then try every combination it rules out',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const menu = { clients: true, requests: true, quotes: true, jobs: true, invoices: true };
   const manager = {
     clients: 'DELETE',
@@ -146,17 +142,6 @@ try {
       ('u-viewer','co-a','viewer@example.invalid','Viewer','x','OFFICE',${settings(viewer)}),
       ('u-off','co-a','off@example.invalid','Areas off','x','OFFICE',${settings(areasOff)}),
       ('u-own','co-a','own@example.invalid','Own schedule','x','OFFICE',${settings(own)});`);
-  // Before 098 the level does not exist.
-  sql(`UPDATE "User" SET permissions=${settings(nameAddress)} WHERE id='u-off';`, database, true);
-  const snapshot = () => data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM "User" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 098 changes no stored row');
-  evidence.preservedRows = { User: before.length };
-  evidence.checks.push(
-    'Before 098 the level is refused; 098 changes no stored row and keeps every unstored user unstored',
-  );
   // The level can be stored, from its own schedule up to editing it, timers or their own time, their own expenses or none.
   sql(`UPDATE "User" SET permissions=${settings(nameAddress)} WHERE id='u-off';
     UPDATE "User" SET permissions=${settings({ ...nameAddress, schedule: 'EDIT_OWN', timesheets: 'TIMERS', expenses: 'NONE' })} WHERE id='u-own';`);
@@ -238,6 +223,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Client name and address migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Client name and address rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

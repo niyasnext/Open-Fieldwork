@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/online-booking.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170045_online_booking');
-assert.equal(target, 44, 'Expected migrations 001–044 before 045');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/online-booking.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–044; populate two companies with users, clients, a request form and a submitted request; snapshot; apply 045; compare; then save a service area, member booking hours, an assessment booking form with bookable members and pending and approved bookings, and exercise the service-area code format, booking-hours shape, booking settings together and within their choices, company scope for bookable members and approvers, the booking pairing rules, and that deleting a form drops its bookable members while a bookable member cannot be deleted',
   migrationSha256: {},
   checks: [],
 };
@@ -81,7 +77,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Booking fixture A','Asia/Kolkata'),('co-b','Booking fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','a@example.invalid','Admin A','x','ADMIN'),('u-f','co-a','f@example.invalid','Field F','x','FIELD'),('u-b','co-b','b@example.invalid','Admin B','x','ADMIN');
@@ -90,43 +86,14 @@ try {
     INSERT INTO "ServiceRequest" (id,"companyId","clientId",title,"updatedAt") VALUES ('req-old','co-a','client-a','Existing request',${at});
     INSERT INTO "ServiceRequest" (id,"companyId","clientId",title,"formId",answers,"consentGiven","submissionKey","updatedAt") VALUES ('req-online','co-a','client-a','Lawn request','f-old','[]',true,'0f8fad5b-d9cb-469f-a165-70867728950e',${at});
     COMMIT;`);
-  const added = {
-    Company: ['serviceAreaCodes'],
-    User: ['bookingHours'],
-    RequestForm: [
-      'serviceAreaOnly',
-      'bookingKind',
-      'bookingMinutes',
-      'bookingInterval',
-      'bookingEarliestDays',
-      'bookingBuffer',
-      'bookingApproval',
-    ],
-    ServiceRequest: ['bookedAt', 'approvalPending', 'approvedAt', 'approvedById'],
-  };
-  const tables = Object.keys(added);
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t) ${added[table].map((column) => `- ${quote(column)}`).join(' ')} ORDER BY id),'[]') FROM ${identifier(table)} t;`,
-        ),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 045 changes no existing values');
   assert.deepEqual(
     data(
       `SELECT jsonb_build_object('areas', (SELECT jsonb_agg(DISTINCT cardinality("serviceAreaCodes")) FROM "Company"), 'hours', (SELECT count(*) FROM "User" WHERE "bookingHours" IS NOT NULL), 'booking', (SELECT count(*) FROM "RequestForm" WHERE "bookingKind" IS NOT NULL OR "bookingApproval" OR "serviceAreaOnly"), 'booked', (SELECT count(*) FROM "ServiceRequest" WHERE "bookedAt" IS NOT NULL OR "approvalPending" OR "approvedAt" IS NOT NULL));`,
     ),
     { areas: [0], hours: 0, booking: 0, booked: 0 },
   );
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
   evidence.checks.push(
-    'Existing companies, users, forms and requests are unchanged: no service area, no booking hours, request forms stay request forms and no request is booked',
+    'A company starts without a service area, a user without booking hours, a form without booking and a request not booked',
   );
   sql(`UPDATE "Company" SET "serviceAreaCodes" = ARRAY['411001','4110*','SW1A1AA'] WHERE id='co-a';`);
   sql(
@@ -322,6 +289,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Online booking migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Online booking rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

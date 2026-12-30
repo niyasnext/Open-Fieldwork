@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/unscheduled-order.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170048_unscheduled_order');
-assert.equal(target, 47, 'Expected migrations 001–047 before 048');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/unscheduled-order.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–047; populate two companies with timed, anytime, unscheduled, completed and cancelled visits; snapshot; apply 048; compare; then place unscheduled visits in the manual order and exercise who may hold a place, the range of places, and that dating, cancelling or completing a visit takes it out',
   migrationSha256: {},
   checks: [],
 };
@@ -81,7 +77,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Unscheduled order fixture A','Asia/Kolkata'),('co-b','Unscheduled order fixture B','Asia/Kolkata');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A',${at}),('client-b','co-b','Client B',${at});
@@ -96,30 +92,6 @@ try {
       ('v-dropped','co-a','job-a',NULL,NULL,false,'CANCELLED',NULL,${at}),
       ('v-other','co-b','job-b',NULL,NULL,false,'SCHEDULED',NULL,${at});
     COMMIT;`);
-  const added = { Visit: ['queuePosition'] };
-  const tables = Object.keys(added);
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t) ${added[table].map((column) => `- ${quote(column)}`).join(' ')} ORDER BY id),'[]') FROM ${identifier(table)} t;`,
-        ),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 048 changes no existing values');
-  assert.equal(
-    sql(`SELECT count(*) FROM "Visit" WHERE "queuePosition" IS NOT NULL;`),
-    '0',
-    'no visit starts in the order',
-  );
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push(
-    'Existing timed, anytime, unscheduled, completed and cancelled visits are unchanged, still valid and not placed in the order',
-  );
   const position = (id) => sql(`SELECT coalesce("queuePosition"::text, 'null') FROM "Visit" WHERE id=${quote(id)};`);
   sql(
     `UPDATE "Visit" SET "queuePosition"=0 WHERE id='v-later-2'; UPDATE "Visit" SET "queuePosition"=1 WHERE id='v-later-1'; UPDATE "Visit" SET "queuePosition"=2 WHERE id='v-later-3'; UPDATE "Visit" SET "queuePosition"=9999 WHERE id='v-other';`,
@@ -225,6 +197,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Unscheduled order migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Unscheduled order rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

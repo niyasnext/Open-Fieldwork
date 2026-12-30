@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/document-layout.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170053_document_layout');
-assert.equal(target, 52, 'Expected migrations 001–052 before 053');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/document-layout.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–052; populate two companies; snapshot; apply 053; compare; then choose layouts and exercise the layout rule',
   migrationSha256: {},
   checks: [],
 };
@@ -81,24 +77,9 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`INSERT INTO "Company" (id,name,"timeZone","logoSize","documentHeaderColor","pdfShowClientPhone","invoiceShowPaidDate") VALUES
     ('co-a','Document layout fixture A','Asia/Kolkata','LARGE','#2F6B4F',false,true),('co-b','Document layout fixture B','Asia/Kolkata','MEDIUM',NULL,true,false);`);
-  const added = [
-    'documentHeaderLayout',
-    'documentHeaderStyle',
-    'documentFooterSize',
-    'pdfShowClientCustomFields',
-    'invoicePaymentStub',
-  ];
-  const snapshot = () =>
-    data(
-      `SELECT coalesce(jsonb_agg(to_jsonb(t) ${added.map((column) => `- ${quote(column)}`).join(' ')} ORDER BY id),'[]') FROM "Company" t;`,
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 053 changes no existing setting');
   assert.deepEqual(
     data(
       `SELECT jsonb_agg(jsonb_build_array(id, "documentHeaderLayout", "documentHeaderStyle", "documentFooterSize", "pdfShowClientCustomFields", "invoicePaymentStub") ORDER BY id) FROM "Company";`,
@@ -108,9 +89,8 @@ try {
       ['co-b', 'BASIC', 'CLEAN', 'SMALL', false, false],
     ],
   );
-  evidence.preservedRows = { Company: before.length };
   evidence.checks.push(
-    "Existing companies keep their branding and today's look: Basic layout, Clean style, small footer, no client custom fields and no payment stub",
+    'A company starts with the Basic layout, Clean style, small footer, no client custom fields and no payment stub',
   );
   for (const layout of ['COMPACT', 'ENVELOPE_SINGLE', 'ENVELOPE_DUAL', 'BASIC'])
     sql(`UPDATE "Company" SET "documentHeaderLayout"=${quote(layout)} WHERE id='co-a';`);
@@ -200,6 +180,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Document layout migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Document layout rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

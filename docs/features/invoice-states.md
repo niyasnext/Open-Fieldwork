@@ -33,7 +33,7 @@ Field users cannot create jobs or invoices.
 
 ## Database
 
-SQL rules from migration 027 (`202610160027_invoice_state_guard`) enforce the states in the database:
+SQL rules from migration 027 enforce the states in the database:
 
 - **`Invoice_status_amount_check`:** each status matches its amounts and sent date.
   - A draft has no sent date.
