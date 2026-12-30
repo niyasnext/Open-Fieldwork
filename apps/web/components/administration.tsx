@@ -35,7 +35,6 @@ import { EmailDeliverabilitySettings } from './email-deliverability';
 import { RevenueGoalCard } from './revenue-goal';
 import { TaxationReportCard } from './taxation-report';
 import {
-  RecurringJobsReportCard,
   ClientsReportCard,
   TeamProductivityCard,
   ReengagementCard,
@@ -53,6 +52,7 @@ import { OneOffJobsReportCard } from './reports/one-off-jobs';
 import { ProductsReportCard } from './reports/products';
 import { QuotesReportCard } from './reports/quotes';
 import { ReceivablesCard } from './reports/receivables';
+import { RecurringJobsReportCard } from './reports/recurring-jobs';
 import { RequestsReportCard } from './reports/requests';
 import { VisitsReportCard } from './reports/visits';
 import {
