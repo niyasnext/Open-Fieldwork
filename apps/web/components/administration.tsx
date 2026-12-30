@@ -35,7 +35,6 @@ import { EmailDeliverabilitySettings } from './email-deliverability';
 import { RevenueGoalCard } from './revenue-goal';
 import { TaxationReportCard } from './taxation-report';
 import {
-  InvoicesReportCard,
   ClientBalanceCard,
   ProductsReportCard,
   LeadSourceCard,
@@ -55,6 +54,7 @@ import {
   TimesheetsReportCard,
   TransactionsCard,
 } from './invoices-report';
+import { InvoicesReportCard } from './reports/invoices';
 import {
   BusinessHoursFields,
   CompanyDetailsFields,
