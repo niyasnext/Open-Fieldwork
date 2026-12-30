@@ -114,6 +114,8 @@ const navigation = [
     ],
   },
 ];
+/** Matches the static `title` in `app/layout.tsx`, for pages with no entry below. */
+const defaultTitle = 'Open Fieldwork · Service management';
 const pageMeta: Record<string, { title: string; description: string }> = {
   '': { title: 'Your business, at a glance', description: 'A little clarity for a productive day.' },
   properties: { title: 'Service properties', description: 'Service details and work history at every address.' },
@@ -226,6 +228,13 @@ export function Workspace() {
   useEffect(() => {
     setDrawer(false);
   }, [pathname]);
+  // The whole app sits behind one catch-all route, so the static metadata
+  // title in the layout would otherwise name every page the same. Each page
+  // already has a heading in `pageMeta`; the tab takes the same words.
+  useEffect(() => {
+    const meta = pageMeta[page];
+    document.title = meta ? `${meta.title} · Open Fieldwork` : defaultTitle;
+  }, [page]);
   if (page === 'portal') return <Portal />;
   if (page === 'request') return <PublicRequestForm slug={id ?? ''} />;
   if (page === 'feedback') return <PublicFeedback token={id ?? ''} />;
