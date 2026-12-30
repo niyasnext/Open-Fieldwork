@@ -154,6 +154,12 @@ Legal documents (Privacy Policy, Client Hub Terms, Data Retention and Deletion P
 - **Tax Invoice:** an Australian company with a tax ID number prints "Tax Invoice" as the invoice PDF's title and heading, and the portal calls its invoices "Tax Invoice" (`company.taxInvoice` in `GET /portal`).
 - **Web:** Company settings has **Country** (Australia, Canada, the United Kingdom and the United States first, then all by name; "Not chosen" until set) and shows the currency it sets. Without a country, the currency is chosen from a list.
 
+## Time zone
+
+`timeZone` is an IANA name such as `America/New_York`; dates, the schedule and reminders are worked out in it. The API refuses a name it does not know.
+
+- **Web:** Company settings has **Company time zone**, a text field with the zones the browser knows and UTC as suggestions; typing a part of the name searches them. A stored zone that the browser does not list stays in the field and in the list (`apps/web/lib/time-zones.ts`). The schedule uses the new zone as soon as the settings are saved.
+
 ## Not supported
 
 - Links to social media profiles.
