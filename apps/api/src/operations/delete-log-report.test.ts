@@ -55,6 +55,21 @@ test('Delete log: types and titles from what each deletion kept', () => {
     'long notes are shortened',
   );
   assert.deepEqual(title('request_form.deleted', { title: 'Spring cleanup' }), ['Request form', 'Spring cleanup']);
+  assert.deepEqual(title('schedule_task.deleted', { title: 'Order mulch', scope: 'ONE', deleted: 1, seriesId: null }), [
+    'Schedule task',
+    'Order mulch',
+  ]);
+  assert.deepEqual(
+    title('schedule_task.deleted', { title: 'Order mulch', scope: 'LATER', deleted: 12, seriesId: 's1' }),
+    ['Schedule task', 'Order mulch (12 tasks)'],
+    'a repeating task deleted with its later dates',
+  );
+  assert.deepEqual(
+    title('schedule_event.deleted', { title: 'Team lunch', startAt: '2026-10-16T20:00:00.000Z' }),
+    ['Schedule event', 'Team lunch (2026-10-17)'],
+    'the local date',
+  );
+  assert.deepEqual(title('payment_term.deleted', { name: 'Net 45', days: 45 }), ['Payment term', 'Net 45']);
   assert.equal(deletionKinds['expense.deleted'].jobId?.({ before: { jobId: 'j1' } }), 'j1');
   assert.equal(deletionKinds['note.deleted'].clientId?.({ entityType: 'CLIENT', entityId: 'c9' }), 'c9');
   assert.deepEqual(deleteLogQuery.parse({}), {});
