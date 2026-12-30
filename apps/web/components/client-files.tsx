@@ -405,7 +405,9 @@ export function ClientFilesCard({
                     <th scope="col">Property</th>
                     <th scope="col">Added</th>
                     <th scope="col">Added by</th>
-                    <th scope="col" className="numeric">Size</th>
+                    <th scope="col" className="numeric">
+                      Size
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

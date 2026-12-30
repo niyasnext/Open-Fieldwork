@@ -43,7 +43,9 @@ export function TimeEntryTable({
             <th scope="col">Team member / activity</th>
             <th scope="col">Work</th>
             <th scope="col">Date / time</th>
-            <th scope="col" className="numeric">Duration</th>
+            <th scope="col" className="numeric">
+              Duration
+            </th>
             <th scope="col">Review</th>
             <th scope="col">Actions</th>
           </tr>
@@ -174,8 +176,12 @@ export function WeeklyTotals({ sheet }: { sheet: Timesheet }) {
                   {dateLabel(day, { weekday: 'short' })}
                 </th>
               ))}
-              <th scope="col" className="numeric">Payable</th>
-              <th scope="col" className="numeric">Unpaid</th>
+              <th scope="col" className="numeric">
+                Payable
+              </th>
+              <th scope="col" className="numeric">
+                Unpaid
+              </th>
             </tr>
           </thead>
           <tbody>

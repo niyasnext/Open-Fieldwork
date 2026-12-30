@@ -50,7 +50,9 @@ export function EmailDeliverabilitySettings({ notify }: { notify: (message: stri
                     <th scope="col">Address</th>
                     <th scope="col">Why</th>
                     <th scope="col">Reported</th>
-                    <th scope="col" className="numeric">Action</th>
+                    <th scope="col" className="numeric">
+                      Action
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

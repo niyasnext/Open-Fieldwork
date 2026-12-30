@@ -363,8 +363,12 @@ function Reports({ refresh }: PageProps) {
                   <tr>
                     <th scope="col">Invoice</th>
                     <th scope="col">Client</th>
-                    <th scope="col" className="numeric">Paid</th>
-                    <th scope="col" className="numeric">Written off</th>
+                    <th scope="col" className="numeric">
+                      Paid
+                    </th>
+                    <th scope="col" className="numeric">
+                      Written off
+                    </th>
                     <th scope="col">Closed</th>
                   </tr>
                 </thead>
@@ -463,11 +467,21 @@ function Reports({ refresh }: PageProps) {
                 <tr>
                   <th scope="col">Job</th>
                   <th scope="col">Client</th>
-                  <th scope="col" className="numeric">Revenue</th>
-                  <th scope="col" className="numeric">Expenses</th>
-                  <th scope="col" className="numeric">Labor</th>
-                  <th scope="col" className="numeric">Materials</th>
-                  <th scope="col" className="numeric">Profit</th>
+                  <th scope="col" className="numeric">
+                    Revenue
+                  </th>
+                  <th scope="col" className="numeric">
+                    Expenses
+                  </th>
+                  <th scope="col" className="numeric">
+                    Labor
+                  </th>
+                  <th scope="col" className="numeric">
+                    Materials
+                  </th>
+                  <th scope="col" className="numeric">
+                    Profit
+                  </th>
                 </tr>
               </thead>
               <tbody>

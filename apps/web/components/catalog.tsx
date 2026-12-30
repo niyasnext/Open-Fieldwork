@@ -131,9 +131,15 @@ export function Catalog({ refresh, notify, user }: PageProps) {
                   <th scope="col">Product / service</th>
                   <th scope="col">Type</th>
                   <th scope="col">Tax</th>
-                  <th scope="col" className="numeric">Unit cost</th>
-                  <th scope="col" className="numeric">Markup</th>
-                  <th scope="col" className="numeric">Unit price</th>
+                  <th scope="col" className="numeric">
+                    Unit cost
+                  </th>
+                  <th scope="col" className="numeric">
+                    Markup
+                  </th>
+                  <th scope="col" className="numeric">
+                    Unit price
+                  </th>
                   <th scope="col">Availability</th>
                   {manage && <th scope="col" />}
                 </tr>

@@ -212,7 +212,9 @@ export function PayrollDialog({
                     <th scope="col">Select</th>
                     <th scope="col">Expense / business date</th>
                     <th scope="col">Job</th>
-                    <th scope="col" className="numeric">Reimbursement</th>
+                    <th scope="col" className="numeric">
+                      Reimbursement
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

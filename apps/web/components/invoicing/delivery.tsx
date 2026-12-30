@@ -218,7 +218,9 @@ export function InvoiceDeliveryDialog({ onClose, onDelivered }: { onClose: () =>
                           </th>
                           <th scope="col">Invoice</th>
                           <th scope="col">Client</th>
-                          <th scope="col" className="numeric">Balance</th>
+                          <th scope="col" className="numeric">
+                            Balance
+                          </th>
                           <th scope="col">Due</th>
                           <th scope="col">Last delivered</th>
                         </tr>
@@ -396,7 +398,9 @@ function DeliveryReview({
                   <tr>
                     <th scope="col">Invoice</th>
                     <th scope="col">Client</th>
-                    <th scope="col" className="numeric">Balance</th>
+                    <th scope="col" className="numeric">
+                      Balance
+                    </th>
                     <th scope="col">Outcome</th>
                     <th scope="col">{input.method === 'EMAIL' ? 'Recipients' : 'Label'}</th>
                   </tr>

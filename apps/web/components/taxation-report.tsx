@@ -193,11 +193,23 @@ function TaxTable({
         <thead>
           <tr>
             <th scope="col">Tax</th>
-            {countLabel && <th scope="col" className="numeric">{countLabel}</th>}
-            <th scope="col" className="numeric">Taxable</th>
-            <th scope="col" className="numeric">Non-taxable</th>
-            <th scope="col" className="numeric">Tax</th>
-            <th scope="col" className="numeric">Total</th>
+            {countLabel && (
+              <th scope="col" className="numeric">
+                {countLabel}
+              </th>
+            )}
+            <th scope="col" className="numeric">
+              Taxable
+            </th>
+            <th scope="col" className="numeric">
+              Non-taxable
+            </th>
+            <th scope="col" className="numeric">
+              Tax
+            </th>
+            <th scope="col" className="numeric">
+              Total
+            </th>
           </tr>
         </thead>
         <tbody>

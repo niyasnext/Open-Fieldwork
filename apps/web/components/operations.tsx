@@ -85,8 +85,12 @@ export function Operations({ page, refresh, notify, user }: PageProps & { page: 
                     <th scope="col">Product / service</th>
                     <th scope="col">Type</th>
                     <th scope="col">Tax</th>
-                    <th scope="col" className="numeric">Unit cost</th>
-                    <th scope="col" className="numeric">Unit price</th>
+                    <th scope="col" className="numeric">
+                      Unit cost
+                    </th>
+                    <th scope="col" className="numeric">
+                      Unit price
+                    </th>
                     <th scope="col">Status</th>
                   </tr>
                 </thead>

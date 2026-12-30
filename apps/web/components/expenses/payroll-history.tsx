@@ -55,7 +55,9 @@ export function PayrollHistoryDialog({ users, onClose }: { users: ExpensePerson[
               <tr>
                 <th scope="col">Confirmed</th>
                 <th scope="col">Time</th>
-                <th scope="col" className="numeric">Expenses</th>
+                <th scope="col" className="numeric">
+                  Expenses
+                </th>
                 <th scope="col">Recorded by</th>
                 <th scope="col">Details</th>
               </tr>
@@ -159,7 +161,9 @@ export function PayrollBatchDialog({
                     <tr>
                       <th scope="col">Expense</th>
                       <th scope="col">Recipient</th>
-                      <th scope="col" className="numeric">Recorded payment</th>
+                      <th scope="col" className="numeric">
+                        Recorded payment
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -189,7 +193,9 @@ export function PayrollBatchDialog({
                       <th scope="col">Employee</th>
                       <th scope="col">Recorded duration</th>
                       <th scope="col">Payable</th>
-                      <th scope="col" className="numeric">Labor cost snapshot</th>
+                      <th scope="col" className="numeric">
+                        Labor cost snapshot
+                      </th>
                     </tr>
                   </thead>
                   <tbody>

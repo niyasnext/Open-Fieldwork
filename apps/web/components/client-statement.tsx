@@ -102,9 +102,15 @@ export function StatementDialog({
                   <tr>
                     <th scope="col">Date</th>
                     <th scope="col">Description</th>
-                    <th scope="col" className="numeric">Charges</th>
-                    <th scope="col" className="numeric">Payments</th>
-                    <th scope="col" className="numeric">Balance</th>
+                    <th scope="col" className="numeric">
+                      Charges
+                    </th>
+                    <th scope="col" className="numeric">
+                      Payments
+                    </th>
+                    <th scope="col" className="numeric">
+                      Balance
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

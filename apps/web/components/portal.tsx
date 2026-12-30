@@ -646,8 +646,14 @@ export function Portal() {
                               <tr>
                                 <th scope="col">{tab === 'quotes' ? word.One : 'Invoice'}</th>
                                 <th scope="col">Status</th>
-                                <th scope="col" className="numeric">Total</th>
-                                {tab === 'invoices' && <th scope="col" className="numeric">Balance</th>}
+                                <th scope="col" className="numeric">
+                                  Total
+                                </th>
+                                {tab === 'invoices' && (
+                                  <th scope="col" className="numeric">
+                                    Balance
+                                  </th>
+                                )}
                                 <th scope="col" />
                               </tr>
                             </thead>
@@ -795,16 +801,32 @@ export function Portal() {
                 <thead>
                   <tr>
                     <th scope="col">Item</th>
-                    {clientViewOf(selected.record).showQuantities && <th scope="col" className="numeric">Qty</th>}
+                    {clientViewOf(selected.record).showQuantities && (
+                      <th scope="col" className="numeric">
+                        Qty
+                      </th>
+                    )}
                     {selected.record.progress ? (
                       <>
-                        <th scope="col" className="numeric">Item total</th>
-                        <th scope="col" className="numeric">Due this invoice</th>
+                        <th scope="col" className="numeric">
+                          Item total
+                        </th>
+                        <th scope="col" className="numeric">
+                          Due this invoice
+                        </th>
                       </>
                     ) : (
                       <>
-                        {clientViewOf(selected.record).showUnitPrices && <th scope="col" className="numeric">Unit price</th>}
-                        {clientViewOf(selected.record).showLineTotals && <th scope="col" className="numeric">Amount</th>}
+                        {clientViewOf(selected.record).showUnitPrices && (
+                          <th scope="col" className="numeric">
+                            Unit price
+                          </th>
+                        )}
+                        {clientViewOf(selected.record).showLineTotals && (
+                          <th scope="col" className="numeric">
+                            Amount
+                          </th>
+                        )}
                       </>
                     )}
                   </tr>

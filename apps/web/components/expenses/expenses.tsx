@@ -371,7 +371,9 @@ export function ExpenseTable({ expenses }: { expenses: ExpenseRecord[] }) {
             <th scope="col">Date / creator</th>
             <th scope="col">Job / accounting code</th>
             <th scope="col">Reimbursement</th>
-            <th scope="col" className="numeric">Recorded cost</th>
+            <th scope="col" className="numeric">
+              Recorded cost
+            </th>
             <th scope="col">Details</th>
           </tr>
         </thead>

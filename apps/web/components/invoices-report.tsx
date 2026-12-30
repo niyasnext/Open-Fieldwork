@@ -638,11 +638,21 @@ export function ClientBalanceCard({ refresh }: { refresh: number }) {
                 <thead>
                   <tr>
                     <th scope="col">Client</th>
-                    <th scope="col" className="numeric">Balance</th>
-                    <th scope="col" className="numeric">Paid to date</th>
-                    <th scope="col" className="numeric">Invoiced</th>
-                    <th scope="col" className="numeric">Initial balance</th>
-                    <th scope="col" className="numeric">Written off</th>
+                    <th scope="col" className="numeric">
+                      Balance
+                    </th>
+                    <th scope="col" className="numeric">
+                      Paid to date
+                    </th>
+                    <th scope="col" className="numeric">
+                      Invoiced
+                    </th>
+                    <th scope="col" className="numeric">
+                      Initial balance
+                    </th>
+                    <th scope="col" className="numeric">
+                      Written off
+                    </th>
                     <th scope="col">Phone</th>
                     <th scope="col">Email</th>
                   </tr>
@@ -1847,7 +1857,9 @@ export function RequestsReportCard({ refresh }: { refresh: number }) {
                   <tr>
                     <th scope="col">Requested on</th>
                     {columns.map((key) => (
-                      <th scope="col" key={key}>{label(key)}</th>
+                      <th scope="col" key={key}>
+                        {label(key)}
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -3173,7 +3185,9 @@ export function ReengagementCard({ refresh }: { refresh: number }) {
                 <tr>
                   <th scope="col">Name</th>
                   {columns.map((key) => (
-                    <th scope="col" key={key}>{label(key)}</th>
+                    <th scope="col" key={key}>
+                      {label(key)}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -3698,7 +3712,9 @@ export function ClientCommunicationsCard({ refresh }: { refresh: number }) {
                   <tr>
                     <th scope="col">Client name</th>
                     {columns.map((key) => (
-                      <th scope="col" key={key}>{label(key)}</th>
+                      <th scope="col" key={key}>
+                        {label(key)}
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -4663,7 +4679,11 @@ export function TransactionsCard({ refresh }: { refresh: number }) {
                   <tr>
                     <th scope="col">Client name</th>
                     {columns.map((key) => (
-                      <th scope="col" key={key} className={key === 'total' || key === 'paidLessTax' ? 'numeric' : undefined}>
+                      <th
+                        scope="col"
+                        key={key}
+                        className={key === 'total' || key === 'paidLessTax' ? 'numeric' : undefined}
+                      >
                         {label(key)}
                       </th>
                     ))}

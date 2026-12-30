@@ -125,8 +125,12 @@ export function PaymentScheduleCard({
                   <tr>
                     <th scope="col">#</th>
                     <th scope="col">Installment</th>
-                    <th scope="col" className="numeric">Share</th>
-                    <th scope="col" className="numeric">Amount</th>
+                    <th scope="col" className="numeric">
+                      Share
+                    </th>
+                    <th scope="col" className="numeric">
+                      Amount
+                    </th>
                     <th scope="col">Status</th>
                     <th scope="col" />
                   </tr>
@@ -508,9 +512,13 @@ export function ProgressScheduleTable({ progress, currency }: { progress: Progre
           <tr>
             <th scope="col">#</th>
             <th scope="col">Installment</th>
-            <th scope="col" className="numeric">Share</th>
+            <th scope="col" className="numeric">
+              Share
+            </th>
             <th scope="col">Status</th>
-            <th scope="col" className="numeric">Total</th>
+            <th scope="col" className="numeric">
+              Total
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -757,8 +765,12 @@ export function QuoteScheduleTable({ schedule, currency }: { schedule: QuoteSche
           <tr>
             <th scope="col">#</th>
             <th scope="col">Installment</th>
-            <th scope="col" className="numeric">Share</th>
-            <th scope="col" className="numeric">Amount</th>
+            <th scope="col" className="numeric">
+              Share
+            </th>
+            <th scope="col" className="numeric">
+              Amount
+            </th>
           </tr>
         </thead>
         <tbody>

@@ -135,7 +135,9 @@ export function RecurringBilling({
                         <th scope="col">Invoice</th>
                         <th scope="col">Status</th>
                         <th scope="col">Service period</th>
-                        <th scope="col" className="numeric">This job / invoice total</th>
+                        <th scope="col" className="numeric">
+                          This job / invoice total
+                        </th>
                         <th scope="col" />
                       </tr>
                     </thead>

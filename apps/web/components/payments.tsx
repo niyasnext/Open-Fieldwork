@@ -142,7 +142,9 @@ export function Payments({ refresh }: PageProps) {
                 <th scope="col">Applied to</th>
                 <th scope="col">Method</th>
                 <th scope="col">Status</th>
-                <th scope="col" className="numeric">Amount</th>
+                <th scope="col" className="numeric">
+                  Amount
+                </th>
               </tr>
             </thead>
             <tbody>

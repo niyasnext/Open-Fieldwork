@@ -890,7 +890,9 @@ function SalesOutcomes({
                     <th scope="col">Created</th>
                     <th scope="col">Won or lost</th>
                     <th scope="col">Outcome</th>
-                    <th scope="col" className="numeric">Total</th>
+                    <th scope="col" className="numeric">
+                      Total
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

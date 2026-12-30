@@ -406,7 +406,11 @@ export function WorkTable({
             <th scope="col">{humanize(singular[kind])}</th>
             <th scope="col">Client</th>
             <th scope="col">Status</th>
-            {kind !== 'requests' && showFinancial && <th scope="col" className="numeric">Amount</th>}
+            {kind !== 'requests' && showFinancial && (
+              <th scope="col" className="numeric">
+                Amount
+              </th>
+            )}
             <th scope="col">{kind === 'invoices' ? 'Due date' : 'Created'}</th>
             <th scope="col">
               <span className="sr-only">Details</span>
@@ -1395,16 +1399,26 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                       <thead>
                         <tr>
                           <th scope="col">Description</th>
-                          <th scope="col" className="numeric">Quantity</th>
+                          <th scope="col" className="numeric">
+                            Quantity
+                          </th>
                           {record.pricingMode === 'PROGRESS' ? (
                             <>
-                              <th scope="col" className="numeric">Item total</th>
-                              <th scope="col" className="numeric">Due this invoice</th>
+                              <th scope="col" className="numeric">
+                                Item total
+                              </th>
+                              <th scope="col" className="numeric">
+                                Due this invoice
+                              </th>
                             </>
                           ) : (
                             <>
-                              <th scope="col" className="numeric">Unit price</th>
-                              <th scope="col" className="numeric">Amount</th>
+                              <th scope="col" className="numeric">
+                                Unit price
+                              </th>
+                              <th scope="col" className="numeric">
+                                Amount
+                              </th>
                             </>
                           )}
                         </tr>
