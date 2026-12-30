@@ -140,7 +140,8 @@ A request or booking link can end in UTM tags (`?utm_source=facebook`); leads fr
   - The contact section comes first, then the custom sections, one per step when `pages` is on.
   - Each question is the label of its field. Questions with several controls (checkboxes, radio buttons, yes or no, area, images) are a group with the question as its name. The help text and the error are announced with the field (`questionIds` in `apps/web/lib/request-forms.ts`).
   - A hidden honeypot field is included.
-  - Required answers are checked before each step, and the server's errors are shown on their fields.
+  - Required answers are checked before each step. When the server refuses an answer, the form goes back to the first step with an error and shows each one on its field.
+  - Without a connection the form says so and keeps the answers, so the visitor can send it again.
   - One idempotency key is made per visit and sent with every try, so a double click or a retry after a lost response creates one request.
   - The confirmation shows the message, or a notice that the visitor is leaving for the company's link.
 - **Request page:** the "Online request" card shows the consent choice and the answers by section.
@@ -149,7 +150,7 @@ A request or booking link can end in UTM tags (`?utm_source=facebook`); leads fr
 
 - **Question:** type `IMAGE` (the builder's "Image upload"), optionally required. It takes up to 10 PNG or JPEG images of at most 10 MiB each. HEIC is not read (the same limit as checklist images).
 - **Upload, by the browser:**
-  - `POST /public/request-forms/:slug/images` `{questionId, fileName, contentType, size}` → `{id, token, uploadUrl, expiresInSeconds: 300}`. The browser then PUTs the file to `uploadUrl`.
+  - `POST /public/request-forms/:slug/images` `{questionId, fileName, contentType, size}` → `{id, token, uploadUrl, expiresInSeconds: 300}`. The browser then PUTs the file to `uploadUrl`. More images can be added or removed while others upload.
   - `POST /public/request-forms/:slug/images/:id/complete` `{token}` reads the bytes and checks them as a PNG or JPEG: decoded, at most 10,000 pixels a side and 25 million in all. It keeps a sealed copy and returns `{id, status: "READY", width, height}`. The raw upload is removed when `UPLOAD_CLEANUP` is on.
   - A wrong token, or another form, answers 404, so ids cannot be probed. Only the token's SHA-256 is stored.
   - The routes need the web origin, like every public POST.

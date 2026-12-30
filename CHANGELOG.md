@@ -24,6 +24,18 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - The dashboard's monthly chart uses the months of the company's time zone.
 - A client's balance is correct with more than 500 open invoices or deposits.
 - A deposit dated more than a day ahead is refused.
+- An online request that cannot be sent because the connection is lost says so and keeps the answers, instead of doing
+  nothing.
+- When an answer on an earlier step of an online request is refused, the form goes back to that step and shows what to
+  correct, instead of staying on the last step without a word.
+- Adding or removing images in an online request while others are still uploading no longer loses images or brings
+  removed ones back.
+- An online request that cannot be sent because the connection is lost says so and keeps the answers, instead of doing
+  nothing.
+- When an answer on an earlier step of an online request is refused, the form goes back to that step and shows what to
+  correct, instead of staying on the last step without a word.
+- Adding or removing images in an online request while others are still uploading no longer loses images or brings
+  removed ones back.
 - Sending a refund again with the same key but another note or date is refused instead of being ignored.
 - When the server is too busy it says so, instead of "Invalid record relationship".
 - A null character in a text is refused with a clear message instead of a server error.

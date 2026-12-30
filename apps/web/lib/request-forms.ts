@@ -106,6 +106,17 @@ export function imageProblem(file: { name: string; type: string; size: number },
   if (file.size < 1) return `${file.name} is empty`;
   return null;
 }
+/** The files to upload and, when some cannot be added, why the last of those cannot. `count` is what the question has. */
+export function acceptedImages<T extends { name: string; type: string; size: number }>(files: T[], count: number) {
+  const accepted: T[] = [];
+  let problem = '';
+  for (const file of files) {
+    const reason = imageProblem(file, count + accepted.length);
+    if (reason) problem = reason;
+    else accepted.push(file);
+  }
+  return { accepted, problem };
+}
 export const isChoice = (type: QuestionType) =>
   type === 'SELECT' || type === 'MULTISELECT' || type === 'CHECKBOXES' || type === 'RADIO';
 export const emptyContact = (): Contact => ({
@@ -173,6 +184,28 @@ export function contactProblems(contact: Contact) {
   if (!contact.address.trim()) problems.address = 'Enter the service address';
   if (!contact.email.trim() && !contact.phone.trim()) problems.contact = 'Enter an email address or a phone number';
   return problems;
+}
+/** A step of the public form: the contact details, one section, or the time to book. */
+export type FormPage = 'contact' | 'booking' | number;
+/** The steps, contact details first. A form without pages asks its questions with them. */
+export const formPages = (form: Pick<PublicForm, 'pages' | 'sections' | 'booking'>): FormPage[] => [
+  'contact',
+  ...(form.pages ? form.sections.map((_, index) => index) : []),
+  ...(form.booking ? ['booking' as const] : []),
+];
+/** The errors of a refused submission, by question or contact field. */
+export type Refusal = { contact?: Record<string, string>; answers?: Record<string, string>; booking?: string };
+/** The first step that shows one of the errors, or -1 when none does (a question the form no longer has). */
+export function refusedStep(form: Pick<PublicForm, 'pages' | 'sections' | 'booking'>, refusal: Refusal) {
+  const asked = (sections: Section[]) =>
+    sections.some((row) => row.questions.some((item) => refusal.answers?.[item.id] !== undefined));
+  return formPages(form).findIndex((page) =>
+    page === 'booking'
+      ? !!refusal.booking
+      : page === 'contact'
+        ? !!Object.keys(refusal.contact ?? {}).length || (!form.pages && asked(form.sections))
+        : asked([form.sections[page]]),
+  );
 }
 /** The answers the API takes: empty ones left out, numbers and areas as numbers. */
 export function submissionAnswers(sections: Section[], values: Record<string, Value>) {
