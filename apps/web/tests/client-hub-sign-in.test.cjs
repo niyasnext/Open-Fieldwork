@@ -1,23 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
-const ts = require('typescript');
-function load(name) {
-  const source = fs.readFileSync(path.join(__dirname, `../lib/${name}.ts`), 'utf8');
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const context = {
-    exports: {},
-    require: (id) => {
-      throw new Error(`Unexpected dependency ${id}`);
-    },
-  };
-  vm.runInNewContext(compiled, context);
-  return context.exports;
-}
+const { load } = require('./helpers/load.cjs');
 const { emailProblem, expiredLinkKey, signInPath } = load('client-hub-sign-in');
 const key = '0123456789abcdef0123456789abcdef';
 

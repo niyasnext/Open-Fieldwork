@@ -1,25 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
-const ts = require('typescript');
-// Loads a lib file; its own "./name" imports load the sibling lib file the same way.
-function load(name) {
-  const source = fs.readFileSync(path.join(__dirname, `../lib/${name}.ts`), 'utf8');
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const context = {
-    exports: {},
-    require: (id) => {
-      if (id.startsWith('./')) return load(id.slice(2));
-      throw new Error(`Unexpected dependency ${id}`);
-    },
-  };
-  vm.runInNewContext(compiled, context);
-  return context.exports;
-}
+const { load } = require('./helpers/load.cjs');
 const feed = load('activity-feed');
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const manager = {

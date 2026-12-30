@@ -97,6 +97,9 @@ pnpm --filter @open-fieldwork/api exec tsx --test src/common/money.test.ts
 node --test apps/web/tests/calendar-time.test.cjs
 ```
 
+A web test loads the file it tests with `load('calendar-time')` from `apps/web/tests/helpers/load.cjs`. The helper compiles
+the file from `apps/web/lib` with its imports from the same folder; a second argument adds globals, such as a fake `fetch`.
+
 **Integration tests** call the API over HTTP. They use the compiled code, so build first:
 
 ```bash
