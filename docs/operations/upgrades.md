@@ -18,10 +18,24 @@ explicit, documented reason in the release notes.
 cd open-fieldwork
 git fetch --tags
 git checkout <new-release-tag>
+```
+
+With the published images, set `DEPLOY_IMAGE_TAG` in `.env` to the new version (without the `v`), then:
+
+```bash
+docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app --profile bootstrap pull
+docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app up -d --no-build --wait
+```
+
+If you build the images yourself:
+
+```bash
 docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app up -d --build --wait
 ```
 
-Compose rebuilds the images, runs the one-shot `migrate` container (`prisma migrate deploy`) and only then starts the
+Always check out the same version as the images: the Compose files belong to it.
+
+Compose replaces the images, runs the one-shot `migrate` container (`prisma migrate deploy`) and only then starts the
 new API and web containers. If a migration fails, the API does not start, Prisma records the failed migration, and
 later migrations are not applied. Check the logs:
 
@@ -46,7 +60,8 @@ pnpm build
 ## Rolling back
 
 Database migrations are not reversed automatically. To return to the previous version, restore the backup you took
-before the upgrade, check out the previous release and start it again.
+before the upgrade, check out the previous release, set `DEPLOY_IMAGE_TAG` back if you use the published images, and start
+it again.
 
 ## Checking migration status
 

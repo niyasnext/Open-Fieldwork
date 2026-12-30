@@ -5,8 +5,8 @@ web app as containers on one host. It needs no external services; email, maps an
 
 ## Requirements
 
-- A Linux server (2 vCPU and 4 GB RAM are comfortable for a small team; building the images needs about 4 GB RAM) with
-  Docker Engine 24+ and the Compose v2 plugin.
+- A Linux server, amd64 or arm64, with Docker Engine 24+ and the Compose v2 plugin. 2 vCPU and 4 GB RAM are comfortable
+  for a small team. Building the images yourself needs about 4 GB; the published ones run with less.
 - A domain name and a TLS-terminating reverse proxy (Caddy, nginx, Traefik or a load balancer).
 - Node.js 22.12+ on the machine where you generate the configuration (only `scripts/setup-env.mjs` needs it; you can
   also write `.env` by hand from `.env.example`).
@@ -37,15 +37,40 @@ DEPLOY_S3_PUBLIC_ENDPOINT=https://files.your-company.example
 the operator (`chmod 600 .env`) and back it up securely. Never commit it. The full list of settings, including email,
 maps and storage options, is in the [configuration reference](configuration.md).
 
-## 2. Build and start
+## 2. Get the images and start
+
+There are three images: `open-fieldwork-api`, `open-fieldwork-web` and `open-fieldwork-tools` (migrations and the first
+administrator). Choose one of two ways to get them.
+
+**Download them.** Every release after 0.1.0 has ready-made images for amd64 and arm64 in the GitHub container registry.
+Add the version you checked out to `.env`, without the `v` of the tag:
+
+```dotenv
+DEPLOY_IMAGE_TAG=0.2.0
+```
+
+```bash
+docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app --profile bootstrap pull
+docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app up -d --no-build --wait
+```
+
+**Or build them** from the code you checked out. Leave `DEPLOY_IMAGE_TAG` unset; the images get the tag `local`:
 
 ```bash
 docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app up -d --build --wait
 ```
 
-This builds three images (`open-fieldwork-api`, `open-fieldwork-web`, `open-fieldwork-tools`), starts PostgreSQL,
-storage and Mailpit, applies all database migrations with the one-shot `migrate` container, then starts the API and the
-web app. Containers run as a non-root user with dropped capabilities; the API filesystem is read-only.
+Both ways start PostgreSQL, storage and Mailpit, apply all database migrations with the one-shot `migrate` container,
+then start the API and the web app. Containers run as a non-root user with dropped capabilities; the API filesystem is read-only.
+
+### Check where an image comes from
+
+The published images carry a signed statement of the commit and the workflow that built them. With the
+[GitHub CLI](https://cli.github.com):
+
+```bash
+gh attestation verify oci://ghcr.io/niyasnext/open-fieldwork-api:0.2.0 --repo niyasnext/Open-Fieldwork
+```
 
 ## 3. Create the first administrator
 

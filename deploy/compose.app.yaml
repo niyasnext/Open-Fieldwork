@@ -3,6 +3,9 @@
 #   docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app up -d --build --wait
 #   docker compose -f compose.yaml -f deploy/compose.app.yaml --profile bootstrap run --rm seed   # first administrator
 #
+# This builds the images on your machine. To use the published ones instead, set DEPLOY_IMAGE_TAG to a release such as
+# 0.2.0, run the first command with `pull` in place of `up ...`, then `up -d --no-build --wait`.
+#
 # Values come from the root .env (see .env.example and docs/getting-started/self-hosting.md). Settings that differ
 # between your workstation and the containers use a DEPLOY_ prefix, so the same .env serves `pnpm dev` and Docker.
 # The web container publishes port 3100 on loopback only: put a TLS-terminating reverse proxy in front of it.
@@ -13,7 +16,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: tools
-    image: open-fieldwork-tools:local
+    image: ${DEPLOY_IMAGE_PREFIX:-ghcr.io/niyasnext/open-fieldwork}-tools:${DEPLOY_IMAGE_TAG:-local}
     environment:
       DATABASE_URL: postgresql://open_fieldwork:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/open_fieldwork?schema=public
     depends_on:
@@ -27,7 +30,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: api
-    image: open-fieldwork-api:local
+    image: ${DEPLOY_IMAGE_PREFIX:-ghcr.io/niyasnext/open-fieldwork}-api:${DEPLOY_IMAGE_TAG:-local}
     init: true
     restart: unless-stopped
     read_only: true
@@ -94,7 +97,7 @@ services:
       target: web
       args:
         API_INTERNAL_URL: http://api:4100
-    image: open-fieldwork-web:local
+    image: ${DEPLOY_IMAGE_PREFIX:-ghcr.io/niyasnext/open-fieldwork}-web:${DEPLOY_IMAGE_TAG:-local}
     init: true
     restart: unless-stopped
     cap_drop: [ALL]
@@ -114,7 +117,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: tools
-    image: open-fieldwork-tools:local
+    image: ${DEPLOY_IMAGE_PREFIX:-ghcr.io/niyasnext/open-fieldwork}-tools:${DEPLOY_IMAGE_TAG:-local}
     command: [pnpm, --filter, '@open-fieldwork/database', seed]
     environment:
       NODE_ENV: production

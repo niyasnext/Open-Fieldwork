@@ -4,6 +4,7 @@ FROM ${NODE_IMAGE} AS base
 LABEL org.opencontainers.image.title="Open Fieldwork" \
       org.opencontainers.image.description="Open-source field service management software" \
       org.opencontainers.image.vendor="The Open Fieldwork Authors" \
+      org.opencontainers.image.source="https://github.com/niyasnext/Open-Fieldwork" \
       org.opencontainers.image.licenses="Apache-2.0"
 ENV PNPM_HOME=/pnpm
 ENV COREPACK_HOME=/opt/corepack

@@ -99,7 +99,7 @@ same `pnpm quickstart` in its terminal. For the steps one by one, see
 ## Self-hosting
 
 Open Fieldwork runs on one Linux server with Docker Compose. This builds the images and starts the app, its database and
-its file storage:
+its file storage. Releases after 0.1.0 also have [ready-made images](docs/getting-started/self-hosting.md#2-get-the-images-and-start):
 
 ```bash
 node scripts/setup-env.mjs   # writes .env with generated passwords; then edit it for your domain
