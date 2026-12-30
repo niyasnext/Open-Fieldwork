@@ -159,5 +159,7 @@ the release notes name you.
 4. The release workflow checks that the tag, version and changelog agree and runs the checks. It then builds, starts and
    publishes the container images for amd64 and arm64, and at last the release with the changelog section and the list of
    merged pull requests.
-5. Only once, after the first release with images: GitHub creates the three packages as private. Open each one under
-   **Packages**, then **Package settings**, and make it public.
+5. Check the result: the release page shows the new version, and the three images can be
+   [downloaded](docs/getting-started/self-hosting.md#2-get-the-images-and-start) without signing in to the registry. They
+   have been public since 0.2.0. If a download asks for a sign-in, make that package public under **Packages**, then
+   **Package settings**.
