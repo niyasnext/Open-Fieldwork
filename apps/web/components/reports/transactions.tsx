@@ -14,7 +14,7 @@ import {
   visibleColumns,
   type CommunicationPreset,
 } from '@/lib/invoices-report';
-import { ChecklistFileDownload } from './checklists/file-download';
+import { ChecklistFileDownload } from '../checklists/file-download';
 import { labelIndexes, type ChartView } from '@/lib/timesheet-chart';
 import {
   transactionDescription,
@@ -22,8 +22,8 @@ import {
   transactionSeries,
   type TransactionChartData,
 } from '@/lib/transaction-chart';
-import { Button, Empty, ErrorMessage, Loading, Select } from './ui';
-import { PAGE, useChosenColumns } from './reports/shared';
+import { Button, Empty, ErrorMessage, Loading, Select } from '../ui';
+import { PAGE, useChosenColumns } from './shared';
 
 type TransactionType = 'ALL' | 'PAID' | 'REFUNDED' | 'INVOICED';
 
