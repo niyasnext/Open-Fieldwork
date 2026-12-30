@@ -371,6 +371,16 @@ test('online request forms', async (t) => {
     },
   );
 
+  await t.test('a similar email with an underscore is another client', async () => {
+    const email = `asha_${suffix}@example.invalid`;
+    assert.equal((await submit(lawn.slug, { contact: contact({ email }) }, '10.0.0.4')).status, 201);
+    const client = await db.client.findFirstOrThrow({
+      where: { companyId: company.id, email },
+      include: { requests: true },
+    });
+    assert.equal(client.requests.length, 1);
+  });
+
   await t.test('a returning client is matched by email; problems are named per field and create nothing', async () => {
     const before = await db.client.count({ where: { companyId: company.id } });
     assert.equal(
@@ -446,7 +456,7 @@ test('online request forms', async (t) => {
   await t.test(
     'deleting a form takes its link down and keeps its requests; forms stay within the company',
     async () => {
-      assert.equal((await ok('GET', '/request-forms')).forms.find((form) => form.id === lawn.id).requestCount, 3);
+      assert.equal((await ok('GET', '/request-forms')).forms.find((form) => form.id === lawn.id).requestCount, 4);
       for (const [method, path] of [
         ['GET', `/request-forms/${lawn.id}`],
         ['PATCH', `/request-forms/${lawn.id}`],
@@ -473,7 +483,7 @@ test('online request forms', async (t) => {
         (row) => row.answers !== null,
       );
       assert.ok(
-        kept.length === 3 && kept.every((row) => row.formId === null && row.answers.length > 0),
+        kept.length === 4 && kept.every((row) => row.formId === null && row.answers.length > 0),
         'the requests keep their answers',
       );
     },

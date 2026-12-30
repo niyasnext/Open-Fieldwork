@@ -25,6 +25,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - A client's balance is correct with more than 500 open invoices or deposits.
 - A deposit dated more than a day ahead is refused.
 - Sending a refund again with the same key but another note or date is refused instead of being ignored.
+- A public request form no longer mixes up two similar email addresses, such as a_b@ and a-b@. Tax and chemical names
+  with "_" or "%" are compared exactly too.
 - When the server is too busy it says so, instead of "Invalid record relationship".
 - A null character in a text is refused with a clear message instead of a server error.
 - When two people edit the same client, property, request, quote, job or draft invoice, the second one is told that the

@@ -22,6 +22,7 @@ import { admin, office } from '../common/access';
 import { RequirePermission, requirePermission } from '../common/permissions';
 import { PrismaService, record } from '../common/prisma';
 import { parse } from '../common/validation';
+import { sameText } from '../common/same-text';
 import {
   chemicalInput,
   chemicalUpdate,
@@ -640,7 +641,7 @@ export class ChemicalsController {
     return sort as TreatmentSort;
   }
   private async uniqueName(tx: Tx, kind: 'chemical' | 'mixture', companyId: string, name: string) {
-    const where = { companyId, name: { equals: name, mode: 'insensitive' as const } };
+    const where = { companyId, name: sameText(name) };
     const taken =
       kind === 'chemical'
         ? await tx.chemical.findFirst({ where, select: { name: true } })
