@@ -34,7 +34,7 @@ import { EmailReplyToSettings } from './email-reply-to';
 import { EmailDeliverabilitySettings } from './email-deliverability';
 import { RevenueGoalCard } from './revenue-goal';
 import { TaxationReportCard } from './taxation-report';
-import { TimesheetsReportCard, TransactionsCard } from './invoices-report';
+import { TransactionsCard } from './invoices-report';
 import { ClientBalanceCard } from './reports/client-balance';
 import { ClientCommunicationsCard } from './reports/client-communications';
 import { ReengagementCard } from './reports/client-reengagement';
@@ -51,6 +51,7 @@ import { RecurringJobsReportCard } from './reports/recurring-jobs';
 import { RequestsReportCard } from './reports/requests';
 import { SalespersonPerformanceCard } from './reports/salesperson-performance';
 import { TeamProductivityCard } from './reports/team-productivity';
+import { TimesheetsReportCard } from './reports/timesheets';
 import { VisitsReportCard } from './reports/visits';
 import {
   BusinessHoursFields,
