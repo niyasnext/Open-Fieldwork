@@ -9,21 +9,22 @@ Turborepo monorepo.
 Run everything from the repository root. Node.js 22.12+ and pnpm (the version in `packageManager`) are required; rows
 marked D also need Docker running.
 
-| Task                                     | Command                                                                      |
-| ---------------------------------------- | ---------------------------------------------------------------------------- |
-| Install                                  | `pnpm install`                                                               |
-| First-time set-up and start, demo data D | `pnpm quickstart`                                                            |
-| Start again D                            | `pnpm infra:up && pnpm dev` (web on port 3100, API on 4100; both reload)     |
-| Generate the database client             | `pnpm db:generate` (after installing and after changing `schema.prisma`)     |
-| **Format, lint, types, unit tests**      | `pnpm check`                                                                 |
-| Fix formatting and lint                  | `pnpm format && pnpm lint:fix`                                               |
-| Build                                    | `pnpm build`                                                                 |
-| Integration tests D                      | `pnpm build && pnpm test:integration`                                        |
-| Some integration tests D                 | `pnpm test:integration quotes deposits` (words in the suite's file name)     |
-| Migration guards D                       | `pnpm test:migrations`, or with words as above                               |
-| Unit tests of one API file               | `pnpm --filter @open-fieldwork/api exec tsx --test src/common/money.test.ts` |
-| Unit tests of one web file               | `node --test apps/web/tests/<name>.test.cjs`                                 |
-| No existing migration was edited         | `node scripts/check-migrations.mjs --base origin/main`                       |
+| Task                                     | Command                                                                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Install                                  | `pnpm install`                                                                                                 |
+| First-time set-up and start, demo data D | `pnpm quickstart`                                                                                              |
+| Start again D                            | `pnpm infra:up && pnpm dev` (web on port 3100, API on 4100; both reload)                                       |
+| Generate the database client             | `pnpm db:generate` (after installing and after changing `schema.prisma`)                                       |
+| **Format, lint, types, unit tests**      | `pnpm check`                                                                                                   |
+| Fix formatting and lint                  | `pnpm format && pnpm lint:fix`                                                                                 |
+| Build                                    | `pnpm build`                                                                                                   |
+| Integration tests D                      | `pnpm build && pnpm test:integration`                                                                          |
+| Some integration tests D                 | `pnpm test:integration quotes deposits` (words in the suite's file name)                                       |
+| Browser tests D                          | `pnpm build && pnpm test:e2e`; first `pnpm exec playwright install chromium`; ports 3100 and 4100 must be free |
+| Migration guards D                       | `pnpm test:migrations`, or with words as above                                                                 |
+| Unit tests of one API file               | `pnpm --filter @open-fieldwork/api exec tsx --test src/common/money.test.ts`                                   |
+| Unit tests of one web file               | `node --test apps/web/tests/<name>.test.cjs`                                                                   |
+| No existing migration was edited         | `node scripts/check-migrations.mjs --base origin/main`                                                         |
 
 `pnpm quickstart` and `pnpm dev` keep running until stopped: start them in the background and wait for
 http://localhost:3100/api/v1/health. The sign-in details are in `.env` (`BOOTSTRAP_ADMIN_EMAIL`,
@@ -41,6 +42,7 @@ http://localhost:3100/api/v1/health. The sign-in details are in `.env` (`BOOTSTR
 | `apps/web/public/sw.js`        | Service worker for offline work                                                                                                                                                          |
 | `packages/database/prisma/`    | `schema.prisma`, `migrations/`, `seed.ts`                                                                                                                                                |
 | `tests/integration/*.test.mjs` | HTTP suites against the compiled API; new files are picked up by themselves                                                                                                              |
+| `tests/e2e/*.spec.mjs`         | Browser tests of the main path with Playwright, set up by `scripts/test-e2e.mjs`                                                                                                         |
 | `tests/migrations/*.mjs`       | One script per migration that touches existing rows                                                                                                                                      |
 | `scripts/`                     | What the `pnpm` commands run                                                                                                                                                             |
 | `docs/features/*.md`           | **How each feature must behave.** Read the page before changing the feature; update it with the code                                                                                     |

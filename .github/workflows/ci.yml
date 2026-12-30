@@ -95,6 +95,39 @@ jobs:
           path: test-results/integration-*
           retention-days: 7
 
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Write .env with generated passwords
+        run: pnpm setup:env
+      - name: Start PostgreSQL, file storage and the mail catcher
+        run: pnpm infra:up
+      - name: Build
+        run: pnpm db:generate && pnpm build
+      - name: Browser tests
+        run: pnpm test:e2e
+      - name: Keep the traces, screenshots and logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-results
+          path: test-results/e2e*
+          retention-days: 7
+
   migrations:
     name: Migration guards
     runs-on: ubuntu-24.04

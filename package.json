@@ -51,6 +51,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "node --env-file=.env scripts/test-integration.mjs",
+    "test:e2e": "node --env-file=.env scripts/test-e2e.mjs",
     "test:migrations": "node --env-file=.env scripts/test-migrations.mjs",
     "setup:env": "node scripts/setup-env.mjs",
     "infra:up": "docker compose up -d --wait",
@@ -64,6 +65,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@next/eslint-plugin-next": "^16.5.3",
+    "@playwright/test": "^1.66.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",

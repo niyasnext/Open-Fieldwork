@@ -60,6 +60,7 @@ The rules that matter most:
 | `pnpm check`                                           | Formatting, lint, types and all unit tests                        | no           | 30 s    |
 | `pnpm build`                                           | Production build                                                  | no           | 15 s    |
 | `pnpm test:integration`                                | The compiled API against a real database, storage and mail server | yes          | 1–5 min |
+| `pnpm test:e2e`                                        | The main path through the screens, in a real browser              | yes          | 1 min   |
 | `pnpm test:migrations`                                 | Every migration against a database that already holds data        | yes          | 2–5 min |
 | `node scripts/check-migrations.mjs --base origin/main` | No existing migration was edited                                  | no           | 1 s     |
 
@@ -69,6 +70,19 @@ Always run the first two. Run the integration tests when you change the API, the
 ```bash
 pnpm test:integration quotes deposits
 ```
+
+Run the browser tests when you change a screen on the way from a new client to a payment. They need Chromium once, and
+the ports of `pnpm dev`, so stop that first:
+
+```bash
+pnpm exec playwright install chromium
+pnpm build
+pnpm test:e2e
+```
+
+`pnpm test:e2e field-schedule` runs one file and `--headed` shows the browser. A failed test leaves its trace in
+`test-results/e2e`, and the message says how to open it. In a new test in `tests/e2e`, find elements by role and label,
+not by CSS class, and do not depend on today's date.
 
 `pnpm format` and `pnpm lint:fix` repair most formatting and lint complaints. A pre-commit hook does this for the files
 you commit.
