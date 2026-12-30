@@ -50,7 +50,7 @@ migration files to get past an error; ask in the issue tracker if a migration fa
 
 ## From 0.1.0
 
-The version after 0.1.0 replaces the 113 database migrations of 0.1.0 with a single one, the baseline. Nothing in your
+Version 0.2.0 replaces the 113 database migrations of 0.1.0 with a single one, the baseline. Nothing in your
 database changes, and you upgrade with the same commands as always:
 
 1. **Back up** the database and the files ([backups](backup-and-restore.md)), and keep a copy of `.env`.
