@@ -42,6 +42,13 @@ test('the refund form sends cents, the method and only the details given', () =>
   );
 });
 
+test('a refund returned today is dated now, an earlier day at noon', () => {
+  const atNoon = (day) => `${day} at noon`;
+  assert.equal(refunds.refundDate('2030-05-04', '2030-05-04', atNoon), undefined);
+  assert.equal(refunds.refundDate('', '2030-05-04', atNoon), undefined);
+  assert.equal(refunds.refundDate('2030-05-03', '2030-05-04', atNoon), '2030-05-03 at noon');
+});
+
 test('the payments list labels refunds and refunded deposits', () => {
   assert.equal(
     payments.appliedLabel({ kind: 'REFUND', multiInvoice: false, appliedTo: [{ number: 7 }], quoteNumber: null }),

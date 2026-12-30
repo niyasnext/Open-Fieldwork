@@ -2,8 +2,15 @@
 
 import { useState } from 'react';
 import { CreditCard, Undo2 } from 'lucide-react';
-import { date, humanize, money, save, type Payment, type Work } from '@/lib/api';
-import { canRefund, refundBody, refundCopy, refundStatusLabel, type RefundablePayment } from '@/lib/refunds';
+import { companyDateKey, date, humanize, localInputToIso, money, save, type Payment, type Work } from '@/lib/api';
+import {
+  canRefund,
+  refundBody,
+  refundCopy,
+  refundDate,
+  refundStatusLabel,
+  type RefundablePayment,
+} from '@/lib/refunds';
 import { paidMethodLabel } from '@/lib/deposit-presentation';
 import { Button, Empty, Field, Form, Modal, SectionTitle, Select, value } from './ui';
 
@@ -93,6 +100,7 @@ function RefundDialog({
 }) {
   const [key] = useState(() => crypto.randomUUID());
   const refundable = payment.refundableCents ?? payment.amountCents;
+  const today = companyDateKey(new Date());
   return (
     <Modal
       title="Record a refund"
@@ -110,7 +118,7 @@ function RefundDialog({
               method: value(data, 'method'),
               reference: value(data, 'reference'),
               note: value(data, 'note'),
-              date: value(data, 'date') ? new Date(`${value(data, 'date')}T12:00:00`).toISOString() : undefined,
+              date: refundDate(value(data, 'date'), today, (day) => localInputToIso(`${day}T12:00:00`)),
               key,
             },
             refundable,
@@ -147,7 +155,7 @@ function RefundDialog({
         </div>
         <div className="form-row">
           <Field label="Date returned" hint="Defaults to today.">
-            <input name="date" type="date" />
+            <input name="date" type="date" max={today} />
           </Field>
           <Field label="Reference">
             <input name="reference" maxLength={300} placeholder="Check number or transfer reference" />

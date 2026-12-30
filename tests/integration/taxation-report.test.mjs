@@ -315,6 +315,42 @@ test('taxation report', async (t) => {
     assert.deepEqual([both.accrual.totals.totalCents, both.cash.collectedCents], [73350, 29300]);
   });
 
+  await t.test('returned deposit credit counts when it was returned, not when the deposit was received', async () => {
+    const deposit = await ok('POST', `/clients/${client.id}/deposits`, {
+      amountCents: 9000,
+      method: 'CASH',
+      idempotencyKey: key(),
+      receivedAt: '2025-03-31T12:00:00+05:30',
+    });
+    await ok('POST', `/deposits/${deposit.id}/refunds`, {
+      amountCents: 4000,
+      method: 'CASH',
+      idempotencyKey: key(),
+      refundedAt: '2025-04-01T12:00:00+05:30',
+    });
+    const money = async (from, to) => {
+      const { cash } = await report(from, to);
+      const { totals } = await ok('GET', `/payments?from=${from}&to=${to}`);
+      assert.equal(cash.collectedCents, totals.recordedCents - totals.refundedCents, 'as the payments list counts it');
+      return [cash.collectedCents, cash.unallocatedCents, cash.received];
+    };
+    assert.deepEqual(await money('2025-03-01', '2025-03-31'), [
+      9000,
+      9000,
+      { paymentsCents: 0, refundsCents: 0, depositsCents: 9000, entries: 1 },
+    ]);
+    assert.deepEqual(await money('2025-04-01', '2025-04-30'), [
+      -4000,
+      -4000,
+      { paymentsCents: 0, refundsCents: 4000, depositsCents: 0, entries: 1 },
+    ]);
+    assert.deepEqual(await money('2025-03-01', '2025-04-30'), [
+      5000,
+      5000,
+      { paymentsCents: 0, refundsCents: 4000, depositsCents: 9000, entries: 2 },
+    ]);
+  });
+
   await t.test('the CSV holds each row, its components and the totals for one basis', async () => {
     const csv = await api(
       'GET',

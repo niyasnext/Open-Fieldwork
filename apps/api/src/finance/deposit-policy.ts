@@ -77,7 +77,7 @@ export const editDepositInput = z
     (input) => input.method !== undefined || input.reference !== undefined || input.receivedAt !== undefined,
     'Provide a change',
   );
-/** A corrected date received may be today in any time zone, not later (a day of leeway for the company-local day). */
+/** A date received may be today in any time zone, not later (a day of leeway for the company-local day). */
 export const latestReceivedAt = (now: Date) => new Date(now.getTime() + 24 * 3600_000);
 /** REFUNDED records that an unapplied deposit was returned to the client outside Open Fieldwork. */
 export const voidDepositInput = z.object({ reason: z.enum(['RECORDED_IN_ERROR', 'DUPLICATE', 'REFUNDED']) }).strict();

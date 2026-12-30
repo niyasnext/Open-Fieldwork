@@ -21,7 +21,7 @@ The required deposit appears on the quote detail, the portal, the quote email ("
 - `POST /quotes/:id/deposits` records a deposit for an **APPROVED or CONVERTED** quote (409 otherwise). A quote's non-voided deposits never exceed its total.
 - `POST /clients/:id/deposits` records client credit with no quote.
 
-Both take `{amountCents, method: CASH|CHECK|BANK_TRANSFER|CARD|OTHER, reference?, receivedAt?, idempotencyKey}`. A retry with the same key returns the same deposit; the same key with different details is a 409. Audit: `deposit.recorded`.
+Both take `{amountCents, method: CASH|CHECK|BANK_TRANSFER|CARD|OTHER, reference?, receivedAt?, idempotencyKey}`. A date received more than a day ahead is 400; the day of leeway allows for the company-local day. A retry with the same key returns the same deposit; the same key with different details is a 409. Audit: `deposit.recorded`.
 
 Recording a deposit (on a quote or as client credit; not a repeat with the same key) queues `deposit.receipt_requested`, sent like a payment receipt: the company's RECEIPT template (amount, method, the company-local day), then the deposit as recorded ("a deposit for quote #N" or "held as credit on your account"), the reference and the offline note, to the client's billing addresses for the quote's property. A deposit voided before sending is not receipted (`DEPOSIT_VOIDED`). The client's communications list "Deposit receipt (for quote #N)" (`tests/integration/deposit-receipts.test.mjs`).
 
@@ -37,7 +37,7 @@ A deposit's date received, method and reference can be corrected; its amount can
 - **Rules:**
   - The version must match the deposit (409 "This deposit changed; refresh and try again") and rises by one with each correction.
   - A voided deposit, including a refunded one, is not edited (409).
-  - A date received more than a day ahead is 400. The day of leeway allows for the company-local day.
+  - A date received more than a day ahead is 400, as when recording.
   - A change of nothing returns the deposit unchanged, with no new version or audit entry.
 - **Effects:** applications, credit and invoices are unchanged. The client's account, statement lines and reports show the new method, reference and date, and the oldest-first automatic application follows the new date. A receipt already sent is not sent again.
 - **Audit:** `deposit.edited` with the fields changed and their values before and after.
@@ -58,10 +58,11 @@ A refund of deposit credit is recorded as it is for payments ([refunds](refunds.
 - **Amount:** at most the unapplied credit: `availableCents` = amount − active applications − refunds (400 beyond it).
   - When nothing is unapplied, the answer is 409: "All of this deposit is applied to invoices; remove it from an invoice before refunding it", or "This deposit has been refunded in full".
   - Applied credit is refunded only after it is removed from its invoice, or through a payment refund on that invoice.
-- **Date:** `refundedAt` defaults to now. It may not be in the future (5 minutes' leeway), or on a company-local day before the deposit was received.
+- **Date:** `refundedAt` defaults to now. It is any company-local day from the day the deposit was received to today.
   - Days, not instants, are compared, because a deposit recorded "today" in the web app is stored at noon, which may still be ahead.
+  - A time later today is stored as now.
   - A refund dated at or before the deposit's own time on the same day is stored one second after it. Statements list a charge before a credit at the same instant, so this keeps the refund after the money it returns.
-- **Idempotency:** a retry with the same key returns the deposit; the same key with other details is 409. Audited as `deposit.refunded` with the credit before and after.
+- **Idempotency:** a retry with the same key returns the deposit; the same key with other details, compared as for payment refunds, is 409. Audited as `deposit.refunded` with the credit before and after.
 - **Voided deposits:** a voided deposit is not refunded (409). A deposit with refunds is not voided (409 "Part of this deposit is refunded; refund the rest instead of voiding it"). Voiding a whole unapplied deposit as `REFUNDED` is allowed.
 - **Corrections:** the date received of a deposit cannot be moved to a company-local day after one of its refunds (400).
 - **Where it counts:**
@@ -69,7 +70,7 @@ A refund of deposit credit is recorded as it is for payments ([refunds](refunds.
   - It is also a refund of money received. The statement charges it on the day returned ("Deposit credit refunded to the client (deposit on account; bank transfer, ref. …)").
   - The payments list shows it as a `REFUND` row (status `REFUNDED`, no invoice; the deposit itself stays `RECORDED`). The transactions report shows a Refund row, and the deposit's "Refunded on" date.
   - It lowers the reports' `receivedCents` (and adds to `refundedCents`), and the dashboard's collected amount and monthly trend.
-  - It also lowers the client balance report's paid amount, the client's lifetime value, the quotes report's collected deposit, and the taxation report's unallocated credit.
+  - It also lowers the client balance report's paid amount, the client's lifetime value, the quotes report's collected deposit, and the taxation report's unallocated credit on the day it was returned.
   - Insights payment methods still count deposits as received.
 - **Database (added in migration 106):**
   - `DepositRefund` rows belong to their deposit's company (`DepositRefund_deposit_scope_fkey`) and are never changed or deleted.
@@ -100,7 +101,7 @@ Invoices carry `depositCents` (applied deposits) and `depositApplications` (with
   - Cancelled reminders are not restored.
 - **Sending a draft.** Issue and mark as sent treat applied deposits as paid: a draft covered by deposits is PAID when sent, partly covered is PARTIALLY_PAID.
 - **Draft edits.** A draft cannot be edited below its applied deposits, and its client cannot change while it has any (409).
-- **Void.** Void releases every applied deposit (`INVOICE_VOIDED`) before the status changes, so the deposits return to client credit; the audit `invoice.voided` lists `releasedDeposits`. Invoices paid only through deposits (including PARTIALLY_PAID and PAID) can be voided, while recorded payments still block void. A sent invoice's void notice is still queued ([invoice closure](invoice-closure.md)).
+- **Void.** Void releases every applied deposit (`INVOICE_VOIDED`) before the status changes, so the deposits return to client credit; the audit `invoice.voided` lists `releasedDeposits`. Invoices paid only through deposits (including PARTIALLY_PAID and PAID) can be voided, while a recorded payment still blocks void until it is refunded in full. A sent invoice's void notice is still queued ([invoice closure](invoice-closure.md)).
 
 ## Client account balance
 
@@ -121,7 +122,7 @@ The portal overview adds `creditCents`, and portal invoices carry `depositCents`
 - `depositsReceivedCents`.
 - `clientCreditCents`.
 
-The dashboard's `collectedCents` and monthly series also count deposits by `receivedAt`. Billed revenue and profit are unchanged.
+The dashboard's `collectedCents` and monthly series also count deposits by `receivedAt`; months are company-local. Billed revenue and profit are unchanged.
 
 ## Database guard
 

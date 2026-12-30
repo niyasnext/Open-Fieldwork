@@ -583,4 +583,55 @@ test('quote deposits and client credit', async (t) => {
     const pdf = await fetch(`${base}/invoices/${created.id}/pdf`, { headers: { Origin: origin, Cookie: adminCookie } });
     assert.equal(pdf.status, 200);
   });
+
+  await t.test('a deposit is not recorded with a date in the future', async () => {
+    const client = await newClient();
+    const ahead = await api('POST', `/clients/${client.id}/deposits`, {
+      amountCents: 100,
+      method: 'CASH',
+      receivedAt: new Date(Date.now() + 3 * 86400_000).toISOString(),
+      idempotencyKey: key(),
+    });
+    assert.deepEqual([ahead.status, ahead.data.message], [400, 'The date received cannot be in the future']);
+    assert.equal((await billing(client)).deposits.length, 0);
+  });
+
+  await t.test(
+    'the account balance counts every open invoice and deposit of a client with a long history',
+    async () => {
+      const client = await newClient();
+      const count = 505;
+      await db.invoice.createMany({
+        data: Array.from({ length: count }, (_, index) => ({
+          companyId: company.id,
+          clientId: client.id,
+          number: 900_000 + index,
+          title: 'Weekly visit',
+          subtotalCents: 1000,
+          taxCents: 0,
+          totalCents: 1000,
+        })),
+      });
+      await db.invoice.updateMany({
+        where: { clientId: client.id },
+        data: { status: 'ISSUED', issuedAt: new Date('2025-05-01T06:30:00Z') },
+      });
+      await db.deposit.createMany({
+        data: Array.from({ length: count }, () => ({
+          companyId: company.id,
+          clientId: client.id,
+          amountCents: 100,
+          method: 'CASH',
+          receivedAt: new Date('2025-05-02T06:30:00Z'),
+          idempotencyKey: key(),
+        })),
+      });
+      const account = await billing(client);
+      assert.deepEqual(
+        [account.outstandingCents, account.creditCents, account.balanceCents],
+        [count * 1000, count * 100, count * 900],
+      );
+      assert.equal((await ok('GET', `/clients/${client.id}/statement`)).closingCents, account.balanceCents);
+    },
+  );
 });

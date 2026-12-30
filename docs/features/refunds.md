@@ -19,10 +19,11 @@ The SQL rules are in migration 031.
 
 `POST /invoices/:id/payments/:paymentId/refunds` (office users with the Payments permission, like recording a payment) takes `{amountCents, method, reference?, note?, refundedAt?, idempotencyKey}`.
 
-- **When allowed:** on paid or partly paid invoices, for up to what is left of the payment. The date defaults to now and cannot be in the future or before the payment.
+- **When allowed:** on paid or partly paid invoices, for up to what is left of the payment. The date defaults to now. It is any company-local day from the payment's day to today.
+- **Time stored:** a time later today is stored as now, and a time before the payment on the same day as one second after it, so the refund always follows its payment.
 - **Effect:** the invoice's paid amount drops by the refund, and its status becomes Partially paid, or Awaiting payment when nothing is left. Payment reminders that stopped are not restarted.
 - **Bad debt:** refunds are refused ("Reopen this bad-debt invoice before refunding a payment").
-- **Retries:** the same key with the same details returns the same refund; different details get 409.
+- **Retries:** the same key with the same details returns the same refund; different details, including the note, get 409. The date is compared by company-local day, when the retry gives one.
 - **Payments for several invoices:** each invoice's share of a client payment is refunded separately, on its own invoice ([client-payments.md](client-payments.md)).
 - **Audit:** `payment.refunded`, with the paid amounts and statuses before and after.
 - **Invoice detail:** each payment adds `refunds`, `refundedCents`, `refundableCents` and `refundStatus` (`PARTIALLY_REFUNDED` or `REFUNDED`).

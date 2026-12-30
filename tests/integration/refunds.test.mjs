@@ -348,4 +348,25 @@ test('offline refunds of invoice payments', async (t) => {
     assert.equal(all.totals.refundedCents, 1000 + 2500 + 7500 + 1500);
     assert.equal(all.items.find((row) => row.id === deposit.id).status, 'REFUNDED');
   });
+
+  await t.test('a refund may name the day of its payment, and its details identify a retry', async () => {
+    const sent = await issued(5000);
+    const received = await pay(sent.id, 5000);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const body = { amountCents: 100, note: 'Left early', refundedAt: `${today}T00:00:00+05:30`, idempotencyKey: key() };
+    const early = await refund(sent.id, received.id, body);
+    assert.equal(early.status, 201, JSON.stringify(early.data));
+    assert.equal(Date.parse(early.data.refundedAt) - Date.parse(received.createdAt), 1000, 'after its payment');
+    const later = await refund(sent.id, received.id, { amountCents: 200, refundedAt: `${today}T23:59:59+05:30` });
+    assert.equal(later.status, 201, JSON.stringify(later.data));
+    assert.ok(Date.parse(later.data.refundedAt) <= Date.now() + 1000, 'not later than now');
+    const { refundedAt, ...undated } = body;
+    for (const retry of [body, undated]) {
+      const again = await refund(sent.id, received.id, retry);
+      assert.deepEqual([again.status, again.data.id], [201, early.data.id]);
+    }
+    for (const other of [{ note: 'Another reason' }, { note: undefined }, { refundedAt: '2025-01-01T06:30:00Z' }])
+      assert.equal((await refund(sent.id, received.id, { ...body, ...other })).status, 409, JSON.stringify(other));
+    assert.deepEqual(await state(sent.id), ['PARTIALLY_PAID', 4700]);
+  });
 });

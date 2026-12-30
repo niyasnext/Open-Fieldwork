@@ -53,7 +53,7 @@ Office staff record one payment from a client and split it across several of tha
 - `search` matches the client name, the reference, or an invoice or quote number (`#12` or `12`); wildcards are literal.
 - `from` and `to` are inclusive company-local dates, turned into a half-open UTC window (DST-safe). A start after the end returns 400.
 
-**Response:** `{items, total, limit, offset, totals: {recordedCents, voidedCents, pendingCents, reviewCents}, timeZone}`. Totals cover every matching row, not just the page.
+**Response:** `{items, total, limit, offset, totals: {recordedCents, voidedCents, refundedCents, pendingCents, reviewCents}, timeZone}`. Totals cover every matching row, not just the page.
 
 ### Online payment states
 

@@ -15,14 +15,7 @@ import {
   recordDepositInput,
 } from './deposit-policy';
 import { clientPayments } from './client-payments';
-import { refundInput } from './refunds';
-import { localDate } from '../time/time-policy';
-
-/** Company-local day of an instant; deposit and refund dates compare by day (a deposit recorded "today" is stored at noon). */
-const companyDay = async (tx: Tx, companyId: string) => {
-  const { timeZone } = await tx.company.findUniqueOrThrow({ where: { id: companyId }, select: { timeZone: true } });
-  return (instant: Date) => localDate(instant, timeZone);
-};
+import { companyDay, refundInput, refundTime, sameRefund } from './refunds';
 
 type Tx = Prisma.TransactionClient;
 type DepositInput = z.infer<typeof recordDepositInput>;
@@ -109,6 +102,9 @@ export async function recordDeposit(
       throw new ConflictException('Idempotency key already used with different deposit details');
     return depositView(existing);
   }
+  const now = new Date(),
+    receivedAt = input.receivedAt ? new Date(input.receivedAt) : now;
+  if (receivedAt > latestReceivedAt(now)) throw new BadRequestException('The date received cannot be in the future');
   if (target.quoteId) {
     const quote = await tx.quote.findFirstOrThrow({
       where: { id: target.quoteId, companyId: actor.companyId },
@@ -131,7 +127,7 @@ export async function recordDeposit(
       amountCents: input.amountCents,
       method: input.method,
       reference: input.reference || null,
-      receivedAt: input.receivedAt ? new Date(input.receivedAt) : new Date(),
+      receivedAt,
       idempotencyKey: input.idempotencyKey,
     },
     select: depositSelect,
@@ -209,16 +205,12 @@ export async function refundDeposit(tx: Tx, actor: Actor, depositId: string, inp
     select: depositSelect,
   });
   if (!deposit) throw new NotFoundException('Deposit not found');
+  const day = await companyDay(tx, actor.companyId);
   const replay = await tx.depositRefund.findUnique({
     where: { companyId_idempotencyKey: { companyId: actor.companyId, idempotencyKey: input.idempotencyKey } },
   });
   if (replay) {
-    if (
-      replay.depositId !== depositId ||
-      replay.amountCents !== input.amountCents ||
-      replay.method !== input.method ||
-      (replay.reference ?? undefined) !== input.reference
-    )
+    if (replay.depositId !== depositId || !sameRefund(replay, input, day))
       throw new ConflictException('Idempotency key already used with different refund details');
     return depositView(deposit);
   }
@@ -232,15 +224,13 @@ export async function refundDeposit(tx: Tx, actor: Actor, depositId: string, inp
     );
   if (input.amountCents > before.availableCents)
     throw new BadRequestException(`At most ${before.availableCents} of this deposit is unapplied and can be refunded`);
-  const requested = input.refundedAt ? new Date(input.refundedAt) : new Date();
-  if (requested.getTime() > Date.now() + 5 * 60 * 1000)
-    throw new BadRequestException('A refund cannot be dated in the future');
-  const day = await companyDay(tx, actor.companyId);
-  if (day(requested) < day(deposit.receivedAt))
-    throw new BadRequestException('A refund cannot be dated before the deposit was received');
-  // The same day as the deposit: stored just after the deposit's own time (statements put a charge before a credit at the
-  // same instant), so the refund always follows the money it returns.
-  const refundedAt = requested <= deposit.receivedAt ? new Date(deposit.receivedAt.getTime() + 1000) : requested;
+  const refundedAt = refundTime(
+    input.refundedAt,
+    deposit.receivedAt,
+    new Date(),
+    day,
+    'A refund cannot be dated before the deposit was received',
+  );
   const refund = await tx.depositRefund.create({
     data: {
       companyId: actor.companyId,
@@ -424,13 +414,11 @@ export async function clientBilling(tx: Tx, companyId: string, clientId: string)
       where: { companyId, clientId },
       select: depositSelect,
       orderBy: [{ receivedAt: 'desc' }, { id: 'asc' }],
-      take: 500,
     }),
     tx.invoice.findMany({
       where: { companyId, clientId, status: { in: ['ISSUED', 'PARTIALLY_PAID'] } },
       select: { id: true, number: true, status: true, totalCents: true, paidCents: true, dueAt: true },
       orderBy: { number: 'asc' },
-      take: 500,
     }),
     standingInitialBalances(tx, companyId, clientId),
   ]);

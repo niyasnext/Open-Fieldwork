@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Actor } from '../common/access';
 import { record } from '../common/prisma';
 import { parse } from '../common/validation';
+import { localDate } from '../time/time-policy';
 import { paymentMethods } from './client-payment-policy';
 
 type Tx = Prisma.TransactionClient;
@@ -31,6 +32,38 @@ export const statusAfterRefund = (paidCents: number) => (paidCents > 0 ? 'PARTIA
 export const refundLabel = (paymentCents: number, refundedCents: number) =>
   refundedCents <= 0 ? null : refundedCents >= paymentCents ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
 
+/** Company-local day of an instant; payments, deposits and refunds compare by day (a chosen day is stored at noon). */
+export const companyDay = async (tx: Tx, companyId: string) => {
+  const { timeZone } = await tx.company.findUniqueOrThrow({ where: { id: companyId }, select: { timeZone: true } });
+  return (instant: Date) => localDate(instant, timeZone);
+};
+type LocalDay = (instant: Date) => string;
+
+/**
+ * When a refund of money received at `receivedAt` is recorded: any company-local day from the receipt to today. A time
+ * later today becomes now. On the day of the receipt it is stored at least a second after it (statements put a charge
+ * before a credit at the same instant), so the refund always follows the money it returns.
+ */
+export function refundTime(requestedAt: string | undefined, receivedAt: Date, now: Date, day: LocalDay, early: string) {
+  const requested = requestedAt ? new Date(requestedAt) : now;
+  if (day(requested) > day(now)) throw new BadRequestException('A refund cannot be dated in the future');
+  if (day(requested) < day(receivedAt)) throw new BadRequestException(early);
+  const at = requested > now ? now : requested;
+  return at <= receivedAt ? new Date(receivedAt.getTime() + 1000) : at;
+}
+
+/** Whether a retry asks for the refund already stored. Its date counts by company-local day, when it gives one. */
+export const sameRefund = (
+  stored: { amountCents: number; method: string; reference: string | null; note: string | null; refundedAt: Date },
+  input: z.infer<typeof refundInput>,
+  day: LocalDay,
+) =>
+  stored.amountCents === input.amountCents &&
+  stored.method === input.method &&
+  (stored.reference ?? undefined) === input.reference &&
+  (stored.note ?? undefined) === input.note &&
+  (!input.refundedAt || day(new Date(input.refundedAt)) === day(stored.refundedAt));
+
 export async function recordRefund(tx: Tx, actor: Actor, invoiceId: string, paymentId: string, body: unknown) {
   const input = parse(refundInput, body);
   const payment = await tx.payment.findFirst({
@@ -38,16 +71,12 @@ export async function recordRefund(tx: Tx, actor: Actor, invoiceId: string, paym
     include: { refunds: true, invoice: true },
   });
   if (!payment) throw new NotFoundException('Payment not found');
+  const day = await companyDay(tx, actor.companyId);
   const replay = await tx.paymentRefund.findUnique({
     where: { companyId_idempotencyKey: { companyId: actor.companyId, idempotencyKey: input.idempotencyKey } },
   });
   if (replay) {
-    if (
-      replay.paymentId !== paymentId ||
-      replay.amountCents !== input.amountCents ||
-      replay.method !== input.method ||
-      (replay.reference ?? undefined) !== input.reference
-    )
+    if (replay.paymentId !== paymentId || !sameRefund(replay, input, day))
       throw new ConflictException('Idempotency key already used with different refund details');
     return replay;
   }
@@ -62,10 +91,13 @@ export async function recordRefund(tx: Tx, actor: Actor, invoiceId: string, paym
   const left = refundable(payment.amountCents, refunded);
   if (left === 0) throw new ConflictException('This payment has already been refunded in full');
   if (input.amountCents > left) throw new BadRequestException(`At most ${left} can be refunded on this payment`);
-  const refundedAt = input.refundedAt ? new Date(input.refundedAt) : new Date();
-  if (refundedAt.getTime() > Date.now() + 5 * 60 * 1000)
-    throw new BadRequestException('A refund cannot be dated in the future');
-  if (refundedAt < payment.createdAt) throw new BadRequestException('A refund cannot be dated before its payment');
+  const refundedAt = refundTime(
+    input.refundedAt,
+    payment.createdAt,
+    new Date(),
+    day,
+    'A refund cannot be dated before its payment',
+  );
   const refund = await tx.paymentRefund.create({
     data: {
       companyId: actor.companyId,

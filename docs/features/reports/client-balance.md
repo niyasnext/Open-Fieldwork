@@ -4,7 +4,7 @@
 - **Amounts per client:**
   - _invoiced_: invoices sent in the range (issued or marked as sent; bad debt included, drafts and voided invoices not);
   - _written off_: bad debt recorded in the range;
-  - _paid to date_: payments recorded in the range, less refunds made in it, plus deposits received in it (voided deposits never);
+  - _paid to date_: payments recorded in the range, less refunds made in it, plus deposits received in it (voided deposits never, and the part held for a draft invoice only once that invoice is sent, as on [statements](../statements.md));
   - _initial balance_: standing initial balances set in the range;
   - _balance_ = invoiced + initial balance − written off − paid. Over all time it equals the client's billing-card balance (open invoice balances less unapplied credit); a range gives the balance built up within it.
 - **Rows:** clients with any of these amounts, largest balance first (then by name), with name, phone and email. `show` keeps owing (positive) or credit (negative) clients.

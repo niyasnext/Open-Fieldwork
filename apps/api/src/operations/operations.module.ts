@@ -4,6 +4,7 @@ import { JobCostingController } from './job-costing.controller';
 import { InsightsController } from './insights.controller';
 import { clientHubSettingsFields, clientHubSettingsSelect } from './client-hub-settings';
 import { signInUrl } from '../portal/client-hub-sign-in';
+import { localDate } from '../time/time-policy';
 import { currencyOf } from './countries';
 import { alertLabel } from './profit-alerts-policy';
 import {
@@ -703,6 +704,7 @@ class ReportingController {
       recentActivity,
       refunds,
       requestsNeedingApproval,
+      { timeZone },
     ] = await Promise.all([
       this.db.client.count({ where: { companyId, archived: false } }),
       this.db.serviceRequest.count({
@@ -742,6 +744,7 @@ class ReportingController {
       }),
       this.db.paymentRefund.findMany({ where: { companyId }, select: { amountCents: true, refundedAt: true } }),
       this.db.serviceRequest.count({ where: { companyId, approvalPending: true } }),
+      this.db.company.findUniqueOrThrow({ where: { id: companyId }, select: { timeZone: true } }),
     ]);
     const months = new Map<string, number>();
     const invoicing = await invoicingSummary(this.db, companyId);
@@ -776,7 +779,7 @@ class ReportingController {
       ...deposits.map((row) => ({ at: row.receivedAt, amountCents: row.amountCents })),
       ...returned.map((row) => ({ at: row.refundedAt, amountCents: -row.amountCents })),
     ]) {
-      const month = receipt.at.toISOString().slice(0, 7);
+      const month = localDate(receipt.at, timeZone).slice(0, 7);
       months.set(month, (months.get(month) ?? 0) + receipt.amountCents);
     }
     return {
