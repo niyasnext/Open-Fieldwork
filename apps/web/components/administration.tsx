@@ -35,7 +35,6 @@ import { EmailDeliverabilitySettings } from './email-deliverability';
 import { RevenueGoalCard } from './revenue-goal';
 import { TaxationReportCard } from './taxation-report';
 import {
-  ContactInfoCard,
   ClientCommunicationsCard,
   SalespersonPerformanceCard,
   TimesheetsReportCard,
@@ -44,6 +43,7 @@ import {
 import { ClientBalanceCard } from './reports/client-balance';
 import { ReengagementCard } from './reports/client-reengagement';
 import { ClientsReportCard } from './reports/clients';
+import { ContactInfoCard } from './reports/contact-info';
 import { DeleteLogCard } from './reports/delete-log';
 import { InvoicesReportCard } from './reports/invoices';
 import { LeadSourceCard } from './reports/lead-sources';
