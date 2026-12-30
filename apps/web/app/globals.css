@@ -1081,7 +1081,8 @@ td a:hover {
   font-weight: 500;
   color: #607052;
 }
-.field > span {
+.field > span,
+.public-question > label {
   line-height: 1.3;
 }
 .field small {

@@ -46,8 +46,8 @@ Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dat
 
 - Every control has a label, icon-only buttons have an `aria-label`, and everything works with the keyboard.
 - State is never shown by color alone; badges also carry a word.
-- Known gaps are listed in the [roadmap](../../ROADMAP.md): unlabeled fields in public forms, low contrast of grey text,
-  and one page title for all pages.
+- Known gaps are listed in the [roadmap](../../ROADMAP.md): low contrast of grey text, and one page
+  title for all pages.
 
 ## Structure
 

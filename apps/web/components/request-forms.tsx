@@ -16,6 +16,7 @@ import {
   IMAGE_LIMITS,
   isChoice,
   missing,
+  questionIds,
   moved,
   newKey,
   newQuestion,
@@ -872,12 +873,15 @@ function QuestionField({
   const area = (
     value && typeof value === 'object' && !Array.isArray(value) ? value : { length: '', width: '', unit: '' }
   ) as AreaValue;
-  const describedBy = error ? `${question.id}-error` : undefined;
+  const ids = questionIds(question, error);
+  const describedBy = ids.describedBy;
+  const group = { role: ids.role, 'aria-labelledby': ids.label, 'aria-describedby': describedBy };
   let control: React.ReactNode;
   switch (question.type) {
     case 'LONG':
       control = (
         <textarea
+          id={ids.field}
           value={(value as string) ?? ''}
           onChange={(event) => onChange(event.target.value)}
           rows={4}
@@ -890,6 +894,7 @@ function QuestionField({
     case 'LEAD_SOURCE':
       control = (
         <select
+          id={ids.field}
           value={(value as string) ?? ''}
           onChange={(event) => onChange(event.target.value)}
           aria-describedby={describedBy}
@@ -909,6 +914,7 @@ function QuestionField({
     case 'MULTISELECT':
       control = (
         <select
+          id={ids.field}
           multiple
           value={list}
           onChange={(event) => onChange([...event.target.selectedOptions].map((option) => option.value))}
@@ -924,7 +930,7 @@ function QuestionField({
       break;
     case 'CHECKBOXES':
       control = (
-        <div className="choice-list">
+        <div className="choice-list" {...group}>
           {(question.options ?? []).map((option) => (
             <label key={option} className="check-row">
               <input
@@ -942,7 +948,7 @@ function QuestionField({
       break;
     case 'RADIO':
       control = (
-        <div className="choice-list" role="radiogroup">
+        <div className="choice-list" {...group}>
           {(question.options ?? []).map((option) => (
             <label key={option} className="check-row">
               <input type="radio" name={question.id} checked={value === option} onChange={() => onChange(option)} />
@@ -955,6 +961,7 @@ function QuestionField({
     case 'NUMBER':
       control = (
         <input
+          id={ids.field}
           type="number"
           value={(value as string) ?? ''}
           onChange={(event) => onChange(event.target.value)}
@@ -964,7 +971,7 @@ function QuestionField({
       break;
     case 'AREA':
       control = (
-        <div className="area-inputs">
+        <div className="area-inputs" {...group}>
           <input
             type="number"
             min={0}
@@ -994,7 +1001,7 @@ function QuestionField({
       break;
     case 'YES_NO':
       control = (
-        <div className="choice-list" role="radiogroup">
+        <div className="choice-list" {...group}>
           {[
             [true, 'Yes'],
             [false, 'No'],
@@ -1015,6 +1022,7 @@ function QuestionField({
     case 'DATE':
       control = (
         <input
+          id={ids.field}
           type="date"
           value={(value as string) ?? ''}
           onChange={(event) => onChange(event.target.value)}
@@ -1030,13 +1038,14 @@ function QuestionField({
           images={Array.isArray(value) ? (value as ImageValue[]) : []}
           onChange={onChange}
           onUploading={onUploading}
-          describedBy={describedBy}
+          group={group}
         />
       );
       break;
     default:
       control = (
         <input
+          id={ids.field}
           value={(value as string) ?? ''}
           onChange={(event) => onChange(event.target.value)}
           maxLength={200}
@@ -1046,11 +1055,17 @@ function QuestionField({
   }
   return (
     <div className="field public-question">
-      <span>{label}</span>
-      {question.help && <small>{question.help}</small>}
+      {ids.role ? (
+        <span id={ids.label}>{label}</span>
+      ) : (
+        <label id={ids.label} htmlFor={ids.field}>
+          {label}
+        </label>
+      )}
+      {question.help && <small id={ids.help}>{question.help}</small>}
       {control}
       {error && (
-        <small id={describedBy} className="field-error" role="alert">
+        <small id={ids.error} className="field-error" role="alert">
           {error}
         </small>
       )}
@@ -1068,14 +1083,14 @@ function RequestImageField({
   images,
   onChange,
   onUploading,
-  describedBy,
+  group,
 }: {
   slug: string;
   question: Question;
   images: ImageValue[];
   onChange: (value: Value) => void;
   onUploading: (delta: number) => void;
-  describedBy?: string;
+  group: React.HTMLAttributes<HTMLDivElement>;
 }) {
   const [pending, setPending] = useState<string[]>([]),
     [problem, setProblem] = useState('');
@@ -1138,7 +1153,7 @@ function RequestImageField({
   }
   const full = images.length + pending.length >= IMAGE_LIMITS.files;
   return (
-    <div className="request-images" aria-describedby={describedBy}>
+    <div className="request-images" {...group}>
       {!!images.length && (
         <ul className="request-image-list">
           {images.map((image) => (

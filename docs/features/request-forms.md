@@ -138,6 +138,7 @@ A request or booking link can end in UTM tags (`?utm_source=facebook`); leads fr
   - the confirmation fields.
 - **`/request/<slug>`:** the public form.
   - The contact section comes first, then the custom sections, one per step when `pages` is on.
+  - Each question is the label of its field. Questions with several controls (checkboxes, radio buttons, yes or no, area, images) are a group with the question as its name. The help text and the error are announced with the field (`questionIds` in `apps/web/lib/request-forms.ts`).
   - A hidden honeypot field is included.
   - Required answers are checked before each step, and the server's errors are shown on their fields.
   - One idempotency key is made per visit and sent with every try, so a double click or a retry after a lost response creates one request.
