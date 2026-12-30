@@ -210,9 +210,13 @@ class ChecklistCanvas {
     this.text('SERVICE CHECKLIST', LEFT, 32, 8, true, colors.ink);
     const heading = this.pages === 1 ? this.data.title : `${this.data.title} - continued`;
     this.y = 52;
-    for (const line of this.lines(heading, WIDTH, 18, true)) {
-      this.text(line, LEFT, this.y, 18, true, colors.ink);
-      this.y += 24;
+    // A long title gets smaller, so that the header stays above y = 180.
+    let size = 18,
+      lines = this.lines(heading, WIDTH, size, true);
+    while (this.y + lines.length * (size + 6) > 180 && size > 8) lines = this.lines(heading, WIDTH, --size, true);
+    for (const line of lines) {
+      this.text(line, LEFT, this.y, size, true, colors.ink);
+      this.y += size + 6;
     }
     if (this.y > 180) throw new ChecklistPdfError('Checklist title is too long for the document header');
     this.pdf

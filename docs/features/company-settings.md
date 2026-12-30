@@ -150,7 +150,7 @@ Legal documents (Privacy Policy, Client Hub Terms, Data Retention and Deletion P
 
 - **Setting:** `country` is an ISO 3166-1 alpha-2 code from `apps/api/src/operations/countries.ts`, which pairs each country with its everyday currency; an unknown code is 400. A company has no country until an administrator chooses one.
 - **Currency:** choosing a country sets `currency` to its currency. Beside a country, a different `currency` is 400 "The currency follows the country". The currency cannot change once quotes, jobs or invoices exist (409), so a country with another currency is refused then. Amounts are never converted.
-- **Amounts:** hundredths are kept for every currency; currencies without them show whole units and those with thousandths show a trailing zero.
+- **Amounts:** hundredths are kept for every currency. On screen, a currency without hundredths shows a whole amount without decimals ("¥165"), and every other currency shows two decimals, also one with thousandths ("KWD 165.00"). PDFs always print two decimals ("JPY 165.00").
 - **Tax Invoice:** an Australian company with a tax ID number prints "Tax Invoice" as the invoice PDF's title and heading, and the portal calls its invoices "Tax Invoice" (`company.taxInvoice` in `GET /portal`).
 - **Web:** Company settings has **Country** (Australia, Canada, the United Kingdom and the United States first, then all by name; "Not chosen" until set) and shows the currency it sets. Without a country, the currency is chosen from a list.
 

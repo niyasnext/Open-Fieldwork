@@ -51,7 +51,12 @@ export interface PublicDocument {
   paidCents?: number;
   /** A quote's required deposit, or the deposits applied to an invoice (part of paidCents). */
   depositCents?: number;
-  payments?: { amountCents: number; method: string; createdAt: Date }[];
+  payments?: {
+    amountCents: number;
+    method: string;
+    createdAt: Date;
+    refunds?: { amountCents: number; method: string; refundedAt: Date }[];
+  }[];
   /** Customer-facing source jobs of a combined invoice; never internal titles, costs or staff data. */
   sourceJobs?: PublicSource[];
   /** A quote's client message, contract/disclaimer and what the client view shows (all shown when absent). */

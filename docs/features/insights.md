@@ -90,7 +90,8 @@ Sent invoice value by the postal area of the invoice's service address, last mon
 - **Revenue:** the Insights rule. Sent invoices that are not drafts or voided, subtotal less discount, before tax, by the day each was sent.
 - **Postal area:** the company's country decides which rule applies.
   - United States: the five-digit ZIP;
-  - Canada and the United Kingdom: the first three characters;
+  - Canada: the first three characters;
+  - United Kingdom: the outward code, which is everything before the last three characters (`M1 1AE` gives `M1`);
   - other countries: the whole postal code, spaces and punctuation ignored.
 - **Place:** each area is drawn as a circle at the middle of its invoices' property pins, sized by value (its area follows the value), rather than shading postal boundaries, which are not available everywhere. An area with no pin is listed without a place.
 - **Apart:** invoices without a single service address (combined invoices, or none) or without a usable postal code. They are counted and listed below the map.

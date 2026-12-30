@@ -212,6 +212,21 @@ test('offline refunds of invoice payments', async (t) => {
         [7500, 'ISSUED'],
       ],
     );
+    // The invoice PDF lists the refunds with the payment.
+    const { DocumentsService } = require('../../apps/api/dist/documents/documents.service.js');
+    const printed = await new DocumentsService(db).companyModel(company.id, 'invoice', invoice.id);
+    assert.deepEqual(
+      printed.payments.map((row) => [row.amountCents, row.refunds.map((entry) => [entry.amountCents, entry.method])]),
+      [
+        [
+          10000,
+          [
+            [2500, 'CASH'],
+            [7500, 'BANK_TRANSFER'],
+          ],
+        ],
+      ],
+    );
   });
 
   await t.test('refunds are bounded, idempotent, dated sensibly and never edited', async () => {

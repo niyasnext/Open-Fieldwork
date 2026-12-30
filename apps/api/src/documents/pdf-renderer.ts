@@ -122,6 +122,43 @@ export function assertDocumentTextSupported(value: string) {
 export function registerDocumentFonts(pdf: PDFKit.PDFDocument) {
   for (const [name, file] of fontDefinitions) pdf.registerFont(name, resolve(ROOT, file));
 }
+/** Lines that fit, broken at spaces; a word that does not fit on a line of its own breaks between characters. */
+export function wrapDocumentText(text: string, fits: (line: string) => boolean): string[] {
+  const lines: string[] = [];
+  for (const paragraph of normalize(text).split('\n')) {
+    let current = '';
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      const next = current ? `${current} ${word}` : word;
+      if (fits(next)) {
+        current = next;
+        continue;
+      }
+      if (current) {
+        lines.push(current);
+        current = '';
+      }
+      for (const { segment } of graphemes.segment(word)) {
+        if (current && !fits(current + segment)) {
+          lines.push(current);
+          current = '';
+        }
+        current += segment;
+      }
+    }
+    if (current || !paragraph) lines.push(current);
+  }
+  return lines.length ? lines : [''];
+}
+/** The company name in place of a logo: one bold line that shrinks to fit 300 pt, beside the document's title. */
+export function companyHeading(
+  name: string,
+  size: number,
+  measure: (text: string, size: number, bold: boolean) => number,
+) {
+  const chosen = Math.max(7, Math.min(size, (size * 300) / Math.max(1, measure(name, size, true))));
+  const text = chosen === 7 ? wrapDocumentText(name, (line) => measure(line, 7, true) <= 300)[0] : name;
+  return { text, size: chosen };
+}
 export { runs as documentTextRuns, normalize as normalizeDocumentText };
 
 const kindLabels = { quote: 'Quote', invoice: 'Invoice', job: 'Job' } as const;
@@ -172,30 +209,7 @@ class Canvas {
     this.text(text, x, y, chosen, { width, align: 'right', bold, color });
   }
   wrap(text: string, width: number, size = 9.5, bold = false): string[] {
-    const lines: string[] = [];
-    for (const paragraph of normalize(text).split('\n')) {
-      let current = '';
-      for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-        const next = current ? `${current} ${word}` : word;
-        if (this.measure(next, size, bold) <= width) {
-          current = next;
-          continue;
-        }
-        if (current) {
-          lines.push(current);
-          current = '';
-        }
-        for (const { segment } of graphemes.segment(word)) {
-          if (current && this.measure(current + segment, size, bold) > width) {
-            lines.push(current);
-            current = '';
-          }
-          current += segment;
-        }
-      }
-      if (current || !paragraph) lines.push(current);
-    }
-    return lines.length ? lines : [''];
+    return wrapDocumentText(text, (line) => this.measure(line, size, bold) <= width);
   }
   date(value: Date | null | undefined) {
     // The company's date format (day-first by default, as before).
@@ -330,11 +344,10 @@ class Canvas {
       this.pdf.image(brand.logo.bytes, LEFT, 28, { fit: [width, height] });
       return 28 + height;
     }
-    // The name starts at the left margin and shrinks to fit 300 pt.
-    const size = compact ? 12 : 13,
-      name = this.data.company.name,
-      chosen = Math.max(7, Math.min(size, (size * 300) / Math.max(1, this.measure(name, size, true))));
-    this.text(chosen === 7 ? this.wrap(name, 300, 7, true)[0] : name, LEFT, compact ? 30 : 34, chosen, {
+    const heading = companyHeading(this.data.company.name, compact ? 12 : 13, (text, size, bold) =>
+      this.measure(text, size, bold),
+    );
+    this.text(heading.text, LEFT, compact ? 30 : 34, heading.size, {
       bold: true,
       color: this.modern ? this.onHeader : this.headerColor,
     });
@@ -676,9 +689,13 @@ class Canvas {
           line.cents,
         ])
       : [[`Tax (${percent(this.data.taxBps)})`, this.data.taxCents]];
+    const discountRow: [string, number] = [
+      this.data.discountBps ? `Discount (${percent(this.data.discountBps)})` : 'Discount',
+      -this.data.discountCents,
+    ];
     const rows: [string, number][] = [
       ['Subtotal', this.data.subtotalCents],
-      [this.data.discountBps ? `Discount (${percent(this.data.discountBps)})` : 'Discount', -this.data.discountCents],
+      ...(this.data.discountCents ? [discountRow] : []),
       ...taxRows,
     ];
     const deposits = this.data.depositCents ?? 0;
@@ -879,11 +896,23 @@ class Canvas {
   payments() {
     if (!this.data.payments?.length) return;
     this.section('Payment history');
-    for (const payment of this.data.payments) {
+    // Payments as received and the refunds of them, by date, so the list adds up to the recorded payments above.
+    const method = (value: string) => value.replace(/_/g, ' ').toLowerCase();
+    const rows = this.data.payments
+      .flatMap((payment) => [
+        { date: payment.createdAt, label: method(payment.method), cents: payment.amountCents },
+        ...(payment.refunds ?? []).map((refund) => ({
+          date: refund.refundedAt,
+          label: `refund (${method(refund.method)})`,
+          cents: -refund.amountCents,
+        })),
+      ])
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+    for (const row of rows) {
       this.ensure(25);
-      this.text(this.date(payment.createdAt), LEFT, this.y, 8.5);
-      this.text(payment.method.replace(/_/g, ' ').toLowerCase(), 211, this.y, 8.5);
-      this.fit(this.money(payment.amountCents), 421, this.y, 130, 8.5);
+      this.text(this.date(row.date), LEFT, this.y, 8.5);
+      this.text(row.label, 211, this.y, 8.5);
+      this.fit(this.money(row.cents), 421, this.y, 130, 8.5);
       this.y += 24;
     }
   }
@@ -969,7 +998,7 @@ export async function renderDocumentPdf(data: PublicDocument): Promise<Buffer> {
     data.paidCents ?? 0,
     data.depositCents ?? 0,
     ...(data.kind === 'invoice' ? [(data.paidCents ?? 0) - (data.depositCents ?? 0)] : []),
-    ...(data.payments ?? []).map((p) => p.amountCents),
+    ...(data.payments ?? []).flatMap((p) => [p.amountCents, ...(p.refunds ?? []).map((refund) => refund.amountCents)]),
     ...(data.sourceJobs ?? []).flatMap((source) => [
       source.subtotalCents,
       source.discountCents,

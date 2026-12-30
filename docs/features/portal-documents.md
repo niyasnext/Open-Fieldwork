@@ -16,7 +16,7 @@ One payment on one invoice (`apps/api/src/documents/receipt-pdf.ts`), on the sta
 
 - **Title:** "Receipt", the date the payment was received and the date generated.
 - **From / Received from:** the company (its address left out when private) and the client's name, billing address, email and phone (as branding allows).
-- **Amount received**, and the invoice's balance ("still due" or "Paid in full").
+- **Amount received**, and the invoice's balance ("still due" or "Paid in full"). A void or written-off invoice has a zero balance and reads "Void" or "Closed", as on its PDF.
 - **Details:** payment date, method (Cash, Check, Bank transfer, Card, Other), the reference (the payment's, else the received payment's), the invoice it was applied to and when it was issued, the invoice total, paid to date and balance due; for a payment received for several invoices, the whole amount and the invoice numbers; each refund of this payment with its date.
 - **Footer:** the company's tax registration when set, and a thank-you line. Recorded payments are bookkeeping, not money movement.
 

@@ -220,7 +220,15 @@ export class DocumentsService {
         pricingMode: true,
         sourceJobs: sourceJobsInclude,
         lineItems: { select: { ...safeLine, serviceDate: true, dueCents: true }, orderBy: { position: 'asc' } },
-        payments: { select: { amountCents: true, method: true, createdAt: true }, orderBy: { createdAt: 'asc' } },
+        payments: {
+          select: {
+            amountCents: true,
+            method: true,
+            createdAt: true,
+            refunds: { select: { amountCents: true, method: true, refundedAt: true }, orderBy: { refundedAt: 'asc' } },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
