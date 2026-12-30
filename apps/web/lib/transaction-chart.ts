@@ -1,7 +1,7 @@
 /**
  * The overview's three figures, paid or deposited, refunded and invoiced, by day or week; Cumulative shows the
  * running totals. The API groups the amounts; this lays them out for a small SVG chart (see
- * docs/features/invoices-report.md).
+ * docs/features/reports/transactions.md).
  */
 import { niceMax, type ChartView } from './timesheet-chart';
 

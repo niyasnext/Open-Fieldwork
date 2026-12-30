@@ -89,4 +89,4 @@ The quote page offers **Create similar** next to Archive. Its dialog chooses the
 - A separate client-facing title.
 - Changing the salesperson on a job or invoice; they keep the quote's salesperson.
 
-Custom fields on quotes are described in [custom-fields.md](custom-fields.md), and the salesperson performance report in [invoices-report.md](invoices-report.md#salesperson-performance).
+Custom fields on quotes are described in [custom-fields.md](custom-fields.md), and the salesperson performance report in [salesperson-performance.md](reports/salesperson-performance.md).

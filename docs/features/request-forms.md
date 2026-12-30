@@ -106,7 +106,7 @@ A request or booking link can end in UTM tags (`?utm_source=facebook`); leads fr
 - **New client:** it keeps the five tags (`Client.utmSource` … `utmContent`, migration 072, `Client_utm_check`: trimmed, 1–200 characters). Its lead source is the company's lead source named like utm_source (ignoring case and width), or a new lead source of that name (at most 100 characters) when none exists.
 - **Precedence:** an answered "How did you hear about us?" question wins over the link (the tags are still kept); an inactive lead source of that name is not used (the client gets none); a client matched by email keeps its own lead source and first tags, and no lead source is created for it. Two submissions creating the same new source end with one.
 - **Audit:** `request.submitted_online` (or `request.booked_online`) records `tracking` and `leadSourceFromLink` ({leadSourceId, created}).
-- **Clients report:** optional UTM source, UTM medium, UTM campaign and UTM content columns (the term is kept but not listed), in the table and the CSV ([invoices-report.md](invoices-report.md)).
+- **Clients report:** optional UTM source, UTM medium, UTM campaign and UTM content columns (the term is kept but not listed), in the table and the CSV ([clients report](reports/clients.md)).
 - **Merge:** a primary client without tags takes the secondary's, together.
 - **Tests:** guard `tests/migrations/link-tracking.mjs`; `tests/integration/link-tracking.test.mjs`.
 - **Not supported:** a link builder in the settings, and analytics on the form pages.
