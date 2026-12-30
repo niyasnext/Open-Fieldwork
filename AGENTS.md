@@ -71,7 +71,7 @@ http://localhost:3100/api/v1/health. The sign-in details are in `.env` (`BOOTSTR
 ## Do not
 
 - Edit, rename or delete a folder in `packages/database/prisma/migrations/`, the baseline `202612310114_baseline` included.
-  Add a new one with a later number (the next is 0116), and update `schema.prisma` to match.
+  Add a new one with a later number (the next is 0117), and update `schema.prisma` to match.
 - Run `prisma db push`, `prisma migrate dev` or `prisma migrate reset`. Constraints and triggers that exist only in SQL
   would be lost.
 - Rename the database functions and triggers that start with `fieldwork_`; every installation has them under these names.

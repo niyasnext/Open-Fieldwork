@@ -18,8 +18,9 @@ import { z } from 'zod';
 import { AuthRequest } from '../auth/auth.module';
 import { office } from '../common/access';
 import { RequirePermission, requirePermission } from '../common/permissions';
+import { fingerprintOf, idempotencyKey } from '../common/offline';
 import { enqueue, PrismaService, record } from '../common/prisma';
-import { parse } from '../common/validation';
+import { date, parse } from '../common/validation';
 import { validateChecklistImage } from '../checklists/checklist-images';
 import { localDate } from '../time/time-policy';
 import type { PublicDocument } from './document-model';
@@ -36,6 +37,8 @@ const signatureInput = z
       .max(Math.ceil(MAX_SIGNATURE_BYTES / 3) * 4 + 30)
       .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/, 'The signature must be a PNG image'),
     sendCopy: z.boolean().default(false),
+    expectedUpdatedAt: date,
+    idempotencyKey,
   })
   .strict();
 const listSelect = { id: true, signerName: true, signedAt: true, recordedById: true } as const;
@@ -48,6 +51,7 @@ export type SignedJobSnapshot = Omit<PublicDocument, 'brand' | 'generatedAt' | '
 /**
  * The client signs the job on a signature pad. The signature is kept with a snapshot
  * of the job as it was signed, so its signed PDF never changes when the job does, and an internal note records it.
+ * The client signs the version of the job they were shown: every change of a job renews its `updatedAt`.
  */
 @ApiTags('Job signatures')
 @Controller('jobs/:id')
@@ -105,18 +109,37 @@ export class JobSignaturesController {
     } catch {
       throw new BadRequestException('The signature is not a valid PNG image');
     }
+    const { expectedUpdatedAt, idempotencyKey: key, ...details } = input;
+    const fingerprint = fingerprintOf({ actorId: req.actor.id, jobId, ...details });
     const model = await this.documents.companyModel(req.actor.companyId, 'job', jobId);
     return this.db.serial(async (tx) => {
+      const recordedBy = { id: req.actor.id, name: req.actor.name };
+      const replay = await tx.jobSignature.findUnique({
+        where: { companyId_idempotencyKey: { companyId: req.actor.companyId, idempotencyKey: key } },
+        select: { id: true, signerName: true, signedAt: true, fingerprint: true },
+      });
+      if (replay) {
+        if (replay.fingerprint !== fingerprint)
+          throw new ConflictException('Idempotency key already used for a different signature');
+        return { id: replay.id, signerName: replay.signerName, signedAt: replay.signedAt, recordedBy };
+      }
       const job = await tx.job.findFirst({
         where: { id: jobId, companyId: req.actor.companyId },
         select: {
           id: true,
           number: true,
+          updatedAt: true,
           client: { select: { email: true } },
           company: { select: { timeZone: true } },
         },
       });
       if (!job) throw new NotFoundException('Job not found');
+      // The snapshot was read after the client saw the job and before this row, so it is the same version too.
+      if (job.updatedAt.getTime() !== Date.parse(expectedUpdatedAt))
+        throw new ConflictException({
+          code: 'JOB_UPDATED',
+          message: 'This job was updated after you opened it. Look at the current version before the client signs.',
+        });
       if (input.sendCopy && !job.client.email)
         throw new ConflictException('The client has no email address for a copy');
       const { generatedAt: _generated, brand: _brand, dueAt: _due, createdAt, ...shown } = model;
@@ -130,6 +153,8 @@ export class JobSignaturesController {
           imageType: 'image/png',
           snapshot: JSON.parse(JSON.stringify(snapshot)) as Prisma.InputJsonValue,
           recordedById: req.actor.id,
+          idempotencyKey: key,
+          fingerprint,
         },
         select: listSelect,
       });
@@ -158,7 +183,7 @@ export class JobSignaturesController {
         id: signature.id,
         signerName: signature.signerName,
         signedAt: signature.signedAt,
-        recordedBy: { id: req.actor.id, name: req.actor.name },
+        recordedBy,
       };
     });
   }

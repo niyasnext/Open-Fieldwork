@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { CheckCircle2, PenLine } from 'lucide-react';
 import { date, money, save, time, type Work } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
-import { signatureFileProblem } from '@/lib/job-signatures';
+import { isJobUpdated, signatureFileProblem } from '@/lib/job-signatures';
 import { SignaturePad } from './checklists/signature-pad';
 import { PdfFileDownload } from './pdf-download';
 import { Button, Empty, ErrorMessage, Field, Form, Loading, Modal, SectionTitle } from './ui';
@@ -23,12 +23,14 @@ const readDataUrl = (file: File) =>
 /** The job PDF, collecting the client's signature, and the signed PDFs kept with the job. */
 export function JobSignatures({
   job,
+  reload,
   refresh,
   notify,
   canSign,
   canSend,
 }: {
   job: Work;
+  reload: () => Promise<void>;
   refresh: number;
   notify: (message: string) => void;
   canSign: boolean;
@@ -93,6 +95,7 @@ export function JobSignatures({
       {collecting && (
         <CollectSignatureDialog
           job={job}
+          reload={reload}
           canSend={canSend}
           onClose={() => setCollecting(false)}
           onSigned={(sent) => {
@@ -107,17 +110,21 @@ export function JobSignatures({
 
 function CollectSignatureDialog({
   job,
+  reload,
   canSend,
   onClose,
   onSigned,
 }: {
   job: Work;
+  reload: () => Promise<void>;
   canSend: boolean;
   onClose: () => void;
   onSigned: (sent: boolean) => void;
 }) {
   const [signerName, setSignerName] = useState(job.client?.name ?? '');
-  const [image, setImage] = useState<string | null>(null);
+  const [key] = useState(() => crypto.randomUUID());
+  // The signature, with the version of the job that was on the screen when the client signed.
+  const [drawn, setDrawn] = useState<{ image: string; updatedAt?: string } | null>(null);
   const [sendCopy, setSendCopy] = useState(false);
   const email = job.client?.email;
   return (
@@ -132,8 +139,23 @@ function CollectSignatureDialog({
         onCancel={onClose}
         onSubmit={async () => {
           if (!signerName.trim()) throw new Error('Enter the signer’s name.');
-          if (!image) throw new Error('Draw the signature and choose Use drawing, or upload a PNG.');
-          await save(`jobs/${job.id}/signatures`, { signerName: signerName.trim(), image, sendCopy });
+          if (!drawn) throw new Error('Draw the signature and choose Use drawing, or upload a PNG.');
+          try {
+            await save(`jobs/${job.id}/signatures`, {
+              signerName: signerName.trim(),
+              image: drawn.image,
+              sendCopy,
+              expectedUpdatedAt: drawn.updatedAt,
+              idempotencyKey: key,
+            });
+          } catch (failure) {
+            // The job changed since: this dialog shows the current version, and the client signs that one.
+            if (isJobUpdated(failure)) {
+              setDrawn(null);
+              await reload();
+            }
+            throw failure;
+          }
           onSigned(sendCopy);
         }}
       >
@@ -144,10 +166,10 @@ function CollectSignatureDialog({
         <Field label="Signer name" required>
           <input value={signerName} maxLength={120} onChange={(event) => setSignerName(event.target.value)} />
         </Field>
-        {image ? (
+        {drawn ? (
           <div className="signature-preview">
-            <img src={image} alt={`Signature of ${signerName || 'the signer'}`} />
-            <Button type="button" variant="ghost" onClick={() => setImage(null)}>
+            <img src={drawn.image} alt={`Signature of ${signerName || 'the signer'}`} />
+            <Button type="button" variant="ghost" onClick={() => setDrawn(null)}>
               Sign again
             </Button>
           </div>
@@ -156,7 +178,7 @@ function CollectSignatureDialog({
             onUpload={async (file) => {
               const problem = signatureFileProblem(file);
               if (problem) throw new Error(problem);
-              setImage(await readDataUrl(file));
+              setDrawn({ image: await readDataUrl(file), updatedAt: job.updatedAt });
             }}
           />
         )}
