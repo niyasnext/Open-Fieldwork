@@ -83,6 +83,7 @@ forwarded address of port 3100, and `S3_PUBLIC_ENDPOINT` to that of port 59000. 
 | `pnpm build`                       | Production build of every package                                     |
 | `pnpm typecheck`, `pnpm test`      | Only the types, or only the unit tests                                |
 | `pnpm test:integration`            | The API against a real database, file storage and mail server (below) |
+| `pnpm test:e2e`                    | The main path through the screens, in a real browser (below)          |
 | `pnpm test:migrations`             | Every migration against a database that already has data (below)      |
 | `pnpm db:migrate`                  | Applies new migrations, for example after pulling changes             |
 | `pnpm infra:up`, `pnpm infra:down` | Starts or stops the services in Docker                                |
@@ -108,6 +109,18 @@ pnpm test:integration quotes deposits  # only suites with one of these words in 
 The runner starts the compiled API, applies the migrations to separate databases (`open_fieldwork_test_1` and so on) and
 runs up to four groups of suites at the same time. Your development database is never touched. `INTEGRATION_PARTS=1`
 runs them one after another, and the full output is in `test-results/`.
+
+**Browser tests** use the built web app and API with Playwright, from a new client to a recorded payment. Stop
+`pnpm dev` first, because they need its ports:
+
+```bash
+pnpm exec playwright install chromium  # once
+pnpm build
+pnpm test:e2e
+```
+
+They use the database `open_fieldwork_e2e`, which is emptied at the start of each run. A failed test leaves a trace, a
+screenshot and the logs of both servers in `test-results/`.
 
 **Migration guards** apply the migrations up to a certain point to a new database, add data, apply the next migration
 and check what became of the data:
