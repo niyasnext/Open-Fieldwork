@@ -26,7 +26,7 @@ Methods:
 
 `PATCH /quotes/:id` accepts DRAFT, CHANGES_REQUESTED and APPROVED quotes; any other status is 409.
 
-- **Terms unchanged.** When the accepted terms are unchanged (items, discount, tax, deposit requirement, description, client message and disclaimer all match the standing version), only other fields such as the title, due date, property, salesperson and client view are written, and the acceptance stands.
+- **Terms unchanged.** When the accepted terms are unchanged (items, discount, tax, deposit requirement, description, client message and disclaimer all match the standing version), only other fields such as the title, due date, property, salesperson and client view are written, and the acceptance stands. A description left out of the request stays as it is.
 - **Terms changed.** This needs `acknowledgeApprovalChange: true`; without it the route returns 409 with "Editing the accepted terms removes the client's approval. Confirm to continue."
   - The standing version is superseded (`supersededAt`, `supersededById`, audit `quote.acceptance_superseded`) and the quote is updated.
   - The status stays APPROVED.

@@ -311,7 +311,7 @@ class QuotesController {
         const accepted = await activeVersion(tx, quoteId);
         if (accepted) {
           termsKept = !termsChanged(accepted.snapshot as unknown as QuoteSnapshot, {
-            description: input.description ?? null,
+            description: input.description ?? quote.description,
             clientMessage: details.clientMessage,
             disclaimer: details.disclaimer,
             discountCents: totals.discountCents,
@@ -1060,13 +1060,25 @@ class JobsController {
           },
           select: { id: true },
         });
+        // A visit's lines hold the pricing only; item images stay with the job.
+        const visitLines = lineItems.map(
+          ({ name, quantity, unitPriceCents, unitCostCents, taxable, totalCents, position }) => ({
+            name,
+            quantity,
+            unitPriceCents,
+            unitCostCents,
+            taxable,
+            totalCents,
+            position,
+          }),
+        );
         for (const visit of upcoming)
           await tx.visit.update({
             where: { id: visit.id },
             data: {
               taxBps: totals.taxBps,
               pricingCapturedAt: new Date(),
-              lineItems: { deleteMany: {}, create: lineItems },
+              lineItems: { deleteMany: {}, create: visitLines },
             },
           });
       }

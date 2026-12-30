@@ -5,7 +5,7 @@ const jobs = load('job-status');
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const key = (iso) => iso.slice(0, 10);
 
-test('Closing counts open visits due today or earlier and later ones', () => {
+test('Closing counts open visits that started or are due today or earlier, and later ones', () => {
   const visits = [
     { status: 'SCHEDULED', startAt: '2026-10-19T09:00:00Z' },
     { status: 'IN_PROGRESS', startAt: '2026-10-20T09:00:00Z' },
@@ -13,19 +13,20 @@ test('Closing counts open visits due today or earlier and later ones', () => {
     { status: 'SCHEDULED', startAt: null },
     { status: 'COMPLETED', startAt: '2026-10-18T09:00:00Z' },
     { status: 'CANCELLED', startAt: '2026-10-25T09:00:00Z' },
+    { status: 'IN_PROGRESS', startAt: '2026-10-22T09:00:00Z' },
   ];
-  assert.deepEqual(plain(jobs.visitsAtClose(visits, '2026-10-20', key)), { due: 2, later: 2 });
+  assert.deepEqual(plain(jobs.visitsAtClose(visits, '2026-10-20', key)), { due: 3, later: 2 });
   assert.deepEqual(plain(jobs.visitsAtClose([], '2026-10-20', key)), { due: 0, later: 0 });
 });
 
 test('the close dialog explains what happens to visits and invoicing', () => {
   assert.match(
     jobs.closeJobCopy({ due: 2, later: 1 }, 'COMPLETE'),
-    /2 visits scheduled today or earlier are still open and will be marked completed\. 1 later or unscheduled visit will be removed/,
+    /2 visits from today or earlier are still open and will be marked completed\. 1 later or unscheduled visit will be removed/,
   );
   assert.match(
     jobs.closeJobCopy({ due: 1, later: 0 }, 'CANCEL'),
-    /1 visit scheduled today or earlier is still open and will be cancelled\./,
+    /1 visit from today or earlier is still open and will be cancelled\./,
   );
   assert.equal(
     jobs.closeJobCopy({ due: 0, later: 0 }, 'COMPLETE'),

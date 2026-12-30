@@ -24,10 +24,10 @@ The badge picks the first that applies (Late before Today before Upcoming before
 
 `POST /jobs/:id/complete` (jobs Edit) takes `{dueVisits?: "COMPLETE" | "CANCEL", laterVisits?: "CANCEL"}`.
 
-- **Due** open visits start today or earlier; **later** ones start after today or have no date.
+- **Due** open visits have started, or are scheduled today or earlier; **later** ones are scheduled after today or have no date.
 - If either group exists without a choice, the response is 409 `{code: "JOB_HAS_OPEN_VISITS", dueVisits, laterVisits}`.
 - **Due visits:** completing them records the closer and time (a missing required checklist is recorded as an override) and runs per-visit invoicing; cancelling them is allowed too.
-- **Later visits** are cancelled, which keeps them in the history. Cancelling needs schedule editing.
+- **Later visits** are cancelled, which keeps them in the history. Cancelling visits, due or later, needs the schedule level "Edit and delete everyone's schedule" (`DELETE_ALL`).
 - The job audit lists completed and cancelled visit ids. Closing again returns the closed job.
 - The close creates an invoicing reminder, so the job shows Requires invoicing until it is invoiced, then Archived.
 

@@ -113,14 +113,15 @@ export function jobFilterWhere(filter: JobFilter, now: Date, timeZone: string): 
   }
 }
 
-/** Open visits of a job a close must resolve: due (scheduled today or earlier) and later (future or unscheduled). */
+/** Open visits of a job a close must resolve: due (started, or scheduled today or earlier) and later (the rest). */
 export function openVisitsAtClose<T extends VisitWhen>(visits: T[], now: Date, timeZone: string) {
   const today = localDate(now, timeZone);
   const openVisits = visits.filter(open);
   const due = openVisits.filter(
     (visit) =>
-      visit.startAt &&
-      visitDays({ startAt: visit.startAt, endAt: visit.endAt!, anytime: visit.anytime }, timeZone).first <= today,
+      visit.status === 'IN_PROGRESS' ||
+      (visit.startAt &&
+        visitDays({ startAt: visit.startAt, endAt: visit.endAt!, anytime: visit.anytime }, timeZone).first <= today),
   );
   return { due, later: openVisits.filter((visit) => !due.includes(visit)) };
 }

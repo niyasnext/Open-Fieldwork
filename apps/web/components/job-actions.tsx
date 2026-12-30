@@ -69,7 +69,7 @@ export function CloseJobDialog({
       >
         {!!counts.due && (
           <fieldset className="schedule-kind close-choice">
-            <legend>Open visits scheduled today or earlier</legend>
+            <legend>Open visits from today or earlier</legend>
             <label className={dueChoice === 'COMPLETE' ? 'selected' : undefined}>
               <input
                 type="radio"

@@ -331,6 +331,24 @@ test('repeating schedules', async (t) => {
     },
   );
 
+  await t.test('editing the title, instructions or discount of a recurring job keeps its visits', async () => {
+    const recurring = await newJob();
+    await ok('POST', `/jobs/${recurring.id}/recurrence`, weekly);
+    const before = await jobVisits(recurring.id);
+    for (const change of [
+      { title: 'Lawn care, front' },
+      { description: 'Use the side gate' },
+      { discountCents: 100 },
+    ]) {
+      const edited = await ok('PATCH', `/jobs/${recurring.id}`, change);
+      const [[field, value]] = Object.entries(change);
+      assert.equal(edited[field], value);
+    }
+    const after = await jobVisits(recurring.id);
+    assert.deepEqual(days(after), days(before));
+    assert.ok(after.every((visit) => visit.lineItems.length === 1 && visit.lineItems[0].unitPriceCents === 4000));
+  });
+
   await t.test('a kept date is skipped, a conflict refuses the whole change, and refusals', async () => {
     const wednesdays = {
       startDate: '2055-03-01',
