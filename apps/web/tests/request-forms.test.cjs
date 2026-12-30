@@ -148,3 +148,35 @@ test('Image questions take up to ten JPEG or PNG files of at most 10 MB', () => 
     '2 images',
   );
 });
+
+test('A question names its field, and its help text and error are announced with it', () => {
+  const ids = (question, error) => JSON.parse(JSON.stringify(forms.questionIds(question, error)));
+  assert.deepEqual(ids({ id: 'size', type: 'SHORT' }), { field: 'question-size', label: 'question-size-label' });
+  assert.equal(ids({ id: 'size', type: 'SHORT', help: 'In metres' }).describedBy, 'question-size-help');
+  assert.equal(ids({ id: 'size', type: 'SHORT' }, 'This question is required').describedBy, 'question-size-error');
+  assert.deepEqual(ids({ id: 'size', type: 'SHORT', help: 'In metres' }, 'This question is required'), {
+    field: 'question-size',
+    label: 'question-size-label',
+    help: 'question-size-help',
+    error: 'question-size-error',
+    describedBy: 'question-size-help question-size-error',
+  });
+  assert.deepEqual(
+    Object.fromEntries(forms.questionTypes.map(([type]) => [type, ids({ id: 'q', type }).role ?? 'label'])),
+    {
+      SHORT: 'label',
+      LONG: 'label',
+      SELECT: 'label',
+      MULTISELECT: 'label',
+      CHECKBOXES: 'group',
+      RADIO: 'radiogroup',
+      NUMBER: 'label',
+      AREA: 'group',
+      YES_NO: 'radiogroup',
+      DATE: 'label',
+      LEAD_SOURCE: 'label',
+      IMAGE: 'group',
+    },
+    'one field has a label, several controls are a group',
+  );
+});

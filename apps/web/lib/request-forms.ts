@@ -212,3 +212,26 @@ export function bySection(answers: Answer[]) {
   return groups;
 }
 export const formLink = (slug: string, origin: string) => `${origin.replace(/\/$/, '')}/request/${slug}`;
+
+/** Questions answered with several controls; the question names the group. The others have one field with a label. */
+const groupRoles: Partial<Record<QuestionType, 'group' | 'radiogroup'>> = {
+  CHECKBOXES: 'group',
+  AREA: 'group',
+  IMAGE: 'group',
+  RADIO: 'radiogroup',
+  YES_NO: 'radiogroup',
+};
+/** The ids that connect a question on the public form to its field, help text and error message. */
+export function questionIds(question: Pick<Question, 'id' | 'type' | 'help'>, error?: string) {
+  const base = `question-${question.id}`;
+  const help = question.help ? `${base}-help` : undefined,
+    problem = error ? `${base}-error` : undefined;
+  return {
+    role: groupRoles[question.type],
+    field: base,
+    label: `${base}-label`,
+    help,
+    error: problem,
+    describedBy: [help, problem].filter(Boolean).join(' ') || undefined,
+  };
+}
