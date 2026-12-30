@@ -2703,6 +2703,17 @@ test('financial, work and lead source reports', async (t) => {
         unitPriceCents: 100,
       });
       await ok('DELETE', `/products/${mulch.id}`, {}, cookies.office);
+      // Schedule tasks, schedule events and payment terms: a type and a title, and no client.
+      const [order] = await ok('POST', '/schedule-tasks', {
+        title: `Order mulch ${suffix}`,
+        startAt: '2046-01-08T04:30:00.000Z',
+        endAt: '2046-01-08T05:00:00.000Z',
+      });
+      await ok('DELETE', `/schedule-tasks/${order.id}`, {});
+      const lunch = await ok('POST', '/schedule-events', { title: `Team lunch ${suffix}`, date: '2046-01-09' });
+      await ok('DELETE', `/schedule-events/${lunch.id}`, {});
+      const term = await ok('POST', '/payment-terms', { name: `Net 45 ${suffix}`, days: 45 });
+      await ok('DELETE', `/payment-terms/${term.key.slice(7)}`, {});
 
       const log = await ok('GET', '/reports/delete-log');
       const view = (row) => [row.type, row.title, row.client, row.deletedBy, row.deletedOn];
@@ -2713,8 +2724,11 @@ test('financial, work and lead source reports', async (t) => {
         day: '2-digit',
       }).format(new Date(entry.startedAt));
       assert.deepEqual(
-        log.rows.slice(0, 8).map(view),
+        log.rows.slice(0, 11).map(view),
         [
+          ['Payment term', `Net 45 ${suffix}`, null, 'ir-admin', today],
+          ['Schedule event', `Team lunch ${suffix} (2046-01-09)`, null, 'ir-admin', today],
+          ['Schedule task', `Order mulch ${suffix}`, null, 'ir-admin', today],
           ['Product or service', `Old mulch ${suffix}`, null, 'ir-office', today],
           ['Client', `Vera ${suffix}`, `Vera ${suffix}`, 'ir-admin', today],
           ['Property', 'Cabin — 3 Pine Road', `Vera ${suffix}`, 'ir-admin', today],
@@ -2746,6 +2760,14 @@ test('financial, work and lead source reports', async (t) => {
         ['Delete log', `${byOffice.total} ${byOffice.total === 1 ? 'deletion' : 'deletions'}`, 'Asia/Kolkata'],
         ['Type', 'Title', 'Client', 'Deleted by', 'Deleted on'],
         ['Product or service', `Old mulch ${suffix}`, '', 'ir-office', today],
+      ]);
+      const everyone = await fetch(`${base}/reports/delete-log/csv`, {
+        headers: { Origin: origin, Cookie: cookies.admin },
+      });
+      assert.deepEqual(parseCsv(await everyone.text()).slice(2, 5), [
+        ['Payment term', `Net 45 ${suffix}`, '', 'ir-admin', today],
+        ['Schedule event', `Team lunch ${suffix} (2046-01-09)`, '', 'ir-admin', today],
+        ['Schedule task', `Order mulch ${suffix}`, '', 'ir-admin', today],
       ]);
       assert.deepEqual(
         await Promise.all(

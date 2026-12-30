@@ -96,6 +96,24 @@ export const deletionKinds: Record<
   'chemical.deleted': { type: 'Chemical', title: (meta) => text(meta.name) },
   'tank_mixture.deleted': { type: 'Tank mixture', title: (meta) => text(meta.name) },
   'opportunity_task.deleted': { type: 'Task', title: (meta) => text(meta.title) },
+  'schedule_task.deleted': {
+    type: 'Schedule task',
+    // Deleting a repeating task can take its later dates along; the entry keeps how many.
+    title: (meta) => {
+      const title = text(meta.title),
+        deleted = Number(meta.deleted);
+      return title && deleted > 1 ? `${title} (${deleted} tasks)` : title;
+    },
+  },
+  'schedule_event.deleted': {
+    type: 'Schedule event',
+    title: (meta, timeZone) => {
+      const title = text(meta.title),
+        startAt = text(meta.startAt);
+      return title && startAt ? `${title} (${localDate(new Date(startAt), timeZone)})` : title;
+    },
+  },
+  'payment_term.deleted': { type: 'Payment term', title: (meta) => text(meta.name) },
 };
 
 export async function deleteLogReport(tx: Tx, companyId: string, query: unknown) {
