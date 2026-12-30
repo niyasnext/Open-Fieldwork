@@ -70,7 +70,7 @@ booking: null | { kind, minutes, approval, available: boolean,
                   currency?, services? }                       // job forms: id, name, description, minutes, unitPriceCents, quantity range
 ```
 
-`available` is false without open business hours, active bookable members or (job forms) services. Costs, tax flags and catalog links stay private.
+`available` is false without open business hours, active bookable members or (job forms) services, and when the notice ends after the last bookable day (30 open days with one open day a week, for example). Costs, tax flags and catalog links stay private.
 
 - `GET /public/request-forms/:slug/availability?from=YYYY-MM-DD&days=1-14[&minutes=15-720]` returns `{ timeZone, earliest, last, days: [{ date, weekday, times: ['HH:MM'] }] }`.
   - The days start at `from` (or the earliest day) and stay within the bookable window.

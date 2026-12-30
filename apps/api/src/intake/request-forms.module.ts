@@ -605,11 +605,18 @@ export class PublicRequestFormsController {
         let client = email
           ? await tx.client.findFirst({
               where: { companyId: form.companyId, email: { equals: email, mode: 'insensitive' } },
-              select: { id: true },
+              select: { id: true, archived: true },
               orderBy: [{ archived: 'asc' }, { createdAt: 'asc' }],
             })
           : null;
         const isNew = !client;
+        if (client?.archived) {
+          await tx.client.update({ where: { id: client.id }, data: { archived: false, archivedAt: null } });
+          await record(tx, { id: null, companyId: form.companyId }, 'client.reactivated', 'client', client.id, {
+            origin: 'ONLINE_FORM',
+            formId: form.id,
+          });
+        }
         // A link's utm_source fills a new client's lead source unless the form's own lead source question was answered.
         const fromLink =
           !client && !checked.leadSourceId && input.tracking?.source
@@ -625,7 +632,7 @@ export class PublicRequestFormsController {
               leadSourceId: checked.leadSourceId ?? fromLink?.leadSourceId ?? null,
               ...(hasTracking(input.tracking) ? utmFields(input.tracking) : {}),
             },
-            select: { id: true },
+            select: { id: true, archived: true },
           });
         const sameAddress = await tx.property.findFirst({
           where: {

@@ -86,6 +86,7 @@ const guards = [
   'fieldwork_quote_totals',
   'fieldwork_quote_status_guard',
   'fieldwork_request_status_guard',
+  'OnlinePayment_guard',
 ];
 const deferred = [
   'InvoiceJob_property_scope_fkey',
@@ -113,6 +114,7 @@ const moved = [
   'Note',
   'Attachment',
   'ClientContact',
+  'OnlinePayment',
 ];
 let created = false,
   failure;
@@ -140,6 +142,10 @@ try {
     UPDATE "Quote" SET status='APPROVED' WHERE id='q-s';
     INSERT INTO "QuoteVersion" (id,"companyId","quoteId",version,snapshot,"acceptedAt","acceptanceMethod","acceptedById") VALUES ('qv-s','co-a','q-s',1,'{"totalCents":10000}',${at},'STAFF_RECORDED','user-a');
     INSERT INTO "Deposit" (id,"companyId","clientId","quoteId","amountCents",method,"receivedAt","idempotencyKey") VALUES ('dep-s','co-a','client-s','q-s',2000,'CASH',${at},'merge-deposit-1');
+    INSERT INTO "Deposit" (id,"companyId","clientId","quoteId","amountCents",method,"receivedAt","idempotencyKey") VALUES ('dep-o','co-a','client-s','q-s',3000,'CARD',${at},'online:op-paid');
+    INSERT INTO "OnlinePayment" (id,"companyId","quoteId","clientId",provider,"sessionId","amountCents",currency,status,method,"depositId","completedAt","expiresAt","updatedAt") VALUES
+      ('op-paid','co-a','q-s','client-s','simulated','sim_merge_paid',3000,'INR','SUCCEEDED','CARD','dep-o',${at},${at},${at}),
+      ('op-canceled','co-a','q-s','client-s','simulated','sim_merge_canceled',3000,'INR','CANCELED',NULL,NULL,${at},${at},${at});
     INSERT INTO "Job" (id,"companyId",number,"clientId","propertyId",title,"subtotalCents","taxCents","totalCents","updatedAt") VALUES ('job-s','co-a',1,'client-s','prop-s','Hedges',10000,0,10000,${at});
     INSERT INTO "ChemicalTreatment" (id,"companyId","clientId","propertyId","jobId","appliedOn","recordedById","updatedAt") VALUES ('ct-s','co-a','client-s','prop-s','job-s','2026-10-18','user-a',${at});
     INSERT INTO "Note" (id,"companyId","clientId","authorId",body,linked,"linkedTo") VALUES ('note-s','co-a','client-s','user-a','Gate code is with the office',true,ARRAY['JOB']);
@@ -220,6 +226,21 @@ try {
     /Quote_acceptance_locked_check/,
   );
   reject(
+    'an online payment moved without a merge',
+    `UPDATE "OnlinePayment" SET "clientId"='client-p' WHERE id='op-paid';`,
+    /OnlinePayment_guard/,
+  );
+  reject(
+    'an online payment moved during a merge with its amount changed',
+    `BEGIN; ${marker('client-s>client-p')} SET CONSTRAINTS ALL DEFERRED; UPDATE "Quote" SET "clientId"='client-p' WHERE id='q-s'; UPDATE "Deposit" SET "clientId"='client-p' WHERE "clientId"='client-s'; UPDATE "OnlinePayment" SET "clientId"='client-p',"amountCents"=1 WHERE id='op-canceled'; COMMIT;`,
+    /OnlinePayment_guard/,
+  );
+  reject(
+    'an online payment moved ahead of its quote',
+    `BEGIN; ${marker('client-s>client-p')} UPDATE "OnlinePayment" SET "clientId"='client-p' WHERE id='op-paid'; COMMIT;`,
+    /OnlinePayment_guard/,
+  );
+  reject(
     'a property moved without its treatment (the key checks at once)',
     `BEGIN; ${marker('client-s>client-p')} UPDATE "Property" SET "clientId"='client-p' WHERE id='prop-s'; COMMIT;`,
     /ChemicalTreatment_property_scope_fkey/,
@@ -254,7 +275,7 @@ try {
       .filter(([, count]) => count > 0),
   );
   evidence.checks.push(
-    'One merge transaction moved the property, request, approved quote, deposit, job, treatment, both notes, the file and the contact to the primary with nothing else changed, then deleted the secondary; the other client is untouched',
+    'One merge transaction moved the property, request, approved quote, deposits, online payments, job, treatment, both notes, the file and the contact to the primary with nothing else changed, then deleted the secondary; the other client is untouched',
   );
   reject(
     'a later move without a merge',
@@ -270,7 +291,7 @@ try {
   );
   evidence.rejectedMutations = rejected;
   evidence.checks.push(
-    `${rejected.length} mutations rejected: moves without a merge, under another pair, with another column changed, a deleted note restored, a property moved ahead of its treatment (at once and at commit), a marker from an earlier transaction and a move after the merge`,
+    `${rejected.length} mutations rejected: moves without a merge, under another pair, with another column changed, a deleted note restored, an online payment moved ahead of its quote, a property moved ahead of its treatment (at once and at commit), a marker from an earlier transaction and a move after the merge`,
   );
   evidence.status = 'PASS';
 } catch (error) {

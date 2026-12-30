@@ -29,6 +29,8 @@ const movedTables = [
   'InvoiceDeliveryItem',
   'Deposit',
   'DepositApplication',
+  // After the invoices, quotes and deposits: an online payment always has its document's client.
+  'OnlinePayment',
   'ClientPayment',
   'ChemicalTreatment',
   'Note',
@@ -44,7 +46,13 @@ const clientFields = {
   email: true,
   phone: true,
   phoneType: true,
+  phoneReceivesMessages: true,
   emailType: true,
+  archived: true,
+  quoteFollowupsEnabled: true,
+  invoiceRemindersEnabled: true,
+  appointmentRemindersEnabled: true,
+  jobFollowUpsEnabled: true,
   otherPhones: true,
   otherEmails: true,
   billingAddress: true,
@@ -110,6 +118,19 @@ export function mergedFields(
     contact: contactEmail || contactPhone ? { email: contactEmail, phone: contactPhone } : null,
     keptNotes,
   };
+}
+
+const emailSwitches = [
+  'quoteFollowupsEnabled',
+  'invoiceRemindersEnabled',
+  'appointmentRemindersEnabled',
+  'jobFollowUpsEnabled',
+] as const;
+/** The emails the secondary's address does not want, as the values to store wherever the merged client has that address. */
+export function optedOut(secondary: Pick<MergeClient, 'email' | (typeof emailSwitches)[number]>) {
+  const off: { [key in (typeof emailSwitches)[number]]?: false } = {};
+  if (secondary.email) for (const key of emailSwitches) if (!secondary[key]) off[key] = false;
+  return off;
 }
 
 /** The client named in the path, before anything else is read: another company's client is 404, not a validation error. */
@@ -231,8 +252,20 @@ export async function mergeClients(tx: Tx, actor: Actor, primaryId: string, seco
     [...primary.contacts.map((row) => row.email), contact?.email ?? null],
   );
   const keptNotes = [notesKept, ...(others?.overflow ?? [])].filter(Boolean).join('\n') || null;
-  if (Object.keys(fill).length || others)
-    await tx.client.update({ where: { id: primaryId }, data: { ...fill, ...(others?.data ?? {}) } });
+  const off = optedOut(secondary);
+  // Work of a client who is not archived never ends up on an archived one.
+  const reactivated = primary.archived && !secondary.archived;
+  await tx.client.update({
+    where: { id: primaryId },
+    data: {
+      ...fill,
+      ...(fill.email ? { emailType: secondary.emailType } : {}),
+      ...(fill.phone ? { phoneType: secondary.phoneType, phoneReceivesMessages: secondary.phoneReceivesMessages } : {}),
+      ...(fill.email || same(primary.email, secondary.email) ? off : {}),
+      ...(others?.data ?? {}),
+      ...(reactivated ? { archived: false, archivedAt: null } : {}),
+    },
+  });
   if (contact)
     await tx.clientContact.create({
       data: {
@@ -244,6 +277,14 @@ export async function mergeClients(tx: Tx, actor: Actor, primaryId: string, seco
         phone: contact.phone,
       },
     });
+  if (Object.keys(off).length) {
+    const contacts = await tx.clientContact.findMany({
+      where: { companyId, clientId: primaryId },
+      select: { id: true, email: true },
+    });
+    const sameAddress = contacts.filter((row) => same(row.email, secondary.email)).map((row) => row.id);
+    await tx.clientContact.updateMany({ where: { companyId, id: { in: sameAddress } }, data: off });
+  }
   if (keptNotes)
     await tx.note.create({
       data: {
@@ -261,6 +302,7 @@ export async function mergeClients(tx: Tx, actor: Actor, primaryId: string, seco
     mergedInto: primaryId,
     mergedIntoName: primary.name,
   });
+  if (reactivated) await record(tx, actor, 'client.reactivated', 'client', primaryId, { reason: 'MERGE' });
   await record(tx, actor, 'client.merged', 'client', primaryId, {
     secondaryClientId: secondaryId,
     secondaryName: secondary.name,
@@ -269,6 +311,7 @@ export async function mergeClients(tx: Tx, actor: Actor, primaryId: string, seco
     keptAsContact: !!contact,
     keptOtherPhonesAndEmails: others?.added ?? 0,
     keptNotesAsNote: !!keptNotes,
+    emailsKeptOff: Object.keys(off),
     portalLinksStopped: preview.portalLinksStopped,
   });
   return { id: primaryId, mergedClientId: secondaryId, moved: preview.moves, filled: preview.fills };

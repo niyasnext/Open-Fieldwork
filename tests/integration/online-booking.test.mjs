@@ -659,6 +659,27 @@ test('online booking, approval and service areas', async (t) => {
         (await submit(direct.slug, { booking: { date: day, time: '11:00' } }, '10.1.0.7')).data.code,
         'BOOKING_UNAVAILABLE',
       );
+      // Open one day a week, 30 open days of notice end after the last day clients may book.
+      const closedDay = { tue: null, wed: null, thu: null, fri: null };
+      await db.company.update({
+        where: { id: company.id },
+        data: { businessHours: { ...weekdayHours('09:00', '17:00'), ...closedDay } },
+      });
+      const far = await ok(
+        'POST',
+        '/request-forms',
+        formBody({ ...booking(), earliestDays: 30 }, { title: 'Far ahead' }),
+      );
+      assert.equal(
+        (await ok('GET', `/public/request-forms/${far.slug}`, undefined, null)).booking.available,
+        false,
+        'a form that can never offer a time says so',
+      );
+      assert.equal(
+        (await ok('GET', `/public/request-forms/${direct.slug}`, undefined, null)).booking.available,
+        true,
+        'one day of notice still fits',
+      );
       await db.company.update({ where: { id: company.id }, data: { businessHours: weekdayHours('09:00', '17:00') } });
     },
   );

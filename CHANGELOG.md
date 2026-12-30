@@ -17,6 +17,13 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - A null character in a text is refused with a clear message instead of a server error.
 - When two people edit the same client, property, request, quote, job or draft invoice, the second one is told that the
   record changed, instead of undoing the first person's work without a word. Company settings save only what you changed.
+- Clients with online payments can be merged. The payments, and a payment that is still open, move to the remaining
+  client.
+- A merge that fills in a missing email or phone also keeps its type and whether it receives messages. Reminders and
+  follow-ups that are switched off for an email address stay off after a merge.
+- An archived client who sends a request or booking form becomes active again, as with a request the office adds. The
+  same happens when an active client is merged into an archived one.
+- A booking form that can offer no time within the booking period says so, instead of showing an empty calendar.
 - The company's email, phone and address can be cleared in the settings.
 
 ## [0.2.0] - 2026-12-31

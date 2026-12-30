@@ -60,7 +60,7 @@ The company's own choice is **Accept online card payments in the client hub** (`
 - `status`, `method`, `providerPaymentId`, `failureCode` or `reviewReason`;
 - `paymentId`, `expiresAt` and `completedAt`.
 
-The database keeps these rules (`OnlinePayment_state_check`, `OnlinePayment_guard`, `OnlinePayment_keep` in migrations 102 and 107; checked by `tests/migrations/online-payments.mjs`):
+The database keeps these rules (`OnlinePayment_state_check`, `OnlinePayment_guard`, `OnlinePayment_keep` in migrations 102, 107 and 0115; checked by `tests/migrations/online-payments.mjs`):
 
 - only `SUCCEEDED` has its payment;
 - only `PENDING` is unfinished;

@@ -479,3 +479,31 @@ test('online request forms', async (t) => {
     },
   );
 });
+
+test('a submission from an archived client reactivates the client', async () => {
+  const form = await ok('POST', '/request-forms', {
+    title: 'Come back',
+    pages: false,
+    active: true,
+    isDefault: false,
+    sections: [],
+  });
+  const email = `returning-${suffix}@example.invalid`;
+  const client = await ok('POST', '/clients', { name: `Returning ${suffix}`, email });
+  await ok('PATCH', `/clients/${client.id}`, { archived: true });
+  const invalid = await submit(form.slug, { contact: contact({ email, address: '' }), answers: {} }, '10.0.0.9');
+  assert.equal(invalid.status, 400);
+  assert.equal((await ok('GET', `/clients/${client.id}`)).archived, true, 'a refused submission changes nothing');
+  for (let index = 0; index < 2; index++)
+    assert.equal((await submit(form.slug, { contact: contact({ email }), answers: {} }, '10.0.0.9')).status, 201);
+  const row = await db.client.findUniqueOrThrow({ where: { id: client.id }, include: { requests: true } });
+  assert.deepEqual([row.archived, row.archivedAt, row.requests.length], [false, null, 2]);
+  const audited = await db.auditLog.findMany({
+    where: { companyId: company.id, entityId: client.id, action: 'client.reactivated' },
+  });
+  assert.deepEqual(
+    audited.map((entry) => [entry.actorId, entry.metadata]),
+    [[null, { origin: 'ONLINE_FORM', formId: form.id }]],
+    'once',
+  );
+});
