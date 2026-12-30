@@ -121,7 +121,7 @@ export function ClientFilesCard({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const all = resource.data?.items ?? [];
+  const all = useMemo(() => resource.data?.items ?? [], [resource.data]);
   const files = useMemo(() => filterFiles(all, filters, new Date()), [all, filters]);
   const properties = useMemo(() => propertyOptions(all), [all]);
   const change = (patch: Partial<FileFilters>) => {

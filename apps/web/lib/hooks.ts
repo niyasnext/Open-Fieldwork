@@ -27,7 +27,8 @@ export function useResource<T>(path: string | null, refresh = 0) {
   useEffect(() => {
     void reload();
     return () => {
-      generation.current++;
+      // An answer that arrives after this belongs to an earlier request and is dropped.
+      generation.current += 1;
     };
   }, [reload, refresh]);
   return { data, error, loading, reload };
@@ -59,7 +60,8 @@ export function useCollection<T>(path: string | null, refresh = 0) {
   useEffect(() => {
     void reload();
     return () => {
-      generation.current++;
+      // An answer that arrives after this belongs to an earlier request and is dropped.
+      generation.current += 1;
     };
   }, [reload, refresh]);
   return { data, loading, error, reload };

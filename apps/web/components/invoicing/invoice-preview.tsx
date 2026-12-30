@@ -54,7 +54,7 @@ export function InvoicingPreviewDialog({
         if (generation.current === currentGeneration) setLoading(false);
       });
     return () => {
-      generation.current++;
+      generation.current += 1;
     };
   }, [request, revision]);
   async function create() {

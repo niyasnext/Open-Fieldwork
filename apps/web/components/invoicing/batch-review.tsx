@@ -87,6 +87,9 @@ export function BatchReviewDialog({
     return () => {
       active = false;
     };
+    // `selectedKey` stands for `source`, whose arrays are new on every render of the page behind this dialog. Loading
+    // again for each of them would throw away the choices already made here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, setupRevision]);
 
   let request = '',
@@ -124,7 +127,7 @@ export function BatchReviewDialog({
         if (generation.current === currentGeneration) setLoading(false);
       });
     return () => {
-      generation.current++;
+      generation.current += 1;
     };
   }, [request, revision, result]);
   function change(next: BatchSelection[], clearAcknowledgments = true) {

@@ -37,7 +37,7 @@ export function useActiveTimer(userId: string, refresh: number) {
     window.addEventListener('focus', refreshWhenVisible);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
-      generation.current++;
+      generation.current += 1;
       clearInterval(interval);
       window.removeEventListener('focus', refreshWhenVisible);
       document.removeEventListener('visibilitychange', refreshWhenVisible);

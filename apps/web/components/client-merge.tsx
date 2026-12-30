@@ -49,8 +49,9 @@ export function MergeClientDialog({
   }, [search, other, client.id]);
   const primary = other && swapped ? other : client,
     secondary = other ? (swapped ? client : other) : null;
+  const secondaryId = secondary?.id;
   useEffect(() => {
-    if (!secondary) {
+    if (!secondaryId) {
       setPreview(null);
       return;
     }
@@ -58,7 +59,7 @@ export function MergeClientDialog({
     setPreview(null);
     setError('');
     void api<MergePreview>(
-      `clients/${encodeURIComponent(primary.id)}/merge-preview?secondaryClientId=${encodeURIComponent(secondary.id)}`,
+      `clients/${encodeURIComponent(primary.id)}/merge-preview?secondaryClientId=${encodeURIComponent(secondaryId)}`,
     )
       .then((result) => {
         if (!cancelled) setPreview(result);
@@ -69,7 +70,7 @@ export function MergeClientDialog({
     return () => {
       cancelled = true;
     };
-  }, [primary.id, secondary?.id]);
+  }, [primary.id, secondaryId]);
   async function merge() {
     if (!secondary) return;
     setBusy(true);

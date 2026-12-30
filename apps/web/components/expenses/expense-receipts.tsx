@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileImage, FileText, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { api, date, save } from '@/lib/api';
 import { receiptSize } from '@/lib/expense-presentation';
@@ -27,7 +27,7 @@ export function ExpenseReceipts({
   const [attempt, setAttempt] = useState<Attempt | null>(null),
     [remove, setRemove] = useState<ExpenseReceipt | null>(null);
   const [downloading, setDownloading] = useState('');
-  const receipts = expense.receipts || [],
+  const receipts = useMemo(() => expense.receipts ?? [], [expense.receipts]),
     current = receipts.filter((receipt) => !receipt.deletedAt);
   useEffect(() => {
     version.current = Math.max(version.current, expense.version);
