@@ -11,6 +11,17 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ### Fixed
 
+- One reminder that cannot be prepared no longer stops the other emails. Password resets, invoices and quotes still go
+  out.
+- When the mail server refuses one address of an email, the others receive it once instead of up to five times. The
+  client's Communication tab names the refused address.
+- The email of an invoice that was voided or written off, or of a quote that was archived, is no longer sent if it was
+  still waiting. Retrying such an email says why it is not sent.
+- Payment receipts and quote approval emails show the date in the company's time zone, and the payment method in words
+  ("Bank transfer").
+- Visit and assessment reminder texts with a mistyped variable, such as `{{Client_Name}}`, are refused when you save
+  them. Before, clients received the text as typed.
+- A visit or assessment reminder whose sending was interrupted for good shows as failed, and can be retried.
 - The limits on wrong passwords and codes work the same way for signing in, confirming your password, sending reset
   links and changing two-step sign-in.
 - Several people or uploads that change the same record at the same moment no longer get "Concurrent update" so easily:

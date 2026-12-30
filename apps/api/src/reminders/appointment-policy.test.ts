@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   appointmentRecipients,
   appointmentRulesInput,
+  appointmentSettingsInput,
   appointmentValues,
   chooseDueSlots,
   defaultAppointmentRules,
@@ -121,6 +122,15 @@ test('templates accept the documented variables only and render plain text', () 
   assert.deepEqual(manual.success ? [] : manual.error.flatten().fieldErrors.body, [
     'Message uses an unknown variable: {{balance}}',
   ]);
+  for (const subject of ['Visit for {{Client_Name}}', 'Visit for {client_name}', 'Visit for {{client-name}}'])
+    assert.equal(manualReminderInput.safeParse({ subject }).success, false, subject);
+  assert.equal(manualReminderInput.safeParse({ subject: 'Visit for {{ client_name }}' }).success, true);
+  const stray = { ...rules, visit: [{ ...rules.visit[0], body: 'Hi {{Client_Name}}' }, rules.visit[1]] };
+  const refused = appointmentSettingsInput.safeParse({ ...stray, version: 1 });
+  assert.deepEqual(refused.success ? [] : refused.error.flatten().fieldErrors.visit, [
+    'Reminder 1 message: write variables as {{client_name}}, in lower case',
+  ]);
+  assert.equal(appointmentRulesInput.safeParse(stray).success, true, 'saved settings stay in force');
   const values = appointmentValues({
     companyName: 'Greenway',
     clientName: 'Larch Office',

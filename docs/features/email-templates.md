@@ -58,6 +58,8 @@ A receipt for an online payment says it was paid online instead of "This records
 
 These emails are sent without a person in the loop, so there is no per-message editing; `POST /email-templates/preview` takes sample values for them and refuses a `documentId`. The receipt for one invoice has the same subject as the receipt for several ("Payment of ... received by ..."). Previews need View on quotes (quote kinds), jobs (signed jobs, bookings) or invoices (the rest).
 
+`payment_date` is the company-local day of the payment (YYYY-MM-DD).
+
 The RECEIPT template also opens the receipt sent when a deposit is recorded; the deposit as recorded follows. See [deposits.md](deposits.md).
 
 ## Request confirmation

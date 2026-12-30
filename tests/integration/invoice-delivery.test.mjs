@@ -701,6 +701,39 @@ test('batch invoice delivery', async (t) => {
     );
   });
 
+  await t.test('an invoice voided before its email went out is not emailed, also not by a retry', async () => {
+    const client = await newClient({ email: `voided-${suffix}@example.invalid` });
+    const emailOf = async (invoice) =>
+      db.outboxEvent.findFirstOrThrow({
+        where: { type: 'invoice.send_requested', payload: { path: ['invoiceId'], equals: invoice.id } },
+      });
+    const sentBefore = delivered.length;
+    const waiting = await issued(client),
+      queued = await emailOf(waiting);
+    await ok('POST', `/invoices/${waiting.id}/void`, { reason: 'DUPLICATE' });
+    assert.equal(await worker.runOnce(await claimableAt(queued.id), queued.id), true);
+    const canceled = await db.outboxEvent.findUniqueOrThrow({ where: { id: queued.id } });
+    assert.deepEqual([canceled.status, canceled.lastError, canceled.leaseToken], ['CANCELED', 'INVOICE_VOIDED', null]);
+
+    const failing = await issued(client),
+      failed = await emailOf(failing);
+    await db.outboxEvent.update({ where: { id: failed.id }, data: { status: 'FAILED', lastError: 'ECONNREFUSED' } });
+    await ok('POST', `/invoices/${failing.id}/void`, { reason: 'DUPLICATE' });
+    const retry = await api('POST', `/communications/${failed.id}/retry`, {});
+    assert.deepEqual([retry.status, retry.data.message], [409, 'This invoice was voided, so its email is not sent']);
+    const items = (await ok('GET', `/clients/${client.id}/communications`)).items.filter(
+      (row) => row.type === 'invoice.send_requested',
+    );
+    assert.deepEqual(
+      items.map((row) => [row.status, row.error, row.cancelReason]),
+      [
+        ['CANCELED', null, 'INVOICE_VOIDED'],
+        ['CANCELED', null, 'INVOICE_VOIDED'],
+      ],
+    );
+    assert.equal(delivered.length, sentBefore);
+  });
+
   await t.test('the existing single-invoice issue route keeps its behavior', async () => {
     const draft = await newInvoice(primary),
       first = await ok('POST', `/invoices/${draft.id}/issue`, {});

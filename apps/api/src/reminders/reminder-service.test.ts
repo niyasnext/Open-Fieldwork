@@ -99,6 +99,27 @@ test('configuration cursor preserves a new episode already planned at its curren
   // would replan the initial due minute as past and fail this regression.
 });
 
+test('a reminder that cannot be queued waits a minute instead of holding up those behind it', async () => {
+  const updates: unknown[] = [];
+  const db = {
+    reminderOccurrence: {
+      findFirst: async () => ({ id: 'broken', episodeId: 'episode' }),
+      findMany: async () => {
+        throw new Error('unreadable');
+      },
+      updateMany: async (args: unknown) => {
+        updates.push(args);
+      },
+    },
+    serial: async <T>(fn: (tx: unknown) => Promise<T>) => fn(db),
+  };
+  const now = new Date('2026-10-15T11:22:33Z');
+  assert.equal(await new RemindersService(db as unknown as PrismaService).dispatchOnce(now), true);
+  assert.deepEqual(updates, [
+    { where: { id: 'broken', state: 'SCHEDULED' }, data: { checkAfter: new Date('2026-10-15T11:23:33Z') } },
+  ]);
+});
+
 test('too many original recipients reject before an immutable episode is written', async () => {
   const source = document();
   const contacts = Array.from({ length: 100 }, (_, index) => ({

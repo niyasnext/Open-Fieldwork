@@ -370,7 +370,7 @@ test('email templates and per-message editing', async (t) => {
       assert.match(
         message.text,
         new RegExp(
-          `^Hello ${client.name},\\n\\nWe received INR 20\\.00 by Bank transfer on \\d{4}-\\d{2}-\\d{2}\\.\\n\\n.* recorded INR 20\\.00 by BANK_TRANSFER`,
+          `^Hello ${client.name},\\n\\nWe received INR 20\\.00 by Bank transfer on \\d{4}-\\d{2}-\\d{2}\\.\\n\\n.* recorded INR 20\\.00 by Bank transfer on \\d{4}-\\d{2}-\\d{2}\\.`,
         ),
       );
       assert.match(message.text, /This records an offline payment/, 'the record of the payment follows the template');

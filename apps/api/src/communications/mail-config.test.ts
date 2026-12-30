@@ -11,6 +11,7 @@ import {
   SES_CLIENT_SETTINGS,
   sesFailure,
   sesTransport,
+  MailProviderConfigurationError,
 } from './local-mail.adapter';
 import { DELIVERY_LEASE_MS, safeDeliveryError } from './communications.service';
 import { isDelivered } from './delivery-status';
@@ -232,6 +233,41 @@ test('through the relay an email goes out as written, from MAIL_FROM, to allowed
     [local.sent[0].subject, String(local.sent[0].text).endsWith('This is not evidence of delivery to a customer.')],
     ['[Local sandbox] Invoice #4', true],
     'the local sandbox keeps its marks',
+  );
+});
+
+test('an address the server refuses is reported, and the email is not sent again to the others', async () => {
+  const email = { eventId: 'evt-7', subject: 'Invoice #4', text: 'Hello' };
+  const refusing = (...refused: string[]) => {
+    const { mail } = adapter(relay);
+    (mail as unknown as { transport: unknown }).transport = {
+      sendMail: async (message: { to: string[]; bcc?: string[] }) => {
+        const all = [...message.to, ...(message.bcc ?? [])];
+        return {
+          accepted: all.filter((address) => !refused.includes(address.toLowerCase())),
+          rejected: all.filter((address) => refused.includes(address.toLowerCase())),
+          messageId: 'relay-id',
+        };
+      },
+    };
+    return mail;
+  };
+  const to = ['client@example.invalid', 'Gone@example.invalid'];
+  assert.deepEqual(await refusing('gone@example.invalid').deliver({ ...email, to }), {
+    destination: 'SMTP_RELAY',
+    messageId: 'relay-id',
+    refused: ['Gone@example.invalid'],
+  });
+  assert.deepEqual(
+    (await refusing('owner@test.example').deliver({ ...email, to, bcc: ['owner@test.example'] })).refused,
+    ['owner@test.example'],
+    "the sender's own copy is not needed for the clients' email",
+  );
+  await assert.rejects(
+    refusing('client@example.invalid', 'gone@example.invalid').deliver({ ...email, to, bcc: ['owner@test.example'] }),
+    (error: unknown) =>
+      error instanceof MailProviderConfigurationError && error.message === 'RELAY_RECIPIENT_NOT_ACCEPTED',
+    "only the sender's copy was accepted: it needs a person, not more copies",
   );
 });
 

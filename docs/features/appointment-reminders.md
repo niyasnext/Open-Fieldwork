@@ -12,7 +12,7 @@ Routes use `/api/v1` and cookie authentication. Office users read the settings, 
 
 A rule is `{slot:1|2, enabled, daysBefore:0-14, at:'APPOINTMENT_TIME'|'HH:mm', subject (one line, <=200), body (<=5000)}`.
 
-Template variables are `company_name`, `client_name`, `appointment_type`, `appointment_date`, `appointment_time`, `end_time`, `property_address` (rendered as " at <address>" or empty) and `job_title`. Unknown variables are a 400.
+Template variables are `company_name`, `client_name`, `appointment_type`, `appointment_date`, `appointment_time`, `end_time`, `property_address` (rendered as " at <address>" or empty) and `job_title`. Unknown variables are a 400, and so are braces that are not a variable, such as `{{Client_Name}}` or `{client_name}`. Settings saved before this check stay in force until they are edited.
 
 Defaults are disabled: slot 1 is the day before at the appointment time, slot 2 is the same day at 08:00.
 
@@ -26,6 +26,7 @@ The outbox worker calls `dispatchOnce`, which looks at SCHEDULED visits and asse
 - **When due:** a due slot that has no reminder for this start becomes an `AppointmentReminder`. It has recipients, rendered subject and body, the settings version, and an `appointment.reminder` outbox event.
 - **Overdue at booking:** an overdue slot is sent right away. When several are overdue, only the latest is sent and older ones are stored as `SKIPPED/OLDER_MISSED_SLOT`.
 - **No recipients:** stored as `SKIPPED/NO_ELIGIBLE_RECIPIENTS`.
+- **Long or empty text:** the subject is cut at 200 characters and the message at 5,000. One that comes out empty, such as only `{{property_address}}` without an address, uses the built-in text.
 
 **Recipients:** the client's primary address and active contacts covering the appointment's property (or no property), deduplicated. A client or contact with `appointmentRemindersEnabled=false` is excluded. Client and contact routes accept that field.
 
@@ -35,7 +36,7 @@ The outbox worker calls `dispatchOnce`, which looks at SCHEDULED visits and asse
 - A rescheduled appointment gets reminders for its new start, and the old one is never sent.
 - Reminders are created when due, so settings changes apply at once without reconciliation.
 
-**Delivery check:** before delivery the worker re-checks that the appointment is still SCHEDULED, has the same start and has not started, and drops recipients who have since opted out. Otherwise the reminder becomes `CANCELED` with `RESCHEDULED`, `APPOINTMENT_CLOSED`, `APPOINTMENT_STARTED` or `NO_ELIGIBLE_RECIPIENTS`, and the outbox event is cancelled. Delivery outcomes set `DELIVERED_LOCAL` (the local mailbox), `DELIVERED` (a mail provider) or `FAILED`. Failed reminders can be retried through the communications retry route.
+**Delivery check:** before delivery the worker re-checks that the appointment is still SCHEDULED, has the same start and has not started, and drops recipients who have since opted out. Otherwise the reminder becomes `CANCELED` with `RESCHEDULED`, `APPOINTMENT_CLOSED`, `APPOINTMENT_STARTED` or `NO_ELIGIBLE_RECIPIENTS`, and the outbox event is cancelled. Delivery outcomes set `DELIVERED_LOCAL` (the local mailbox), `DELIVERED` (a mail provider) or `FAILED`. A reminder whose worker stopped during its last attempt becomes `FAILED` with `LEASE_EXPIRED_AFTER_MAX_ATTEMPTS`. Failed reminders can be retried through the communications retry route.
 
 ## Appointment views and manual reminders
 

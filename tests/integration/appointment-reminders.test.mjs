@@ -420,6 +420,53 @@ test('appointment reminders', async (t) => {
     assert.equal(audit.metadata.startAt, '2055-04-01T04:30:00.000Z');
   });
 
+  await t.test('any address and template give a reminder that can be stored', async () => {
+    const reminder = async (startIso, address, body) => {
+      const place = await ok('POST', `/clients/${client.id}/properties`, { name: `Site ${key()}`, address });
+      const work = await ok('POST', '/jobs', {
+        clientId: client.id,
+        propertyId: place.id,
+        title: 'Garden care',
+        lineItems: [{ name: 'Visit', quantity: 1, unitPriceCents: 1000 }],
+      });
+      const start = at(startIso);
+      const booked = await ok('POST', `/jobs/${work.id}/visits`, {
+        startAt: start.toISOString(),
+        endAt: new Date(start.getTime() + hour).toISOString(),
+        assignedUserIds: [],
+      });
+      return ok('POST', `/visits/${booked.id}/reminders`, body);
+    };
+    const long = await reminder('2055-06-01T04:30:00.000Z', `${'🌿'.repeat(120)} Lane`, {
+      subject: `${'Visit '.repeat(20)}{{property_address}}`,
+    });
+    assert.equal(Array.from(long.subject).length, 200, 'cut at whole characters');
+    assert.ok(long.subject.endsWith('🌿'));
+    const booked = await visit('2055-06-02T04:30:00.000Z');
+    await db.job.update({ where: { id: job.id }, data: { propertyId: null } });
+    const blank = await ok('POST', `/visits/${booked.id}/reminders`, { subject: '{{property_address}}' });
+    await db.job.update({ where: { id: job.id }, data: { propertyId: property.id } });
+    assert.match(blank.subject, /^Reminder: your visit on /, 'an empty subject falls back to the built-in one');
+  });
+
+  await t.test(
+    'a reminder whose email ran out of attempts in a stopped worker is failed and can be retried',
+    async () => {
+      const booked = await visit('2055-06-03T04:30:00.000Z');
+      const reminder = await ok('POST', `/visits/${booked.id}/reminders`, {});
+      const { outboxId } = await db.appointmentReminder.findUniqueOrThrow({ where: { id: reminder.id } });
+      await db.outboxEvent.update({
+        where: { id: outboxId },
+        data: { status: 'PROCESSING', attempts: 5, leaseToken: 'stopped', leaseUntil: at('2055-05-01T00:00:00.000Z') },
+      });
+      assert.equal(await worker.runOnce(at('2055-05-01T00:01:00.000Z'), outboxId), false);
+      const failed = await db.appointmentReminder.findUniqueOrThrow({ where: { id: reminder.id } });
+      assert.deepEqual([failed.state, failed.reason], ['FAILED', 'LEASE_EXPIRED_AFTER_MAX_ATTEMPTS']);
+      await ok('POST', `/communications/${outboxId}/retry`, {});
+      assert.equal((await db.appointmentReminder.findUniqueOrThrow({ where: { id: reminder.id } })).state, 'QUEUED');
+    },
+  );
+
   await t.test(
     'editing one visit keeps the old and new time and team; the reschedule notice uses reminder variables',
     async () => {

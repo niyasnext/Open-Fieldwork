@@ -41,6 +41,9 @@ export function reminderReasonLabel(reason: string) {
     EPISODE_PAUSED: 'Reminders for this send are paused.',
     // Staff closed the invoice's collection follow-up; reopening resumes future reminders.
     FOLLOW_UP_CLOSED: 'Collection follow-up is closed for this invoice.',
+    QUOTE_ARCHIVED: 'The quote was archived before this email was sent.',
+    INVOICE_VOIDED: 'The invoice was voided before this email was sent.',
+    INVOICE_WRITTEN_OFF: 'The invoice was written off before this email was sent.',
     EPISODE_SUPERSEDED: 'A later send replaced this schedule.',
     USER_CANCELED: 'This reminder was canceled by a team member.',
     CONFIG_RECONCILING: 'The server is updating schedules for the latest company rules.',

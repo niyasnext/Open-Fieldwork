@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 
 // MAIL_MODE=smtp sends through an SMTP relay. Here the relay is the local Mailpit
@@ -165,6 +166,43 @@ after(async () => {
   await db.$disconnect();
 });
 
+/** A relay that refuses every address containing "gone" and takes the rest; `taken` lists the recipients per message. */
+async function refusingRelay() {
+  const taken = [];
+  const relay = createServer((socket) => {
+    let pending = '',
+      body = false,
+      recipients = [];
+    const line = (text) => {
+      if (body) {
+        if (text !== '.') return;
+        body = false;
+        taken.push(recipients);
+        recipients = [];
+        return socket.write('250 queued\r\n');
+      }
+      const address = /^RCPT TO:<([^>]+)>/i.exec(text)?.[1];
+      if (address?.includes('gone')) return socket.write('550 5.1.1 no such user\r\n');
+      if (address) recipients.push(address);
+      if (/^DATA/i.test(text)) {
+        body = true;
+        return socket.write('354 go ahead\r\n');
+      }
+      if (/^QUIT/i.test(text)) return socket.end('221 bye\r\n');
+      socket.write('250 ok\r\n');
+    };
+    socket.on('error', () => undefined);
+    socket.on('data', (chunk) => {
+      const lines = (pending + chunk.toString()).split('\r\n');
+      pending = lines.pop();
+      lines.forEach(line);
+    });
+    socket.write('220 ready\r\n');
+  });
+  await new Promise((resolve) => relay.listen(0, '127.0.0.1', resolve));
+  return { port: relay.address().port, taken, close: () => new Promise((resolve) => relay.close(resolve)) };
+}
+
 test('SMTP relay: real sending from MAIL_FROM, allowlisted recipients, a held backlog', async (t) => {
   await t.test('a quote email goes through the relay as written and is recorded as DELIVERED', async () => {
     const { quote, event } = await sentQuote(allowed, 'Relay quote');
@@ -200,6 +238,42 @@ test('SMTP relay: real sending from MAIL_FROM, allowlisted recipients, a held ba
     const stored = await db.outboxEvent.findUniqueOrThrow({ where: { id: event.id } });
     assert.deepEqual([stored.status, stored.lastError], ['NEEDS_CONFIGURATION', 'RECIPIENT_NOT_ALLOWED']);
     assert.equal(await captured(`outbox-${event.id}@open-fieldwork-relay.example`), null);
+  });
+
+  await t.test('a refused address is listed, and the others get the email once', async () => {
+    const client = await ok('POST', '/clients', {
+      name: `Two addresses ${suffix}`,
+      email: `kept-${suffix}@example.invalid`,
+    });
+    await ok('POST', `/clients/${client.id}/contacts`, {
+      name: 'Accounts',
+      email: `gone-${suffix}@example.invalid`,
+      isBillingContact: true,
+    });
+    const relay = await refusingRelay();
+    const port = process.env.SMTP_PORT;
+    process.env.SMTP_PORT = String(relay.port);
+    try {
+      const refusing = new CommunicationsService(db, new LocalMailAdapter(), undefined, new RemindersService(db));
+      const { event } = await sentQuote(client, 'Partly refused quote');
+      assert.equal(await refusing.runOnce(claimableAt(event), event.id), true);
+      const stored = await db.outboxEvent.findUniqueOrThrow({ where: { id: event.id } });
+      assert.deepEqual([stored.status, stored.attempts, stored.lastError], ['DELIVERED', 1, null]);
+      assert.equal(
+        await refusing.runOnce(new Date(Date.now() + 86_400_000), event.id),
+        false,
+        'there is no second attempt',
+      );
+      assert.deepEqual(relay.taken, [[`kept-${suffix}@example.invalid`]]);
+    } finally {
+      process.env.SMTP_PORT = port;
+      await relay.close();
+    }
+    const [row] = (await ok('GET', `/clients/${client.id}/communications`)).items;
+    assert.deepEqual(
+      [row.status, row.recipients, row.refused],
+      ['DELIVERED', [`kept-${suffix}@example.invalid`], [`gone-${suffix}@example.invalid`]],
+    );
   });
 
   await t.test('an email queued before MAIL_SEND_FROM stays held in the outbox', async () => {

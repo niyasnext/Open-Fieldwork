@@ -61,7 +61,7 @@ The sidebar's **Last communication** shows the most recent email sent to the cli
 - **`items`:** the latest 100 emails queued for the client, newest first, and `hasMore` when there are older ones.
 - **`lastSent`:** the most recently sent one (`DELIVERED_LOCAL` or `DELIVERED`, by the time it was sent), or `null`.
 
-Each item has `type`, `status`, `attempts`, `createdAt`, `processedAt`, `error` (the last error, only while it is `FAILED` or `NEEDS_CONFIGURATION`), `reference` (`{kind, id, number, title}` of the quote, invoice, job or request; `CLIENT_PAYMENT` for a client payment receipt, and `CLIENT` with no id for a statement), `subject` (where one is stored) and `recipients`.
+Each item has `type`, `status`, `attempts`, `createdAt`, `processedAt`, `error` (the last error, only while it is `FAILED` or `NEEDS_CONFIGURATION`), `cancelReason` (why a `CANCELED` one was not sent), `reference` (`{kind, id, number, title}` of the quote, invoice, job or request; `CLIENT_PAYMENT` for a client payment receipt, and `CLIENT` with no id for a statement), `subject` (where one is stored), `recipients`, and `refused` (addresses the mail server refused while it accepted the others; see [mail-delivery.md](mail-delivery.md)).
 
 **Which emails belong to a client** (each outbox event is resolved through what it refers to):
 
