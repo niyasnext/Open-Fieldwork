@@ -364,10 +364,15 @@ function Reports({ refresh }: PageProps) {
           </div>
         </section>
         <section className="card table-card">
-          <SectionTitle
-            title="Bad debt"
-            description={`${money(totals.badDebtCents)} written off as uncollectible; excluded from outstanding and aging, and subtracted from profit.`}
-          />
+          <div className="section-title padded">
+            <div>
+              <h2>Bad debt</h2>
+              <p>
+                {money(totals.badDebtCents)} written off as uncollectible; excluded from outstanding and aging, and
+                subtracted from profit.
+              </p>
+            </div>
+          </div>
           {report.badDebt.length ? (
             <div className="table-scroll">
               <table>
