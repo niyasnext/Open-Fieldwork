@@ -743,7 +743,8 @@ const fieldJobSelect = (userId: string) =>
         anytime: true,
         status: true,
         completedAt: true,
-        assignments: { select: { user: { select: { id: true, name: true } } } },
+        // The web app finds the visits this user may complete by `userId`, as in the office's answer.
+        assignments: { select: { userId: true, user: { select: { id: true, name: true } } } },
       },
     },
     notes: noteList,

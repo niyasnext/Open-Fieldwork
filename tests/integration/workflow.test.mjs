@@ -298,6 +298,11 @@ test('complete single-company workflow and security boundaries', async (t) => {
   });
   await t.test('field role sees assigned work without prices and cannot access office resources', async () => {
     const visible = await ok('GET', `/jobs/${job.id}`, undefined, fieldCookie);
+    assert.deepEqual(
+      visible.visits.map((row) => row.assignments.map((assignment) => assignment.userId)),
+      [[field.id]],
+      'the web app offers Complete for visits assigned to the user',
+    );
     assert.equal(visible.totalCents, undefined);
     assert.equal(visible.lineItems, undefined);
     assert.equal(visible.expenses, undefined);
