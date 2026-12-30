@@ -41,6 +41,8 @@ you rely on it.
 - **Open to change.** Apache-2.0, a TypeScript API and web app, documented REST endpoints, and a written description of how
   [each feature](docs/README.md#feature-reference) behaves.
 
+If Open Fieldwork is useful to you, please give it a star. It helps other people find the project.
+
 ## Features
 
 | Area                     | What you can do                                                                                                                                                                     |
@@ -171,8 +173,6 @@ Working with an AI coding agent? [AGENTS.md](AGENTS.md) has the commands, the co
 - Security problems: report them privately, see [SECURITY.md](SECURITY.md).
 - Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). [GOVERNANCE.md](GOVERNANCE.md) explains who
   decides and how to become a maintainer. The lead maintainer is [@niyasnext](https://github.com/niyasnext).
-
-If Open Fieldwork is useful to you, a star helps other people find it.
 
 ## License
 
