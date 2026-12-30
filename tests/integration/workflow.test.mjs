@@ -1341,12 +1341,19 @@ test('customer portal and durable local notification delivery', async (t) => {
     assert.ok(!JSON.stringify(overview).includes('INTERNAL TITLE MUST STAY PRIVATE'));
   });
   await t.test('portal quote actions enforce ownership and capture typed acceptance snapshot', async () => {
+    const expectedSentAt = (await ok('GET', `/quotes/${portalQuote.id}`)).sentAt;
     assert.equal(
-      (await portalCall('POST', `/portal/quotes/${foreignQuote.id}/approve`, { name: 'Customer' })).status,
+      (await portalCall('POST', `/portal/quotes/${foreignQuote.id}/approve`, { name: 'Customer', expectedSentAt }))
+        .status,
       404,
     );
     assert.equal(
-      (await portalCall('POST', `/portal/quotes/${foreignQuote.id}/request-changes`, { message: 'Change it' })).status,
+      (
+        await portalCall('POST', `/portal/quotes/${foreignQuote.id}/request-changes`, {
+          message: 'Change it',
+          expectedSentAt,
+        })
+      ).status,
       404,
     );
     assert.equal(
@@ -1354,7 +1361,7 @@ test('customer portal and durable local notification delivery', async (t) => {
         await portalCall(
           'POST',
           `/portal/quotes/${portalQuote.id}/approve`,
-          { name: 'Customer' },
+          { name: 'Customer', expectedSentAt },
           { Origin: 'https://attacker.invalid' },
         )
       ).status,
@@ -1364,17 +1371,22 @@ test('customer portal and durable local notification delivery', async (t) => {
       (
         await portalCall('POST', `/portal/quotes/${portalQuote.id}/approve`, {
           name: ' ',
+          expectedSentAt,
         })
       ).status,
       400,
     );
-    const approved = await portalOk('POST', `/portal/quotes/${portalQuote.id}/approve`, { name: 'Portal Customer' });
+    const approved = await portalOk('POST', `/portal/quotes/${portalQuote.id}/approve`, {
+      name: 'Portal Customer',
+      expectedSentAt,
+    });
     assert.equal(approved.status, 'APPROVED');
     assert.ok(approved.approvedAt);
     assert.equal(
       (
         await portalCall('POST', `/portal/quotes/${portalQuote.id}/approve`, {
           name: 'Portal Customer',
+          expectedSentAt,
         })
       ).status,
       409,
@@ -1398,6 +1410,7 @@ test('customer portal and durable local notification delivery', async (t) => {
       (
         await portalOk('POST', `/portal/quotes/${changesQuote.id}/request-changes`, {
           message: 'Please change the proposed date',
+          expectedSentAt: (await ok('GET', `/quotes/${changesQuote.id}`)).sentAt,
         })
       ).status,
       'CHANGES_REQUESTED',

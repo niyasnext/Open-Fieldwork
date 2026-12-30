@@ -230,9 +230,15 @@ test('copies of client emails as sent', async (t) => {
     const link = await ok('POST', `/clients/${client.id}/portal-access`, {});
     assert.equal(
       (
-        await api('POST', `/portal/quotes/${quote.id}/request-changes`, { message: 'Smaller hedge please.' }, null, {
-          'x-portal-token': new URL(link.url).hash.replace('#token=', ''),
-        })
+        await api(
+          'POST',
+          `/portal/quotes/${quote.id}/request-changes`,
+          { message: 'Smaller hedge please.', expectedSentAt: (await ok('GET', `/quotes/${quote.id}`)).sentAt },
+          null,
+          {
+            'x-portal-token': new URL(link.url).hash.replace('#token=', ''),
+          },
+        )
       ).status,
       201,
     );

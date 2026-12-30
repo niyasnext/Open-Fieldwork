@@ -649,7 +649,10 @@ test('document transitions and delivery authorization prevent obsolete reminders
     const response = await fetch(`${base}/portal/quotes/${quote.id}/approve`, {
       method: 'POST',
       headers: { Origin: origin, 'Content-Type': 'application/json', 'x-portal-token': token },
-      body: JSON.stringify({ name: 'Synthetic client approval' }),
+      body: JSON.stringify({
+        name: 'Synthetic client approval',
+        expectedSentAt: (await ok('GET', `/quotes/${quote.id}`)).sentAt,
+      }),
     });
     assert.equal(response.status, 201);
     assert.equal(await worker.runOnce(await claimableAt(request.outboxId), request.outboxId), false);

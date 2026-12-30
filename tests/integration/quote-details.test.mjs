@@ -422,7 +422,10 @@ test('quote salesperson, client message, disclaimer and client view', async (t) 
         28000,
         'the stored total still follows the selection',
       );
-      const approved = await portal('POST', `/portal/quotes/${hidden.id}/approve`, { name: 'Portal Client' });
+      const approved = await portal('POST', `/portal/quotes/${hidden.id}/approve`, {
+        name: 'Portal Client',
+        expectedSentAt: selection.data.sentAt,
+      });
       assert.equal(approved.status, 201);
       assert.deepEqual(
         [approved.data.status, approved.data.totalCents, approved.data.clientView.showTotals],

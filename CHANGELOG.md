@@ -9,10 +9,18 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking for API users:** `POST /portal/quotes/:id/approve` and `POST /portal/quotes/:id/request-changes` require
+  `expectedSentAt`, the `sentAt` of the quote the client looked at. A quote that was sent again since then answers 409
+  with `code: "QUOTE_UPDATED"`. A client page that was open during the upgrade needs to be reloaded once.
+
 ### Fixed
 
 - The limits on wrong passwords and codes work the same way for signing in, confirming your password, sending reset
   links and changing two-step sign-in.
+- When a quote is updated while a client has it open, the client page now shows the current version and asks the
+  client to look at it before they approve it or request changes.
 - Several people or uploads that change the same record at the same moment no longer get "Concurrent update" so easily:
   the server waits a moment and tries again.
 - When the server is too busy it says so, instead of "Invalid record relationship".

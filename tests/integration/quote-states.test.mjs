@@ -228,6 +228,7 @@ test('quote states and the archive workflow', async (t) => {
       const link = await ok('POST', `/clients/${client.id}/portal-access`, {});
       token = new URL(link.url).hash.replace('#token=', '');
       assert.ok((await portal('GET', '/portal')).data.quotes.some((row) => row.id === awaiting.id));
+      const { sentAt: expectedSentAt } = await ok('GET', `/quotes/${awaiting.id}`);
       await move(awaiting.id, 'archive');
       const after = await pending();
       assert.deepEqual(
@@ -241,11 +242,12 @@ test('quote states and the archive workflow', async (t) => {
         'the client no longer sees it',
       );
       assert.equal(
-        (await portal('POST', `/portal/quotes/${awaiting.id}/approve`, { name: 'Late Client' })).status,
+        (await portal('POST', `/portal/quotes/${awaiting.id}/approve`, { name: 'Late Client', expectedSentAt })).status,
         404,
       );
       assert.equal(
-        (await portal('POST', `/portal/quotes/${awaiting.id}/request-changes`, { message: 'Too late' })).status,
+        (await portal('POST', `/portal/quotes/${awaiting.id}/request-changes`, { message: 'Too late', expectedSentAt }))
+          .status,
         404,
       );
       assert.equal(await statusOf(awaiting.id), 'ARCHIVED');

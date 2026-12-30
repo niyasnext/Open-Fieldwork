@@ -25,7 +25,7 @@ Quote `subtotalCents`, `taxCents` and `totalCents` count required items and sele
 - A changed selection is audited as `quote.portal_selection_changed` with `{portalAccessId, clientId, selectedItemIds, previousTotalCents, totalCents}`. An unchanged selection records nothing.
 - A selection whose included value is below the fixed discount is a 409, and nothing changes.
 
-`POST /portal/quotes/:id/approve` takes `{name, selectedItemIds?}`. When `selectedItemIds` is present, that selection is applied with the approval in one serializable transaction, so the approval covers exactly what the client saw. The `quote.portal_approved` audit then adds `selectionChanged`. The approval snapshot includes each item's `optional` and `selected`. Without `selectedItemIds`, the saved selection is approved. An approval with no included item is a 409.
+`POST /portal/quotes/:id/approve` takes `{expectedSentAt, name?, signature?, selectedItemIds?}`; [quote-replies.md](quote-replies.md) says when a name is required, and [quote-versions.md](quote-versions.md) explains `expectedSentAt`. When `selectedItemIds` is present, that selection is applied with the approval in one serializable transaction, so the approval covers exactly what the client saw. The `quote.portal_approved` audit then adds `selectionChanged`. The approval snapshot includes each item's `optional` and `selected`. Without `selectedItemIds`, the saved selection is approved. An approval with no included item is a 409.
 
 Staff `POST /quotes/:id/transition {action: "approve"}` records approval of the current selection and is also 409 when no item is included.
 
