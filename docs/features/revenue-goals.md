@@ -37,7 +37,7 @@ Business reports opens with a **Revenue goal** card:
 - **Header:** the year, "Sent invoices after discounts, before tax.", a this-year/next-year switch, and **Set goal** / **Manage goal** for administrators.
 - **With a goal:** revenue "of" the goal with the percentage, a progress bar, monthly and weekly targets, and a month-by-month bar chart with a dashed **Monthly target** line.
 - **Without a goal:** "No revenue goal for <year>." with the previous year's revenue.
-- **Dialog:** the amount (thousands separators allowed), the previous year's revenue as a hint, and **Remove this goal** with a confirmation.
+- **Dialog:** the amount (thousands separators allowed; a comma anywhere else, as in 1234,5, is refused), the previous year's revenue as a hint, and **Remove this goal** with a confirmation.
 
 ## Not supported
 

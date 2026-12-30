@@ -19,6 +19,7 @@ import {
   type Company,
 } from '@/lib/api';
 import { regionalFormat } from '@/lib/company-settings';
+import { csvFile } from '@/lib/csv';
 import { BrandingSettings } from './branding-settings';
 import { DocumentSettingsCard } from './document-settings';
 import { PaymentTermsSettings } from './payment-terms';
@@ -304,19 +305,7 @@ function Reports({ refresh }: PageProps) {
         ...(alertOn ? [job.profitAlert?.label ?? ''] : []),
       ]),
     ];
-    const csv = rows
-      .map((row) =>
-        row
-          .map(
-            (cell) =>
-              `"${String(cell)
-                .replaceAll('"', '""')
-                .replace(/^[=+@-]/, "'")}"`,
-          )
-          .join(','),
-      )
-      .join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const url = URL.createObjectURL(new Blob([csvFile(rows)], { type: 'text/csv;charset=utf-8;' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'open-fieldwork-job-profitability.csv';

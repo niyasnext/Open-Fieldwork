@@ -30,10 +30,16 @@ export function chartScale(months: GoalMonth[], monthlyTargetCents: number | nul
   };
 }
 
-/** A goal typed as currency (thousands separators allowed) to whole cents; null when it is not above zero. */
+/** Digits with at most two decimals; commas only between groups, as in 250,000 or 2,50,000. */
+const amountText = /^(\d+|\d{1,3}(,\d{2,3})*,\d{3})(\.\d{1,2})?$/;
+
+/**
+ * A goal typed as currency (thousands separators allowed) to whole cents; null when it is not above zero, or not
+ * clearly an amount: 1234,5 could be meant as 1234.50.
+ */
 export function goalCents(text: string) {
-  const trimmed = text.trim().replace(/,/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
-  const cents = Math.round(Number(trimmed) * 100);
+  const trimmed = text.trim();
+  if (!amountText.test(trimmed)) return null;
+  const cents = Math.round(Number(trimmed.replace(/,/g, '')) * 100);
   return cents > 0 && cents <= 2_000_000_000 ? cents : null;
 }

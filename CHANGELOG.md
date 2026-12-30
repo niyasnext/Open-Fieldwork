@@ -23,6 +23,9 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   the refunds. The figures for a past period no longer change when credit is returned later.
 - The dashboard's monthly chart uses the months of the company's time zone.
 - A client's balance is correct with more than 500 open invoices or deposits.
+- The Job profitability export shows a loss as a negative amount. It lost the minus sign, so a loss looked like a
+  profit. Job and client names that start with -, +, = or @ keep their first character.
+- The revenue goal refuses an amount that is not clear, such as 1234,5, instead of reading it as 12,345.
 - A deposit dated more than a day ahead is refused.
 - Sending a refund again with the same key but another note or date is refused instead of being ignored.
 - When the server is too busy it says so, instead of "Invalid record relationship".

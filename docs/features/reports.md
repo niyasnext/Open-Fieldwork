@@ -12,6 +12,8 @@ Each report has a page here and a file with the same name in `apps/web/component
 - **Clients:** [Clients](reports/clients.md), [Client re-engagement](reports/client-reengagement.md), [Client contact info and property list](reports/contact-info.md), [Client communications](reports/client-communications.md).
 - **Records:** [Delete log](reports/delete-log.md).
 
+The Reports page also lists **Job profitability**. Its CSV has the jobs shown and is written in the browser (`apps/web/lib/csv.ts`) with the rules of the other files: amounts are decimals, a loss is a negative number, and text that could start a formula gets an apostrophe in front.
+
 ## Access
 
 Administrators, and office users with the **Reports** permission (which needs Show pricing). Office users also need to view the areas a report shows: invoices for the invoice, client balance, receivables and transaction reports; quotes for the quotes and salesperson reports; requests for the requests report; jobs for the visits, one-off jobs, recurring jobs and team productivity reports; quotes, jobs and invoices for the clients report; and all four for lead sources (`areaRoutes` in `apps/api/src/common/permissions.ts`). Reports that list the client base also need clients on the menu ([permissions.md](permissions.md#clients-of-assigned-work)). Anything missing is 403, field users get 403, and signed-out requests get 401. A report's page names any further requirement.
