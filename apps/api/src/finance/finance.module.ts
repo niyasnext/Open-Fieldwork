@@ -28,6 +28,7 @@ import { EmailAttachmentsService } from '../documents/email-attachments';
 import { emailMessageInput } from '../communications/email-template-policy';
 import { cancelDocumentReminders } from '../reminders/reminder-hooks';
 import { cents, documentSchema, id, money, parse, pageLimit } from '../common/validation';
+import { expectedUpdatedAt, requireCurrent } from '../common/stale';
 import { BillingModule } from './billing.module';
 import { paymentWithRefunds, recordRefund } from './refunds';
 import { invoiceDocumentInclude, invoiceProjection, syncIndividualInvoice } from './billing-ledger';
@@ -143,7 +144,7 @@ class FinanceController {
   @Patch(':id')
   update(@Req() req: AuthRequest, @Param('id') invoiceId: string, @Body() body: unknown) {
     office(req.actor);
-    const input = parse(documentSchema, body);
+    const input = parse(documentSchema.extend({ expectedUpdatedAt }).strict(), body);
     return this.db.serial(async (tx) => {
       const tax = await documentTax(tx, req.actor.companyId, input);
       const { lineItems, ...totals } = money({ ...input, taxBps: tax.taxBps });
@@ -151,6 +152,7 @@ class FinanceController {
         where: { id: invoiceId, companyId: req.actor.companyId },
       });
       if (!invoice) throw new NotFoundException('Invoice not found');
+      requireCurrent(invoice, input.expectedUpdatedAt, 'invoice');
       if (invoice.status !== 'DRAFT') throw new ConflictException('Issued invoices are immutable');
       if (invoice.billingBasis || invoice.pricingMode === 'SOURCE_SUM')
         throw new ConflictException(

@@ -45,6 +45,7 @@ import { AuthRequest } from '../auth/auth.module';
 import { admin, clientProperty, office } from '../common/access';
 import { enqueue, PrismaService, record } from '../common/prisma';
 import { id, optionalText, parse, patchOf, text } from '../common/validation';
+import { expectedUpdatedAt, requireCurrent } from '../common/stale';
 import { billingRecipients, hasActiveWork } from './contact-policy';
 import {
   effectivePermissions,
@@ -493,8 +494,9 @@ export class ClientsController {
       emailType,
       otherPhones,
       otherEmails,
+      expectedUpdatedAt: expected,
       ...input
-    } = parse(patchOf(clientSchema).extend({ archived: z.boolean().optional() }).strict(), body);
+    } = parse(patchOf(clientSchema).extend({ archived: z.boolean().optional(), expectedUpdatedAt }).strict(), body);
     if (input.archived !== undefined) admin(req.actor);
     return this.db.serial(async (tx) => {
       const client = await tx.client.findFirst({
@@ -502,6 +504,7 @@ export class ClientsController {
         include: { tagLinks: true },
       });
       if (!client) throw new NotFoundException('Client not found');
+      requireCurrent(client, expected, 'client');
       const naming = resolveName(
         { name, title, firstName, lastName, companyName, companyNamePrimary },
         client as typeof client & { title: NameParts['title'] },
@@ -1197,14 +1200,16 @@ export class PropertiesController {
   @ApiBody({ schema: { $ref: '#/components/schemas/PropertyPatch' } })
   update(@Req() req: AuthRequest, @Param('id') propertyId: string, @Body() body: unknown) {
     office(req.actor);
-    const input = parse(patchOf(propertySchema).strict(), body);
+    const { expectedUpdatedAt: expected, ...input } = parse(
+      patchOf(propertySchema).extend({ expectedUpdatedAt }).strict(),
+      body,
+    );
     return this.db.serial(async (tx) => {
-      if (
-        !(await tx.property.findFirst({
-          where: { id: propertyId, companyId: req.actor.companyId },
-        }))
-      )
-        throw new NotFoundException('Property not found');
+      const property = await tx.property.findFirst({
+        where: { id: propertyId, companyId: req.actor.companyId },
+      });
+      if (!property) throw new NotFoundException('Property not found');
+      requireCurrent(property, expected, 'property');
       if (input.taxId) await resolveTax(tx, req.actor.companyId, input.taxId);
       const result = await tx.property.update({
         where: { id: propertyId },

@@ -273,7 +273,11 @@ const schemas: Record<string, SchemaObject> = {
     name: { ...str, minLength: 1, maxLength: 100 },
     active: { type: 'boolean' },
   }),
-  PropertyPatch: { ...propertyInput, required: [] },
+  PropertyPatch: {
+    ...propertyInput,
+    required: [],
+    properties: { ...propertyInput.properties, expectedUpdatedAt: date },
+  },
   Contact: {
     type: 'object',
     properties: {
@@ -305,6 +309,7 @@ const schemas: Record<string, SchemaObject> = {
   DocumentInput: documentInput,
   QuoteLineItemInput: quoteLineInput,
   QuoteDocumentInput: quoteDocumentInput,
+  QuotePatch: { ...quoteDocumentInput, properties: { ...quoteDocumentInput.properties, expectedUpdatedAt: date } },
   DepositInput: depositInput,
   DepositApplyInput: object(
     {
@@ -384,21 +389,26 @@ const schemas: Record<string, SchemaObject> = {
     description: str,
     requestedAt: { ...date, nullable: true },
     action: { type: 'string', enum: ['archive'] },
+    expectedUpdatedAt: date,
   }),
   ClientPatch: {
     ...clientInput,
     required: [],
-    properties: { ...clientInput.properties, archived: { type: 'boolean' } },
+    properties: { ...clientInput.properties, archived: { type: 'boolean' }, expectedUpdatedAt: date },
   },
   JobPatch: {
     ...documentInput,
     required: [],
-    properties: Object.fromEntries(
-      Object.entries(documentInput.properties ?? {}).filter(
-        ([key]) => !['clientId', 'propertyId', 'dueAt'].includes(key),
+    properties: {
+      ...Object.fromEntries(
+        Object.entries(documentInput.properties ?? {}).filter(
+          ([key]) => !['clientId', 'propertyId', 'dueAt'].includes(key),
+        ),
       ),
-    ),
+      expectedUpdatedAt: date,
+    },
   },
+  InvoicePatch: { ...documentInput, properties: { ...documentInput.properties, expectedUpdatedAt: date } },
   JobInput: {
     ...documentInput,
     properties: Object.fromEntries(Object.entries(documentInput.properties ?? {}).filter(([key]) => key !== 'dueAt')),
@@ -781,7 +791,7 @@ const contracts: Record<string, { input?: string; output?: string; list?: boolea
     description: 'OFFICE/ADMIN. A converted quote includes its job (the conversion link).',
   },
   'patch /quotes/{id}': {
-    input: 'QuoteDocumentInput',
+    input: 'QuotePatch',
     output: 'Document',
     description:
       'OFFICE/ADMIN. DRAFT, CHANGES_REQUESTED or APPROVED. Replaces items, including optional flags and default selection. On an APPROVED quote with a standing acceptance, changing the accepted terms (items, discount, tax, deposit, client message) requires acknowledgeApprovalChange=true (409 otherwise): the acceptance is superseded and kept as a version, the status stays APPROVED; the client stays fixed and the total may not fall below recorded deposits. Title, due date and property change without it.',
@@ -858,7 +868,7 @@ const contracts: Record<string, { input?: string; output?: string; list?: boolea
   'get /invoices': { output: 'Document', list: true },
   'post /invoices': { input: 'DocumentInput', output: 'Document' },
   'get /invoices/{id}': { output: 'Document' },
-  'patch /invoices/{id}': { input: 'DocumentInput', output: 'Document' },
+  'patch /invoices/{id}': { input: 'InvoicePatch', output: 'Document' },
   'post /invoices/{id}/issue': {
     output: 'Document',
     description:

@@ -226,6 +226,7 @@ export type User = {
   permissionPreset?: string | null;
 };
 export type Property = {
+  updatedAt?: string;
   /** Custom tax; null follows the company default. */ taxId?: string | null;
   id: string;
   address?: string;
@@ -262,6 +263,7 @@ export type Property = {
   locationPlaceId?: string | null;
 };
 export type Client = {
+  updatedAt?: string;
   quoteFollowupsEnabled?: boolean;
   invoiceRemindersEnabled?: boolean;
   appointmentRemindersEnabled?: boolean;
@@ -313,6 +315,7 @@ export type LineItem = {
   /** A quote item's image, read-only on jobs. */ imageId?: string | null;
 };
 export type Work = {
+  updatedAt?: string;
   /** Quote salesperson (carried to jobs and invoices), client message, disclaimer and client view. */ salespersonId?:
     string | null;
   salesperson?: { id: string; name: string } | null;

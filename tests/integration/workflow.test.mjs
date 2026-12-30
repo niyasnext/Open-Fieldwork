@@ -1657,3 +1657,33 @@ test('customer portal and durable local notification delivery', async (t) => {
     assert.equal(failed.lastError, 'LEASE_EXPIRED_AFTER_MAX_ATTEMPTS');
   });
 });
+test('the second of two people editing the same record is told, and undoes nothing', async () => {
+  const person = await ok('POST', '/clients', { name: 'Two editors' });
+  const address = { name: 'Home', address: '1 Synthetic Road' };
+  const lineItems = [{ name: 'Hedge trimming', quantity: 1, unitPriceCents: 5000 }];
+  const document = { clientId: person.id, title: 'First title', lineItems };
+  for (const [path, created, first, second] of [
+    ['clients', person, { phone: '555-0101' }, { notes: 'Gate is on the left' }],
+    ['properties', await ok('POST', `/clients/${person.id}/properties`, address), { city: 'Pune' }, { name: 'House' }],
+    [
+      'requests',
+      await ok('POST', '/requests', { clientId: person.id, title: 'First title' }),
+      { description: 'Two hedges' },
+      { title: 'Second title' },
+    ],
+    ['quotes', await ok('POST', '/quotes', document), { ...document, title: 'Changed' }, document],
+    ['jobs', await ok('POST', '/jobs', document), { title: 'Changed' }, { description: 'Bring a ladder' }],
+    ['invoices', await ok('POST', '/invoices', document), { ...document, title: 'Changed' }, document],
+  ]) {
+    const route = `/${path}/${created.id}`;
+    const opened = (await ok('GET', route)).updatedAt;
+    assert.ok(opened, `${path} show when they last changed`);
+    await ok('PATCH', route, { ...first, expectedUpdatedAt: opened });
+    const saved = await ok('GET', route);
+    const late = await api('PATCH', route, { ...second, expectedUpdatedAt: opened });
+    assert.deepEqual([late.status, late.data.code], [409, 'STALE_RECORD'], path);
+    assert.match(late.data.message, /changed after you opened it/);
+    assert.equal((await ok('GET', route)).updatedAt, saved.updatedAt, `${path} keep the first change`);
+    await ok('PATCH', route, { ...second, expectedUpdatedAt: saved.updatedAt });
+  }
+});

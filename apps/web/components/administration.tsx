@@ -3,7 +3,7 @@ import { ClientHubSettingsCard } from './client-hub-settings';
 import { LegalDocumentsSettings } from './legal/legal-settings';
 import { OnlinePaymentsSettings } from './online-payments';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Clock3, DollarSign, Download, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
 import { alertPercent, alertRows, profitAlertActivity, reportAlertText } from '@/lib/profit-alerts';
 import {
@@ -61,8 +61,9 @@ import {
 } from './company-settings';
 import { DefaultTaxField, TaxSettings } from './taxes';
 import { useResource } from '@/lib/hooks';
+import { changedFields } from '@/lib/changed-fields';
 import { timeZoneOptions } from '@/lib/time-zones';
-import { Button, Empty, ErrorMessage, Field, Form, Loading, SearchField, SectionTitle, optional, value } from './ui';
+import { Button, Empty, ErrorMessage, Field, Form, Loading, SearchField, SectionTitle, value } from './ui';
 import type { PageProps } from './workspace';
 import { Operations } from './operations';
 import { Catalog } from './catalog';
@@ -80,10 +81,13 @@ export function Administration(props: PageProps & { page: string }) {
 function Settings({ refresh, notify, user }: PageProps) {
   const resource = useResource<Company & { timeZone?: string }>('settings', refresh);
   const timeSettings = useResource<{ version: number; weekStartsOn: number }>('time-settings', refresh);
+  // The settings as the form shows them; only fields that differ from them are saved.
+  const opened = useRef<Company | null>(null);
   if (resource.loading && !resource.data) return <Loading />;
   if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
   if (!resource.data) return <Empty />;
   const company = resource.data;
+  opened.current ??= company;
   return (
     <>
       <div className="settings-grid">
@@ -92,13 +96,12 @@ function Settings({ refresh, notify, user }: PageProps) {
           <Form
             submitLabel="Save company settings"
             onSubmit={async (data) => {
-              await save(
-                'settings',
+              const changes = changedFields(
                 {
                   name: value(data, 'name'),
-                  email: optional(data, 'email'),
-                  phone: optional(data, 'phone'),
-                  address: optional(data, 'address'),
+                  email: value(data, 'email'),
+                  phone: value(data, 'phone'),
+                  address: value(data, 'address'),
                   currency: value(data, 'currency'),
                   ...(value(data, 'country') ? { country: value(data, 'country') } : {}),
                   timeZone: value(data, 'timeZone'),
@@ -108,8 +111,10 @@ function Settings({ refresh, notify, user }: PageProps) {
                   quoteDisclaimer: String(data.get('quoteDisclaimer') || '').trim() || null,
                   ...companyDetailsPayload(data),
                 },
-                'PATCH',
+                opened.current ?? {},
               );
+              if (Object.keys(changes).length) await save('settings', changes, 'PATCH');
+              opened.current = { ...company, ...opened.current, ...changes } as Company;
               const weekStartsOn = Number(value(data, 'weekStartsOn'));
               if (timeSettings.data && value(data, 'weekStartsOn') && weekStartsOn !== timeSettings.data.weekStartsOn)
                 await save('time-settings', { version: timeSettings.data.version, weekStartsOn }, 'PATCH');

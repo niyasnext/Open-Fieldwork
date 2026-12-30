@@ -71,6 +71,8 @@ export function DocumentEditor({
   // Changing an approved quote's accepted terms removes the client's approval, which staff acknowledge.
   const approved = kind === 'quotes' && editRemovesApproval(record);
   const [acknowledge, setAcknowledge] = useState(false);
+  // The version these fields show, even if the page loads a newer one while the editor is open.
+  const [openedVersion] = useState(record.updatedAt);
   function update(index: number, patch: Partial<LineItem>) {
     setItems((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }
@@ -88,6 +90,7 @@ export function DocumentEditor({
           await save(
             `${kind}/${record.id}`,
             {
+              expectedUpdatedAt: openedVersion,
               title: value(data, 'title'),
               ...(kind !== 'jobs' ? { clientId: record.clientId, propertyId: record.propertyId || undefined } : {}),
               lineItems: kind === 'quotes' ? items.map(quoteLinePayload) : items,

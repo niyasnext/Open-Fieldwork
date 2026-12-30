@@ -275,6 +275,8 @@ export function ClientForm({
   canAddField?: boolean;
 }) {
   const [sourceId, setSourceId] = useState(client?.leadSourceId || client?.leadSource?.id || '');
+  // The version these fields show, even if the page loads a newer one while the form is open.
+  const [openedVersion] = useState(client?.updatedAt);
   const tags = useResource<Classification[]>('tags?status=all');
   const sources = useResource<Classification[]>('lead-sources?status=all');
   return (
@@ -319,7 +321,7 @@ export function ClientForm({
               invoiceRemindersEnabled: data.get('invoiceRemindersEnabled') === 'on',
               appointmentRemindersEnabled: data.get('appointmentRemindersEnabled') === 'on',
               jobFollowUpsEnabled: data.get('jobFollowUpsEnabled') === 'on',
-              ...(client ? {} : customFieldsBody(data)),
+              ...(client ? { expectedUpdatedAt: openedVersion } : customFieldsBody(data)),
             },
             client ? 'PATCH' : 'POST',
           );
@@ -410,6 +412,7 @@ export function PropertyForm({
   onSaved: () => void;
   canAddField?: boolean;
 }) {
+  const [openedVersion] = useState(property?.updatedAt);
   return (
     <Modal
       title={property ? 'Edit service property' : 'Add a service property'}
@@ -429,7 +432,7 @@ export function PropertyForm({
               postalCode: value(data, 'postalCode'),
               accessNotes: value(data, 'accessNotes'),
               taxId: value(data, 'taxId') || null,
-              ...(property ? {} : customFieldsBody(data)),
+              ...(property ? { expectedUpdatedAt: openedVersion } : customFieldsBody(data)),
             },
             property ? 'PATCH' : 'POST',
           );
