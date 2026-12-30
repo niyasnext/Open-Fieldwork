@@ -251,11 +251,12 @@ test('payment terms', async (t) => {
         '06:30',
         'noon in Kolkata, as a chosen due date is stored',
       );
+      const chosenLines = [{ name: 'Service', quantity: 1, unitPriceCents: 10000 }];
       const chosen = await ok('POST', '/invoices', {
         clientId: commercial.id,
         title: `Chosen ${suffix}`,
         dueAt: `${shift(today(), 3)}T06:30:00.000Z`,
-        lineItems: [{ name: 'Service', quantity: 1, unitPriceCents: 10000 }],
+        lineItems: chosenLines,
       });
       await ok('POST', `/invoices/${chosen.id}/mark-sent`, {});
       const kept = await db.invoice.findUniqueOrThrow({ where: { id: chosen.id } });
@@ -263,6 +264,18 @@ test('payment terms', async (t) => {
         [localDay(kept.dueAt), kept.paymentTermName],
         [shift(today(), 3), null],
         'a due date chosen on the draft wins',
+      );
+      const { clientId, title } = chosen;
+      const cleared = await ok('POST', '/invoices', { clientId, title, dueAt: chosen.dueAt, lineItems: chosenLines });
+      const edit = (body) =>
+        ok('PATCH', `/invoices/${cleared.id}`, { clientId, title, lineItems: chosenLines, ...body });
+      assert.equal((await edit({})).dueAt, chosen.dueAt, 'an edit without a due date keeps it');
+      assert.equal((await edit({ dueAt: null })).dueAt, null, 'null removes it');
+      await ok('POST', `/invoices/${cleared.id}/mark-sent`, {});
+      assert.equal(
+        (await db.invoice.findUniqueOrThrow({ where: { id: cleared.id } })).paymentTermName,
+        'Net 30',
+        "after which the client's term applies again",
       );
       const audits = await db.auditLog.findMany({
         where: { companyId: company.id, action: { in: ['payment_term.created', 'payment_terms.defaults_updated'] } },

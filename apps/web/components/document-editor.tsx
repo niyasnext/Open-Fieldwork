@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { money, save, localInputToIso, type LineItem, type Work } from '@/lib/api';
+import { dueDateInput, dueDateToIso, money, save, type LineItem, type Work } from '@/lib/api';
 import { ItemImageField } from './item-image';
 import { AddToCatalog } from './add-to-catalog';
 import type { Product } from '@/lib/api';
@@ -103,9 +103,7 @@ export function DocumentEditor({
                   }
                 : {}),
               ...(approved ? { acknowledgeApprovalChange: acknowledge } : {}),
-              ...(kind === 'invoices' && value(data, 'dueAt')
-                ? { dueAt: localInputToIso(`${value(data, 'dueAt')}T12:00:00`) }
-                : {}),
+              ...(kind === 'invoices' ? { dueAt: dueDateToIso(value(data, 'dueAt')) } : {}),
             },
             'PATCH',
           );
@@ -320,7 +318,7 @@ export function DocumentEditor({
         )}
         {kind === 'invoices' && (
           <Field label="Due date">
-            <input name="dueAt" type="date" defaultValue={record.dueAt?.slice(0, 10)} />
+            <input name="dueAt" type="date" defaultValue={dueDateInput(record.dueAt)} />
           </Field>
         )}
       </Form>

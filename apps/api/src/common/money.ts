@@ -18,6 +18,8 @@ export function roundedLineCents(quantity: number, unitCents: number) {
 }
 /** The largest discount a single line's unit price may carry. */
 export const maxLineCents = 100000000;
+/** The largest amount a document stores: a line's total, the subtotal and the total. */
+const maxTotalCents = 2000000000;
 /** A percentage discount is that share of the subtotal, rounded half up to a cent. */
 export function percentOfCents(subtotalCents: number, bps: number) {
   if (!Number.isInteger(bps) || bps < 1 || bps > 10000) throw new Error('Invalid discount percentage');
@@ -56,6 +58,7 @@ export function calculateMoney(lines: MoneyLine[], taxBps = 0, discountCents = 0
     if (line.unitPriceCents < 0 && line.optional)
       throw new Error('A discount line item (negative price) cannot be optional');
     const totalCents = roundedLineCents(line.quantity, line.unitPriceCents);
+    if (Math.abs(totalCents) > maxTotalCents) throw new Error('Line item total exceeds supported amount');
     return {
       ...line,
       unitCostCents: line.unitCostCents ?? 0,
@@ -67,6 +70,7 @@ export function calculateMoney(lines: MoneyLine[], taxBps = 0, discountCents = 0
   const included = lineItems.filter(includedLine);
   const subtotalCents = included.reduce((sum, item) => sum + item.totalCents, 0);
   if (subtotalCents < 0) throw new Error('Discount line items exceed the other items');
+  if (subtotalCents > maxTotalCents) throw new Error('Subtotal exceeds supported amount');
   if (discountBps !== null) discountCents = percentOfCents(subtotalCents, discountBps);
   if (discountCents > subtotalCents) throw new Error('Discount exceeds subtotal');
   const sumOf = (filter: (line: (typeof included)[number]) => boolean) =>
@@ -79,7 +83,8 @@ export function calculateMoney(lines: MoneyLine[], taxBps = 0, discountCents = 0
   const taxableDiscountCents = Math.max(0, discountCents + lineDiscountCents - nonTaxableCents);
   const taxCents = Number((BigInt(taxableCents - taxableDiscountCents) * BigInt(taxBps) + 5000n) / 10000n);
   const totalCents = subtotalCents - discountCents + taxCents;
-  if (!Number.isSafeInteger(totalCents) || totalCents > 2000000000) throw new Error('Total exceeds supported amount');
+  if (!Number.isSafeInteger(totalCents) || totalCents > maxTotalCents)
+    throw new Error('Total exceeds supported amount');
   return {
     lineItems,
     subtotalCents,

@@ -77,7 +77,7 @@ const documentInput = object(
       description:
         'A named tax (rate or group) instead of taxBps; the document stores taxName and taxComponents. Omitted or null: taxBps is a custom rate (job PATCH: omitted keeps the current tax).',
     },
-    dueAt: date,
+    dueAt: { ...date, nullable: true, description: 'Null removes the due date; an update that omits it keeps it' },
   },
   ['clientId', 'title', 'lineItems'],
 );
