@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { parse } from '../common/validation';
 import { MAX_REPORT_INVOICES } from '../finance/invoices-report';
 import { calendarDate } from './time-input';
@@ -177,5 +177,5 @@ export async function timesheetsCsv(tx: Tx, companyId: string, query: unknown) {
       ...keys.map((key) => (row as unknown as Record<string, string | number | null>)[key] ?? null),
     ]),
   ];
-  return '﻿' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return csvFile(lines);
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { expenseCsvCell, expenseQuery, safeTotal, signedCents, validateReimbursement } from './expense-policy';
+import { expenseQuery, safeTotal, signedCents, validateReimbursement } from './expense-policy';
 import { assertExpenseEditable, expenseScope, FullExpense, presentExpense } from './expense-access';
 import { Actor } from '../common/access';
 
@@ -29,14 +29,11 @@ test('credits reduce recorded costs but cannot imply deductions or reimbursement
   assert.doesNotThrow(() => validateReimbursement(12550, field.id));
 });
 
-test('business-date reports require complete bounded ranges and CSV blocks leading formula syntax', () => {
+test('business-date reports require complete bounded ranges', () => {
   assert.equal(expenseQuery.safeParse({ from: '2024-01-01', to: '2024-12-31' }).success, true);
   assert.equal(expenseQuery.safeParse({ from: '2024-01-01', to: '2025-01-01' }).success, false);
   assert.equal(expenseQuery.safeParse({ from: '2024-01-01' }).success, false);
   assert.equal(expenseQuery.safeParse({ from: '2024-02-30', to: '2024-03-01' }).success, false);
-  for (const text of ['=SUM(1,2)', ' \t@remote', '\r+2', '-123.45'])
-    assert.equal(expenseCsvCell(text).startsWith('"\''), true);
-  assert.equal(expenseCsvCell('Normal "quoted", cost'), '"Normal ""quoted"", cost"');
 });
 
 test('historical field submission remains readable but reassignment and payment remove edit permissions', () => {

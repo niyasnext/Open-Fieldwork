@@ -3,7 +3,6 @@ import test from 'node:test';
 import {
   checklistReportCsv,
   compatibleFieldTypes,
-  csvCell,
   progressFor,
   readDefinition,
   reportColumns,
@@ -58,15 +57,6 @@ test('stable field identity prevents historical type reinterpretation', () => {
   const next = definition();
   next.sections[0]!.fields[0]!.type = 'SHORT_TEXT';
   assert.throws(() => compatibleFieldTypes(definition(), next));
-});
-test('CSV escapes formula-leading whitespace and quoted multiline values', () => {
-  assert.equal(csvCell(' =SUM(A1)'), '"\' =SUM(A1)"');
-  // Plain numbers, negative ones included, stay numbers; anything else starting like a formula is neutralised.
-  assert.deepEqual(
-    [csvCell('-25.00'), csvCell(-3), csvCell('12'), csvCell('-1+2'), csvCell('-'), csvCell('+44 20'), csvCell('-5e3')],
-    ['"-25.00"', '"-3"', '"12"', '"\'-1+2"', '"\'-"', '"\'+44 20"', '"\'-5e3"'],
-  );
-  assert.equal(csvCell('One, "two"\nthree'), '"One, ""two""\nthree"');
 });
 const revision = (fields: { id: string; label: string; type?: string }[]) =>
   readDefinition({

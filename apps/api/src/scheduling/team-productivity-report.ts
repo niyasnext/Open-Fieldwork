@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { parse } from '../common/validation';
 import { decimal } from '../finance/invoices-report';
 import { calendarDate } from '../time/time-input';
@@ -239,5 +239,5 @@ export async function teamProductivityCsv(tx: Tx, companyId: string, query: unkn
     ['Name', ...keys.map((key) => known.get(key)!)],
     ...report.rows.map((row) => [row.name, ...keys.map((key) => productivityCell(row, key))]),
   ];
-  return '﻿' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return csvFile(lines);
 }

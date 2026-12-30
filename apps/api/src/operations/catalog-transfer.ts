@@ -8,7 +8,7 @@ import { office } from '../common/access';
 import { RequirePermission } from '../common/permissions';
 import { PrismaService, record } from '../common/prisma';
 import { parse } from '../common/validation';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvLines } from '../common/csv';
 import { bookingDefaults, catalogEditor, noBooking, type BookingDefaults } from './catalog-policy';
 
 type Tx = Prisma.TransactionClient;
@@ -231,7 +231,7 @@ export function catalogCsv(
     String(product.minQuantity),
     String(product.maxQuantity),
   ]);
-  return [catalogHeadings, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return csvLines([catalogHeadings, ...rows]);
 }
 
 export const catalogImportInput = z
