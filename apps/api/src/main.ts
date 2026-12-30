@@ -54,6 +54,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { paymentsConfig } from './payments/payment-provider';
 import { emailFeedbackConfig } from './communications/email-feedback-policy';
 import { trustedProxies } from './common/client-address';
+import { hasNullCharacter } from './common/validation';
 import { storageConfig } from './storage/storage-config';
 import { mapsConfig } from './maps/maps-provider';
 import { addInvoicingContracts } from './invoicing/invoicing-openapi';
@@ -149,6 +150,12 @@ async function bootstrap() {
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.path.startsWith('/api/v1')) res.setHeader('Cache-Control', 'no-store');
     next();
+  });
+  // A null character fits in no text column, so a request with one is refused here instead of failing in the database.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (/%00/.test(req.originalUrl) || (typeof req.body === 'object' && hasNullCharacter(req.body)))
+      res.status(400).json({ message: 'Text cannot contain a null character' });
+    else next();
   });
   app.setGlobalPrefix('api/v1');
   app.enableCors({

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { documentSchema, patchOf, safeRecord } from './validation';
+import { documentSchema, hasNullCharacter, patchOf, safeRecord } from './validation';
 import { productInput, productUpdate } from '../operations/catalog-policy';
 
 test('an update leaves omitted fields omitted, even those with create-time defaults', () => {
@@ -45,4 +45,10 @@ test('records keyed by user input refuse an own __proto__ key instead of silentl
   assert.equal(answers.safeParse(JSON.parse('{"__proto__":{"polluted":true}}')).success, false);
   assert.deepEqual(answers.parse({ q1: 'yes' }), { q1: 'yes' });
   assert.equal(({} as { polluted?: boolean }).polluted, undefined);
+});
+
+test('a null character is found in texts and keys at any depth', () => {
+  assert.equal(hasNullCharacter({ title: 'Hedges', lineItems: [{ name: 'Trim\0' }] }), true);
+  assert.equal(hasNullCharacter({ answers: { 'q\0': 'yes' } }), true);
+  assert.equal(hasNullCharacter({ title: 'Line\nbreak \\u0000', count: 0, none: null, list: [true, 1.5] }), false);
 });

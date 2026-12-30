@@ -1,5 +1,7 @@
 import { Global, Injectable, Module, OnModuleDestroy, OnModuleInit, ConflictException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
+/** How often `serial` runs a transaction that conflicts with others before it answers 409. */
+export const serialAttempts = 6;
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
@@ -8,9 +10,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   async onModuleDestroy() {
     await this.$disconnect();
   }
-  /** A serializable transaction retried on conflicts; 10 s unless a longer timeout is given. */
+  /**
+   * A serializable transaction retried on conflicts; 10 s unless a longer timeout is given. A short random pause that
+   * grows with each attempt lets requests that arrived together finish one after another.
+   */
   async serial<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, options: { timeout?: number } = {}): Promise<T> {
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < serialAttempts; attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, Math.random() * 10 * 2 ** attempt));
       try {
         return await this.$transaction(fn, {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
@@ -23,8 +29,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             error.code === 'P2002' ||
             (error.code === 'P2010' && ['40001', '40P01'].includes(String(error.meta?.code))))
         ) {
-          if (attempt === 3) {
-            if (error.code === 'P2002') throw error;
+          // An identifier that is really taken stays taken, so it gets fewer attempts and a quick answer.
+          if (error.code === 'P2002' && attempt === 3) throw error;
+          if (attempt === serialAttempts - 1) {
             throw new ConflictException('Concurrent update; retry the request');
           }
           continue;

@@ -101,7 +101,7 @@ Each directory under `apps/api/src` is one or more Nest modules registered in `m
 ### Shared conventions
 
 - **Company scope.** Every business record carries `companyId`, and services filter every read and write by the signed-in user's `companyId`. Foreign keys supplied by a caller are checked against the same company. See [security](security.md#company-scoping).
-- **Transactions.** `PrismaService.serial()` (`apps/api/src/common/prisma.ts`) runs a serializable transaction and retries serialization failures, deadlocks and unique conflicts up to four attempts; an exhausted retry answers 409 "Concurrent update; retry the request". Audit entries and outbox events are written in the same transaction as the change they describe. See [database](database.md).
+- **Transactions.** `PrismaService.serial()` (`apps/api/src/common/prisma.ts`) runs a serializable transaction and retries serialization failures, deadlocks and unique conflicts up to six attempts, with a short pause in between; an exhausted retry answers 409 "Concurrent update; retry the request". Audit entries and outbox events are written in the same transaction as the change they describe. See [database](database.md).
 - **Errors.** HTTP errors return `{ "message": ... }`, sometimes with a `code`; validation failures return 400 with `{ "message": "Validation failed", "errors": ... }`. Prisma "record not found" maps to 404, unique violations to 409 and other known Prisma request errors to 400. Anything unexpected is logged with its stack and answered with 500 `{ "message": "Unexpected server error" }`.
 - **Idempotency.** Creates that a device may retry (offline sync, timers, expenses, reminders, invoicing, uploads, online payments) accept an `idempotencyKey`; a repeat returns the first result.
 

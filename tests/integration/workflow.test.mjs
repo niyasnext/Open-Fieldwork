@@ -167,6 +167,18 @@ test('complete single-company workflow and security boundaries', async (t) => {
     assert.equal(me.companyId, admin.companyId);
     assert.equal(me.passwordHash, undefined);
   });
+  await t.test('a null character in a body, a search or an address is refused, not a server error', async () => {
+    for (const [method, path, body] of [
+      ['POST', '/clients', { name: 'Null\0character' }],
+      ['GET', '/clients?search=%00', undefined],
+      ['GET', '/invoices/%00', undefined],
+    ]) {
+      const refused = await api(method, path, body);
+      assert.equal(refused.status, 400, `${method} ${path}`);
+      assert.match(refused.data.message, /null character/);
+    }
+    assert.equal((await api('GET', '/clients?search=100%2500')).status, 200, 'the text "100%00" is an ordinary search');
+  });
   await t.test('create client and property; reject cross-client and cross-company references', async () => {
     client = await ok('POST', '/clients', {
       name: `Workflow Client ${suffix}`,

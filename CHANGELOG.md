@@ -9,6 +9,13 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ## [Unreleased]
 
+### Fixed
+
+- Several people or uploads that change the same record at the same moment no longer get "Concurrent update" so easily:
+  the server waits a moment and tries again.
+- When the server is too busy it says so, instead of "Invalid record relationship".
+- A null character in a text is refused with a clear message instead of a server error.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added

@@ -10,6 +10,14 @@ export function parse<T extends z.ZodTypeAny>(schema: T, input: unknown): z.infe
     });
   return result.data;
 }
+/** Whether a parsed JSON value holds a null character in a text or a key. PostgreSQL cannot store one. */
+export function hasNullCharacter(value: unknown): boolean {
+  if (typeof value === 'string') return value.includes('\0');
+  if (Array.isArray(value)) return value.some(hasNullCharacter);
+  if (value && typeof value === 'object')
+    return Object.entries(value).some(([key, entry]) => key.includes('\0') || hasNullCharacter(entry));
+  return false;
+}
 /**
  * The update (PATCH) form of a create schema: every field optional, and an omitted field stays omitted. zod applies a
  * field's `.default()` even inside an optional field, which in an update would overwrite the stored value with the
