@@ -19,14 +19,16 @@ import {
   Put,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
+import { Response } from 'express';
 import { z } from 'zod';
 import { AuthRequest } from '../auth/auth.module';
 import { fieldVisit, nameAndAddressVisit, office } from '../common/access';
 import { PrismaService, record } from '../common/prisma';
-import { date, id, parse, pageLimit, patchOf } from '../common/validation';
+import { date, id, pageFields, pageHeaders, pageLimit, parse, patchOf } from '../common/validation';
 import { attachNewVisitChecklists, ensureChecklistCompletion } from '../checklists/checklist-hooks';
 import { visitCompletedInvoicing } from '../invoicing/invoicing-hooks';
 import { nameAndAddressOnly, ownScheduleOnly, RequirePermission, requirePermission } from '../common/permissions';
@@ -241,7 +243,11 @@ const shapeVisits = <T extends Parameters<typeof nameAndAddressVisit>[0]>(
 @Controller()
 class SchedulingController {
   constructor(private readonly db: PrismaService) {}
-  @Get('visits') async list(@Req() req: AuthRequest, @Query() query: unknown) {
+  @Get('visits') async list(
+    @Req() req: AuthRequest,
+    @Query() query: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const input = parse(
       z
         .object({
@@ -249,6 +255,7 @@ class SchedulingController {
           to: date.optional(),
           unscheduled: z.enum(['true', 'false']).optional(),
           crewId: id.optional(),
+          ...pageFields(),
         })
         .strict(),
       query,
@@ -262,22 +269,30 @@ class SchedulingController {
     // A crew shows the work of its current members. The unscheduled drawer filtered by crew
     // also keeps every unassigned visit, so unassigned work is never hidden.
     const crew = await crewAssignmentFilter(this.db, req.actor, input.crewId);
-    const visits = await this.db.visit.findMany({
-      where: {
-        companyId: req.actor.companyId,
-        ...(unscheduled && input.crewId ? { OR: [crew, { assignments: { none: {} } }] } : crew),
-        // Field users and office users limited to their own schedule see the visits they are assigned to.
-        ...(ownScheduleOnly(req.actor) ? { assignments: { some: { userId: req.actor.id } } } : {}),
-        ...(unscheduled ? { startAt: null, status: 'SCHEDULED' as const } : {}),
-        ...(input.from ? { endAt: { gt: new Date(input.from) } } : {}),
-        ...(input.to ? { startAt: { lt: new Date(input.to) } } : {}),
-      },
-      // Staff can sort the drawer by the job's value (removed for office users without Show pricing).
-      include:
-        unscheduled && req.actor.role !== 'FIELD' && !nameAndAddressOnly(req.actor) ? unscheduledInclude : visitInclude,
-      orderBy: unscheduled ? [{ createdAt: 'asc' }, { id: 'asc' }] : { startAt: 'asc' },
-      take: pageLimit,
-    });
+    const where: Prisma.VisitWhereInput = {
+      companyId: req.actor.companyId,
+      ...(unscheduled && input.crewId ? { OR: [crew, { assignments: { none: {} } }] } : crew),
+      // Field users and office users limited to their own schedule see the visits they are assigned to.
+      ...(ownScheduleOnly(req.actor) ? { assignments: { some: { userId: req.actor.id } } } : {}),
+      ...(unscheduled ? { startAt: null, status: 'SCHEDULED' as const } : {}),
+      ...(input.from ? { endAt: { gt: new Date(input.from) } } : {}),
+      ...(input.to ? { startAt: { lt: new Date(input.to) } } : {}),
+    };
+    const [total, visits] = await Promise.all([
+      this.db.visit.count({ where }),
+      this.db.visit.findMany({
+        where,
+        // Staff can sort the drawer by the job's value (removed for office users without Show pricing).
+        include:
+          unscheduled && req.actor.role !== 'FIELD' && !nameAndAddressOnly(req.actor)
+            ? unscheduledInclude
+            : visitInclude,
+        orderBy: [unscheduled ? { createdAt: 'asc' } : { startAt: 'asc' }, { id: 'asc' }],
+        skip: input.offset,
+        take: input.limit,
+      }),
+    ]);
+    pageHeaders(res, total, input);
     return shapeVisits(req.actor, visits);
   }
   /**

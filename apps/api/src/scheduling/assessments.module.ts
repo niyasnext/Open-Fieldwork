@@ -13,14 +13,16 @@ import {
   Post,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
+import { Response } from 'express';
 import { z } from 'zod';
 import { AuthRequest } from '../auth/auth.module';
 import { office } from '../common/access';
 import { PrismaService, record } from '../common/prisma';
-import { date, id, pageLimit, parse, patchOf } from '../common/validation';
+import { date, id, pageFields, pageHeaders, parse, patchOf } from '../common/validation';
 import { validateVisitTimes } from './scheduling.module';
 import {
   dated,
@@ -104,7 +106,11 @@ const scheduleBody = {
 @Controller()
 class AssessmentsController {
   constructor(private readonly db: PrismaService) {}
-  @Get('assessments') async list(@Req() req: AuthRequest, @Query() query: unknown) {
+  @Get('assessments') async list(
+    @Req() req: AuthRequest,
+    @Query() query: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const input = parse(
       z
         .object({
@@ -112,6 +118,7 @@ class AssessmentsController {
           to: date.optional(),
           unscheduled: z.enum(['true', 'false']).optional(),
           crewId: id.optional(),
+          ...pageFields(),
         })
         .strict(),
       query,
@@ -125,26 +132,33 @@ class AssessmentsController {
     // A crew shows the work of its current members. The unscheduled drawer filtered by crew
     // also keeps every unassigned assessment.
     const crew = await crewAssignmentFilter(this.db, req.actor, input.crewId);
-    return this.db.requestAssessment.findMany({
-      where: {
-        companyId: req.actor.companyId,
-        ...(unscheduled && input.crewId ? { OR: [crew, { assignments: { none: {} } }] } : crew),
-        // Field users and office users limited to their own schedule see the assessments they are assigned to.
-        ...(ownScheduleOnly(req.actor) ? { assignments: { some: { userId: req.actor.id } } } : {}),
-        ...(unscheduled
-          ? {
-              startAt: null,
-              status: 'SCHEDULED' as const,
-              request: { status: { notIn: ['ARCHIVED', 'CONVERTED'] as ('ARCHIVED' | 'CONVERTED')[] } },
-            }
-          : {}),
-        ...(input.from ? { endAt: { gt: new Date(input.from) } } : {}),
-        ...(input.to ? { startAt: { lt: new Date(input.to) } } : {}),
-      },
-      include,
-      orderBy: unscheduled ? [{ createdAt: 'asc' }, { id: 'asc' }] : { startAt: 'asc' },
-      take: pageLimit,
-    });
+    const where: Prisma.RequestAssessmentWhereInput = {
+      companyId: req.actor.companyId,
+      ...(unscheduled && input.crewId ? { OR: [crew, { assignments: { none: {} } }] } : crew),
+      // Field users and office users limited to their own schedule see the assessments they are assigned to.
+      ...(ownScheduleOnly(req.actor) ? { assignments: { some: { userId: req.actor.id } } } : {}),
+      ...(unscheduled
+        ? {
+            startAt: null,
+            status: 'SCHEDULED' as const,
+            request: { status: { notIn: ['ARCHIVED', 'CONVERTED'] as ('ARCHIVED' | 'CONVERTED')[] } },
+          }
+        : {}),
+      ...(input.from ? { endAt: { gt: new Date(input.from) } } : {}),
+      ...(input.to ? { startAt: { lt: new Date(input.to) } } : {}),
+    };
+    const [total, assessments] = await Promise.all([
+      this.db.requestAssessment.count({ where }),
+      this.db.requestAssessment.findMany({
+        where,
+        include,
+        orderBy: [unscheduled ? { createdAt: 'asc' } : { startAt: 'asc' }, { id: 'asc' }],
+        skip: input.offset,
+        take: input.limit,
+      }),
+    ]);
+    pageHeaders(res, total, input);
+    return assessments;
   }
   @RequirePermission({ schedule: 'EDIT_ALL' })
   @Post('requests/:id/assessment')

@@ -170,16 +170,16 @@ test('schedule events', async (t) => {
         403,
         "someone else's event",
       );
-      assert.equal(
-        (
-          await ok(
-            'PATCH',
-            `/schedule-events/${meeting.id}`,
-            { title: 'Team meeting (moved)', startAt: '2040-06-02T04:30:00.000Z', endAt: '2040-06-02T05:30:00.000Z' },
-            cookies.own,
-          )
-        ).title,
-        'Team meeting (moved)',
+      const moved = await ok(
+        'PATCH',
+        `/schedule-events/${meeting.id}`,
+        { title: 'Team meeting (moved)', startAt: '2040-06-02T04:30:00.000Z', endAt: '2040-06-02T05:30:00.000Z' },
+        cookies.own,
+      );
+      assert.deepEqual(
+        [moved.title, moved.details],
+        ['Team meeting (moved)', 'Quarterly safety talk'],
+        'details that were not sent stay',
       );
       assert.equal(
         (await ok('PATCH', `/schedule-events/${meeting.id}`, { details: null }, cookies.manager)).details,

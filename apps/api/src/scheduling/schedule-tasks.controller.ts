@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
 import { AuthRequest } from '../auth/auth.module';
 import { office } from '../common/access';
 import { PrismaService } from '../common/prisma';
-import { parse } from '../common/validation';
+import { pageHeaders, parse } from '../common/validation';
 import { crewAssignmentFilter } from '../teams/crew-assignments';
 import {
   clientTaskQuery,
@@ -31,17 +32,17 @@ export class ScheduleTasksController {
       .then((company) => company.timeZone);
   }
 
-  @Get('schedule-tasks') async list(@Req() req: AuthRequest, @Query() query: unknown) {
+  @Get('schedule-tasks') async list(
+    @Req() req: AuthRequest,
+    @Query() query: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const input = parse(taskListQuery, query);
-    return this.db.serial(async (tx) =>
-      listTasks(
-        tx,
-        req.actor,
-        new Date(input.from),
-        new Date(input.to),
-        await crewAssignmentFilter(tx, req.actor, input.crewId),
-      ),
+    const { total, tasks } = await this.db.serial(async (tx) =>
+      listTasks(tx, req.actor, input, await crewAssignmentFilter(tx, req.actor, input.crewId)),
     );
+    pageHeaders(res, total, input);
+    return tasks;
   }
 
   /** A client's tasks, for the office (field users work from their schedule, as with the client's visits). */

@@ -102,7 +102,7 @@ Code: `apps/api/src/scheduling/repeat-rule.ts` (pure dates), `apps/api/src/sched
   - **Visits:** they take the job's line items and the team; checklists attach as for any visit. The default month-end invoicing plan follows the first and last visits.
   - **Audit:** `job.recurrence_created` with `repeat`, `ends` and `visits`.
   - **Repeats and refusals:** the same series again returns it; a different one is 409. A pattern without visits is 400 "This schedule has no visits; check the start date, the days and the end".
-  - **Simple body:** `frequency` WEEKLY|BIWEEKLY|MONTHLY and `occurrences` 2-52 also work.
+  - **Simple body:** `frequency` WEEKLY|BIWEEKLY|MONTHLY and `occurrences` 2-52 also work. When such a series is changed later, a monthly one from the 31st continues on the last day of each month; one from the 29th or 30th keeps that day and skips a February without it.
 - **Quick reference:** `POST /jobs/:id/recurrence/preview` takes the pattern (and `from` for a change) and returns `{description, visits, tooMany, first, last, replaces, kept}`, saving nothing. For a recurring job it previews a change: `from`, the visits it would make, how many it replaces and the visits it keeps with their reasons.
 - **Change:** `PUT /jobs/:id/recurrence` takes the pattern, the team, `from` (a local date, today or later, today by default) and `confirmReplace`.
   - **Replaced:** visits of the job dated `from` or later that are SCHEDULED with nothing recorded on them are replaced by the pattern's dates from `from`, with the job's current line items and the given team. Changes made to them on their own (time, team, prices) are lost.
@@ -112,7 +112,7 @@ Code: `apps/api/src/scheduling/repeat-rule.ts` (pure dates), `apps/api/src/sched
   - **Clean-up and audit:** replaced visits go as deleting them would (their unanswered checklists and open invoicing reminders with them). Audited `job.recurrence_changed` with `from`, `before` and `after` descriptions, `ends` and the counts `removed`, `created` and `kept`. The response has the rule, the counts, the kept visits and the visits.
   - **Refusals:** a job without a series or not active is 409.
   - **Invoicing plan:** a plan set under Invoicing (EXPLICIT) stays as chosen. The month-end plan made with the series (origin DEFAULT) follows the new last visit: a shorter series cancels its open, unedited month-end reminders after the new last month (`SERIES_CHANGED`); a longer one adds the months after the old end, on a new plan version when a month had been cancelled before. Past months are never added back. The response adds `invoicing` (`{endDate: {from, to}, canceled, created}` or null) and the audit adds `invoicingPlanEnd`.
-- **Reading:** `GET /jobs/:id/recurrence` returns `series` (the pattern; field users get no team) and `description` ("Weekly on Mondays and Wednesdays").
+- **Reading:** `GET /jobs/:id/recurrence` returns `series` (the pattern; field users get no team, here and in the job's `recurrence` and `recurringRule`) and `description` ("Weekly on Mondays and Wednesdays").
 
 **Web:**
 
@@ -134,6 +134,7 @@ Not supported: choosing which visits to keep when a series changes.
 
 - With `from`/`to`, it returns dated visits overlapping the range, including anytime visits.
 - With `unscheduled=true`, it returns SCHEDULED visits without a date, oldest first. Field users see their assigned ones. Combining it with `from`/`to` gives 400.
+- An answer holds at most 500 visits. The `X-Total-Count` header has the number of all matching visits; `limit` (1-500) and `offset` read the others. The schedule loads every page, so no visit is left out. `GET /assessments` works the same way.
 - Job and visit lists order unscheduled visits last.
 
 ## Unscheduled drawer
@@ -149,7 +150,7 @@ The schedule shows unscheduled work in a drawer beside the calendar.
   - Value: the job's total, highest first. It is offered only to people who see prices; `job.totalCents` is in unscheduled lists for staff and removed without Show pricing.
   - Manual order: the company's shared order (`Visit.queuePosition`, migration 048), with visits not yet placed following, oldest first.
 - **Changing the manual order:** people who edit the schedule drag visits or use the arrow buttons.
-  - `PUT /visits/unscheduled-order {visitIds}` saves it. Listed visits take places 0, 1, 2 ..., and other unscheduled visits leave the order.
+  - `PUT /visits/unscheduled-order {visitIds}` saves it. Listed visits (at most 500) take places 0, 1, 2 ..., and other unscheduled visits leave the order. With more than 500 waiting, the drawer saves the first 500.
   - Unknown visits are 404; dated or not-SCHEDULED visits are 409. It is audited as `visit.unscheduled_reordered`.
   - While a crew filter hides some visits, the order cannot be changed (it would drop the hidden ones).
 - **Leaving the order:** a visit leaves it when it gets a date, is cancelled or is completed (database trigger). The database refuses a place for any visit that is not unscheduled and SCHEDULED, or one outside 0-9999.

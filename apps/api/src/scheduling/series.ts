@@ -120,6 +120,12 @@ export function currentSeries(
     assignedUserIds: series.assignedUserIds,
   };
 }
+/** A stored series as field users see it: the pattern without the team. */
+export function seriesForField(stored: string | null) {
+  if (!stored) return null;
+  const { assignedUserIds: _, ...rule } = JSON.parse(stored) as { assignedUserIds?: string[] };
+  return rule;
+}
 /** "Weekly on Sundays" for either kind of stored series. */
 export function describeStored(stored: string | null, timeZone: string) {
   const series = currentSeries(stored, timeZone);

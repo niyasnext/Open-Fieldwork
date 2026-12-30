@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Actor } from '../common/access';
 import { presets } from '../common/permissions';
-import { eventInput, mayAddEvents, mayChangeEvent } from './schedule-events';
+import { eventInput, eventPatch, mayAddEvents, mayChangeEvent } from './schedule-events';
 
 const seats = { DELETE_ALL: presets.MANAGER, EDIT_OWN: presets.SENIOR_FIELD, VIEW_ALL: presets.VIEWER };
 const actor = (role: string, seat?: keyof typeof seats) =>
@@ -39,6 +39,8 @@ test("An event's name, details and time", () => {
     }),
     { title: 'Team meeting', details: null, startAt: '2026-10-20T03:30:00.000Z', endAt: '2026-10-20T04:30:00.000Z' },
   );
+  assert.deepEqual(eventPatch.parse({ title: 'Company BBQ' }), { title: 'Company BBQ' }, 'what was not sent stays');
+  assert.deepEqual(eventPatch.parse({ details: '' }), { details: null });
   for (const invalid of [
     { title: '' },
     { title: 'x'.repeat(201) },

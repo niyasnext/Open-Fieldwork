@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Actor } from '../common/access';
 import { effectivePermissions } from '../common/permissions';
 import { record } from '../common/prisma';
-import { date } from '../common/validation';
+import { date, pageFields } from '../common/validation';
 import { editedVisitTimes, resolveVisitTimes, visitScheduleFields } from './visit-schedule';
 
 type Tx = Prisma.TransactionClient;
@@ -19,14 +19,14 @@ const title = z.string().trim().min(1, 'Give the event a name').max(200);
 const details = z
   .string()
   .max(5000)
-  .optional()
   .nullable()
-  .transform((value) => (value?.trim() ? value.trim() : null));
+  .transform((value) => value?.trim() || null)
+  .optional();
 const when = { startAt: visitScheduleFields.startAt, endAt: visitScheduleFields.endAt, date: visitScheduleFields.date };
 export const eventInput = z.object({ title, details, ...when }).strict();
 export const eventPatch = z.object({ title: title.optional(), details, ...when }).strict();
 export const eventListQuery = z
-  .object({ from: date, to: date })
+  .object({ from: date, to: date, ...pageFields() })
   .strict()
   .refine((value) => new Date(value.to) > new Date(value.from), 'Invalid date range');
 export const eventSelect = {

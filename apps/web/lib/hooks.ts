@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, apiCollection, outOfReach } from './api';
+import { api, apiAll, apiCollection, outOfReach } from './api';
 
 /**
  * Loads a path, and loads it again when `refresh` changes. While the server cannot be reached, what is already shown
@@ -41,6 +41,8 @@ export function useResource<T>(path: string | null, refresh = 0, load: (path: st
   }, [reload, refresh]);
   return { data, error, loading, reload };
 }
+/** All rows of a list that answers in pages, for views that must not leave any out. */
+export const useAll = <T>(path: string | null, refresh = 0) => useResource<T[]>(path, refresh, apiAll);
 
 /** A page of a list, with the number of all its rows. */
 export const useCollection = <T>(path: string | null, refresh = 0) =>

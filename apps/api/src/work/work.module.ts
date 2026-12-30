@@ -36,6 +36,7 @@ import { takeCustomFields, transferCustomFields, writeCustomValues } from '../op
 import { captureReminderEpisode, cancelDocumentReminders } from '../reminders/reminder-hooks';
 import { documentSchema, id, jobLineSchema, money, parse, pageLimit, patchOf } from '../common/validation';
 import { expectedUpdatedAt, requireCurrent } from '../common/stale';
+import { seriesForField } from '../scheduling/series';
 import { assertItemImages } from '../documents/item-images';
 import { DocumentsModule } from '../documents/documents.module';
 import { EmailAttachmentsService } from '../documents/email-attachments';
@@ -753,6 +754,11 @@ const fieldJobSelect = (userId: string) =>
     notes: noteList,
     checklistItems: { orderBy: { position: 'asc' as const } },
   }) as const;
+/** The series of a job as field users get it, in both shapes a job carries. */
+const fieldSeries = (job: { recurringRule: string | null }) => {
+  const recurrence = seriesForField(job.recurringRule);
+  return { recurringRule: recurrence && JSON.stringify(recurrence), recurrence };
+};
 @ApiTags('Jobs')
 @Controller('jobs')
 class JobsController {
@@ -767,15 +773,17 @@ class JobsController {
       query ?? {},
     );
     if (req.actor.role === 'FIELD')
-      return this.db.job.findMany({
-        where: {
-          companyId: req.actor.companyId,
-          visits: { some: { assignments: { some: { userId: req.actor.id } } } },
-        },
-        select: fieldJobSelect(req.actor.id),
-        orderBy: { createdAt: 'desc' },
-        take: pageLimit,
-      });
+      return (
+        await this.db.job.findMany({
+          where: {
+            companyId: req.actor.companyId,
+            visits: { some: { assignments: { some: { userId: req.actor.id } } } },
+          },
+          select: fieldJobSelect(req.actor.id),
+          orderBy: { createdAt: 'desc' },
+          take: pageLimit,
+        })
+      ).map((job) => ({ ...job, recurringRule: fieldSeries(job).recurringRule }));
     const now = new Date(),
       timeZone = await companyTimeZone(this.db, req.actor.companyId),
       today = localDate(now, timeZone);
@@ -882,7 +890,7 @@ class JobsController {
       return {
         ...result,
         notes: await withNoteAuthors(this.db, req.actor.companyId, result.notes),
-        recurrence: result.recurringRule ? (JSON.parse(result.recurringRule) as unknown) : null,
+        ...fieldSeries(result),
       };
     }
     const result = await this.db.job.findUniqueOrThrow({

@@ -35,7 +35,7 @@ import { dropOnDay, type VisitPreset } from '@/lib/visit-schedule';
 import { can, nameAndAddressOnly } from '@/lib/permissions';
 import { AssignedVisitDialog } from './assigned-visit';
 import { EditVisitDialog } from './visit-edit';
-import { useResource } from '@/lib/hooks';
+import { useAll, useResource } from '@/lib/hooks';
 import { Badge, Button, Empty, ErrorMessage, Loading, Modal, Select } from './ui';
 import { CrewFilter, ManageCrewsDialog } from './crews';
 import { UnscheduledDrawer, VISIT_DRAG } from './unscheduled-drawer';
@@ -160,16 +160,13 @@ export function Schedule({ refresh, notify, user }: PageProps) {
   const [openVisit, setOpenVisit] = useState<Visit | null>(null);
   const seesVisits = user.role !== 'OFFICE' || can(user, { area: 'jobs', level: 'VIEW' }) || restricted,
     seesAssessments = user.role !== 'OFFICE' || can(user, { area: 'requests', level: 'VIEW' });
-  const visits = useResource<Visit[]>(seesVisits ? `visits?${dateQuery}${crewQuery}` : null, refresh);
+  const visits = useAll<Visit>(seesVisits ? `visits?${dateQuery}${crewQuery}` : null, refresh);
   // Unscheduled visits wait in their own list until someone gives them a date. They sit in a
   // drawer beside the calendar; a crew filter shows that crew's and all unassigned work.
-  const unscheduled = useResource<Visit[]>(seesVisits ? `visits?unscheduled=true${crewQuery}` : null, refresh);
-  const assessments = useResource<Assessment[]>(
-    seesAssessments ? `assessments?${dateQuery}${crewQuery}` : null,
-    refresh,
-  );
+  const unscheduled = useAll<Visit>(seesVisits ? `visits?unscheduled=true${crewQuery}` : null, refresh);
+  const assessments = useAll<Assessment>(seesAssessments ? `assessments?${dateQuery}${crewQuery}` : null, refresh);
   // Assessments saved with "Schedule later" wait in the same panel.
-  const unscheduledAssessments = useResource<Assessment[]>(
+  const unscheduledAssessments = useAll<Assessment>(
     user.role === 'FIELD' || !seesAssessments ? null : `assessments?unscheduled=true${crewQuery}`,
     refresh,
   );
@@ -229,11 +226,11 @@ export function Schedule({ refresh, notify, user }: PageProps) {
     refresh + taskChanged,
   );
   // Schedule tasks in this period (each person's own for own-schedule and field users).
-  const teamTasks = useResource<TeamTask[]>(`schedule-tasks?${dateQuery}${crewQuery}`, refresh + taskChanged);
+  const teamTasks = useAll<TeamTask>(`schedule-tasks?${dateQuery}${crewQuery}`, refresh + taskChanged);
   const [openTeamTask, setOpenTeamTask] = useState<TeamTask | null>(null),
     [taskForm, setTaskForm] = useState<{ task?: TeamTask } | null>(null);
   // Events for the whole team, on everyone's schedule.
-  const events = useResource<TeamEvent[]>(`schedule-events?${dateQuery}`, refresh + taskChanged);
+  const events = useAll<TeamEvent>(`schedule-events?${dateQuery}`, refresh + taskChanged);
   const [openEvent, setOpenEvent] = useState<TeamEvent | null>(null),
     [eventForm, setEventForm] = useState<{ event?: TeamEvent } | null>(null);
   const entries: CalendarEntry[] = [

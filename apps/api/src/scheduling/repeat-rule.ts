@@ -220,8 +220,14 @@ export type LegacyRule = {
 };
 export const isLegacyRule = (rule: unknown): rule is LegacyRule =>
   !!rule && typeof rule === 'object' && 'frequency' in rule && 'occurrences' in rule;
-/** The repeat of a legacy rule in today's terms (its monthly series clamps to short months, so a start on the 29th–31st is not exact). */
+/**
+ * The repeat of a legacy rule in today's terms. Its monthly series clamped to short months, so a start on the 31st is
+ * the last day of every month; a start on the 29th or 30th keeps that day, which February may not have.
+ */
 export function legacyRepeat(rule: LegacyRule, startDate: string): Repeat {
-  if (rule.frequency === 'MONTHLY') return { every: 'MONTH', interval: 1, monthDays: [parts(startDate).day] };
+  if (rule.frequency === 'MONTHLY') {
+    const day = parts(startDate).day;
+    return { every: 'MONTH', interval: 1, monthDays: [day === 31 ? 'LAST' : day] };
+  }
   return { every: 'WEEK', interval: rule.frequency === 'BIWEEKLY' ? 2 : 1, weekdays: [weekday(startDate)] };
 }

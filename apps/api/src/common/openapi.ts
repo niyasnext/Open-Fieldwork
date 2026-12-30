@@ -824,7 +824,7 @@ const contracts: Record<string, { input?: string; output?: string; list?: boolea
     output: 'Visit',
     list: true,
     description:
-      "Query from/to (ISO) for dated visits, or unscheduled=true for the SCHEDULED visits without a date (oldest first). FIELD users see their assigned visits. crewId (staff) narrows to work of the crew's current members; with unscheduled=true it also keeps every unassigned visit. Unscheduled lists give staff each job's totalCents (removed without Show pricing) and every visit its queuePosition in the company's manual order (null when not placed).",
+      "Query from/to (ISO) for dated visits, or unscheduled=true for the SCHEDULED visits without a date (oldest first). FIELD users see their assigned visits. crewId (staff) narrows to work of the crew's current members; with unscheduled=true it also keeps every unassigned visit. Unscheduled lists give staff each job's totalCents (removed without Show pricing) and every visit its queuePosition in the company's manual order (null when not placed). At most 500 visits per answer; X-Total-Count has the total, and limit/offset read the rest.",
   },
   'get /opportunity-tasks': {
     description:
@@ -1281,11 +1281,21 @@ export function addApiContracts(document: OpenAPIObject) {
     };
   }
   const visits = document.paths['/api/v1/visits']?.get;
-  if (visits)
+  if (visits) {
     visits.parameters = [
       { in: 'query', name: 'from', required: false, schema: date },
       { in: 'query', name: 'to', required: false, schema: date },
+      { in: 'query', name: 'limit', schema: { type: 'integer', minimum: 1, maximum: 500, default: 500 } },
+      { in: 'query', name: 'offset', schema: { type: 'integer', minimum: 0, maximum: 100000, default: 0 } },
     ];
+    const response = visits.responses['200'];
+    if (response && !('$ref' in response))
+      response.headers = {
+        'X-Total-Count': { description: 'Matching visit count before pagination', schema: { type: 'integer' } },
+        'X-Result-Limit': { schema: { type: 'integer' } },
+        'X-Result-Offset': { schema: { type: 'integer' } },
+      };
+  }
   const clients = document.paths['/api/v1/clients']?.get;
   if (clients) {
     clients.parameters = [

@@ -25,6 +25,31 @@ test('directory pagination uses total header instead of counting only visible ro
   assert.equal(result.items.length, 2);
 });
 
+test('a list that must be complete reads every page', async () => {
+  const rows = Array.from({ length: 5 }, (_, id) => ({ id: String(id) })),
+    asked = [];
+  const load = (total, limit) => {
+    const api = client(null, async (path) => {
+      asked.push(path);
+      const offset = Number(new URL(path, 'http://localhost').searchParams.get('offset') ?? 0);
+      return new Response(JSON.stringify(rows.slice(offset, offset + limit)), {
+        headers: { 'content-type': 'application/json', 'x-total-count': String(total) },
+      });
+    });
+    return api.apiAll('visits?from=a');
+  };
+  assert.deepEqual(
+    Array.from(await load(5, 2), (row) => row.id),
+    ['0', '1', '2', '3', '4'],
+  );
+  assert.deepEqual(asked, [
+    '/api/v1/visits?from=a',
+    '/api/v1/visits?from=a&offset=2',
+    '/api/v1/visits?from=a&offset=4',
+  ]);
+  assert.equal((await load(9, 5)).length, 5, 'rows removed while reading do not keep it waiting');
+});
+
 test('array endpoints without pagination metadata retain their actual count', async () => {
   const api = client(new Response(JSON.stringify([{ id: 'a' }]), { headers: { 'content-type': 'application/json' } }));
   const result = await api.apiCollection('tags');
