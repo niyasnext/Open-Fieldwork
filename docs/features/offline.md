@@ -45,8 +45,8 @@ Shared rules (`apps/api/src/common/offline.ts`):
 
 - **Registration:** a service worker, registered once a person is signed in.
 - **Strategy:** network first for page loads, Next.js assets and API reads (GET `/api/v1/*`).
-  - Online, answers are used and kept.
-  - When there is no response, or the API is unreachable (502-504, or the proxy's plain-text 500), the last kept copy is served. A page load falls back to any kept page, since every page is the same app.
+  - Online, answers are used and kept. When the browser has no room for the copy, the answer is still used.
+  - When there is no response, or the server is unreachable (502-504, or the proxy's plain-text 500 for an API read), the last kept copy is served. A page load falls back to any kept page, since every page is the same app.
 - **Never kept:** sign-in and sign-out, public pages (`/api/v1/public/*`), the client portal and the health check.
 - **Clearing:** kept data (`open-fieldwork-data-v1`) is deleted at sign-in and sign-out.
 - **Freshness:** `/sw.js` is served with `Cache-Control: no-cache, no-store, must-revalidate`, so a new version takes over at once.
@@ -54,14 +54,17 @@ Shared rules (`apps/api/src/common/offline.ts`):
 
 ## Web: the sync queue
 
-Code: `apps/web/components/sync-queue.tsx`, `apps/web/lib/sync-queue.ts` and `apps/web/lib/offline-files.ts`.
+Code: `apps/web/lib/sync-store.ts` (keeping and sending), `apps/web/lib/sync-queue.ts` (its rules), `apps/web/lib/offline-files.ts` and `apps/web/components/sync-queue.tsx` (what the person sees).
+
+The page has one store per person, shared by all screens and kept while the person moves between pages. Every change starts from the stored queue, so a change made on another page or in another tab is never overwritten.
 
 - **What can be kept:** timer starts, switches and stops; job notes, job files, checklist images and signatures, and checklist answers.
 - **When a change is kept:**
   - while the device is offline, or while earlier changes still wait;
   - when its send fails for lack of a connection (an upload interrupted part-way is kept too);
+  - when the session has ended (401);
   - when it refers to something still waiting on the device (answers that include an image saved offline).
-- **Storage:** the queue is kept in browser `localStorage`, keyed per signed-in user (`open-fieldwork.sync-queue.v1.<userId>`). Files and images are kept in IndexedDB (`open-fieldwork-offline`) under the change's id until they upload. If the browser cannot keep a file, the person is told and nothing is kept.
+- **Storage:** the queue is kept in browser `localStorage`, keyed per signed-in user (`open-fieldwork.sync-queue.v1.<userId>`). Files and images are kept in IndexedDB (`open-fieldwork-offline`) under the change's id until they upload. If the browser cannot keep a file or a change, the person is told and nothing is kept.
 - **What a kept change carries:**
   - Its own idempotency key. A change sent while online and then kept keeps the key it was sent with.
   - `clientAt` (when it was saved), for timers, notes and checklist answers.
@@ -72,25 +75,29 @@ Code: `apps/web/components/sync-queue.tsx`, `apps/web/lib/sync-queue.ts` and `ap
 - **Checklist answers:**
   - **Opening:** a checklist opens with the answers last saved on this device if they have not synced yet.
   - **Versions:** a save made on top of another waiting save carries the next version, so both are kept in the checklist's history.
-  - **Conflicts:** if someone else saved meanwhile, the save fails ("Checklist changed ..."). The checklist then explains that their answers are shown. **Review my answers** puts the person's own answers back in the form to combine and save; the failed saves leave the queue.
+  - **Conflicts:** if someone else saved meanwhile, the save fails ("Checklist changed ..."). The checklist then loads and shows their answers, and says so. **Review my answers** puts the person's own answers back in the form, on top of the latest version, to combine and save; the failed saves leave the queue. If the person was still editing, their form stays as it is, and **Review my answers** lets them save it on top of the latest version. The other person's answers stay in Saved history.
   - **After syncing:** the open checklist reloads the latest saved version, unless it has unsaved edits.
 - **Syncing:**
   - Changes sync in order, one at a time.
   - Triggers: on load, when the browser reports `online`, when the worker reports the network back, and every 15 seconds while changes wait or the device is offline (`GET /api/v1/health`).
   - Only one tab of the browser syncs a person's queue at a time (a Web Lock). Other tabs follow the queue through storage events. Idempotency keys keep a second sender harmless where locks are unavailable.
+  - Before sending, the app checks that the browser is still signed in as the person who made the changes (`GET /api/v1/auth/me`). Changes are never sent under someone else's sign-in.
   - The page gets a "N changes synced." notice and refreshes.
 - **Results:**
   - Synced: the change leaves the queue (and its kept file is deleted).
   - No connection or API unreachable: it stays pending for the next try.
+  - Session ended (401), or someone else signed in: all changes stay pending, in order. The banner asks to sign in; they sync after the person signs in again.
   - Refused (any other error): it is marked failed with the server's message, and changes that depend on it fail with it ("Waits for a change that could not sync.").
 - **Display:**
-  - The banner shows "Offline for N min · M changes waiting to sync", "Syncing M changes…" or "M changes could not sync". The header reads "Offline".
+  - The banner shows "Offline for N min · M changes waiting to sync", "Syncing M changes…" or "M changes could not sync". The header reads "Offline". When the session has ended it reads "Your session has ended. Sign in to sync M changes kept on this device." and opens the sign-in page.
   - The banner opens the **Sync queue**: each change with "Waiting to sync until online", "Syncing…" or "Could not sync: <reason>", plus Try again (failed) and Discard (with a confirmation).
 - **Where waiting changes show:**
   - **Timers:** the timer card applies the person's unsynced starts, switches and stops to the server's timer. A timer started offline runs from its tap time, marked "Waiting to sync".
   - **Notes and files:** they show first on the job, as "You · <date> at <time> · Waiting to sync until online" and "<file> · <size> · Waiting to sync until online".
   - **Checklists:** images show from the device. The checklist says that a save of these answers is on this device, and its row on the job reads "Answers on this device waiting to sync" (or "could not sync").
-- **Signing out:** with unsynced changes it asks first ("Signing out discards ..."), then discards them, the kept files and the kept data.
+- **Signing out:** with unsynced changes it asks first ("Signing out discards ..."), then discards them, their files and the kept data. Changes and files of other people who use the same browser stay for their next sign-in.
+  - Signing out needs a connection, because the server ends the session. Without one, the dialog says so and nothing is discarded.
+  - When the session has already ended, signing out only clears the device.
 
 ## Not supported
 
