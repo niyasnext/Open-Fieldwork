@@ -15,6 +15,10 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   the server waits a moment and tries again.
 - When the server is too busy it says so, instead of "Invalid record relationship".
 - A null character in a text is refused with a clear message instead of a server error.
+- The products and services import refuses a price that is not clearly written. Before, "12,50" became 1,250.00. Write
+  amounts like 1250.50 or 1,250.50. The preview shows the price it read, and the item's price now when it changes.
+- Updating items from a file no longer changes what the file does not have. A file with only names and prices keeps
+  descriptions, categories, taxable status and availability.
 - When two people edit the same client, property, request, quote, job or draft invoice, the second one is told that the
   record changed, instead of undoing the first person's work without a word. Company settings save only what you changed.
 - The company's email, phone and address can be cleared in the settings.

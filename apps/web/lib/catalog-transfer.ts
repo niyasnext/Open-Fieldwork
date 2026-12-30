@@ -5,6 +5,9 @@ export type CatalogImportItem = {
   name: string | null;
   errors: string[];
   changes: string[];
+  /** The price read from the file (null for an invalid row), and the price of the item it matches. */
+  unitPriceCents: number | null;
+  currentUnitPriceCents: number | null;
 };
 export type CatalogImportPreview = {
   summary: { rows: number; invalid: number; new: number; update: number; unchanged: number; skipped: number };

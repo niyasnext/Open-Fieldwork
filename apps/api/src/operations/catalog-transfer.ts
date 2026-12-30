@@ -16,9 +16,9 @@ type Tx = Prisma.TransactionClient;
 /**
  * The catalog exports to CSV and imports from a CSV in the same format (Name, Description, Unit Price, Unit Cost,
  * Taxable, Category, Active). Re-importing with "Update existing items" overwrites items of the same name; without it
- * they are skipped. The online-booking columns (Bookable, Duration mins, Quantity enabled, Minimum quantity, Maximum
- * quantity) are imported and exported too; a blank booking cell keeps the item's value, and new items start without
- * booking defaults.
+ * they are skipped. A column the file does not have keeps the items' values. The online-booking columns (Bookable,
+ * Duration mins, Quantity enabled, Minimum quantity, Maximum quantity) are imported and exported too; a blank booking
+ * cell keeps the item's value, and new items start without booking defaults.
  */
 export const catalogHeadings = [
   'Name',
@@ -91,6 +91,11 @@ export function catalogColumns(headers: string[]) {
   return { at, ignored, problems };
 }
 
+/**
+ * 1250.50, 1,250.50, 1 250.50 or, as in India, 1,25,000.50. Anything else, such as a decimal comma, is refused, because
+ * reading it another way would change the price.
+ */
+const amount = /^(\d+|[1-9]\d{0,2}([, ])\d{3}(\2\d{3})*|[1-9]\d?(,\d{2})+,\d{3})(\.\d{1,2})?$/;
 const money = (raw: string) => {
   if (!raw) return { cents: null as number | null, problem: null as string | null };
   if (/[^\d.,\s]/.test(raw))
@@ -98,9 +103,9 @@ const money = (raw: string) => {
       cents: null,
       problem: raw.includes('-') ? 'must be zero or more' : 'must be a number without a currency symbol',
     };
-  const plain = raw.replace(/[,\s]/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(plain)) return { cents: null, problem: 'must be a number with at most two decimals' };
-  const cents = Math.round(Number(plain) * 100);
+  if (!amount.test(raw.replace(/\s/g, ' ')))
+    return { cents: null, problem: 'must be a number with at most two decimals, written like 1250.50 or 1,250.50' };
+  const cents = Math.round(Number(raw.replace(/[,\s]/g, '')) * 100);
   return cents > 100000000 ? { cents: null, problem: 'is above 1,000,000.00' } : { cents, problem: null };
 };
 const flag = (raw: string, fallback: boolean) => {
@@ -325,7 +330,8 @@ export async function catalogPlan(tx: Tx, companyId: string, input: ImportInput)
             };
           }
           const current = matches[0];
-          // A blank Unit Cost keeps the item's cost.
+          // A blank Unit Cost keeps the item's cost, and a column the file does not have keeps the item's value.
+          const has = (field: Field) => columns.at[field] !== undefined;
           // Booking cells are checked against the item's other booking defaults.
           const settled = bookingDefaults(current, row.item.booking);
           if (settled.problem)
@@ -338,12 +344,12 @@ export async function catalogPlan(tx: Tx, companyId: string, input: ImportInput)
               row,
             };
           const next: Changes = {
-            description: row.item.description,
-            type: row.item.type,
+            ...(has('description') ? { description: row.item.description } : {}),
+            ...(has('category') ? { type: row.item.type } : {}),
             unitPriceCents: row.item.unitPriceCents,
             ...(row.item.unitCostCents !== null ? { unitCostCents: row.item.unitCostCents } : {}),
-            taxable: row.item.taxable,
-            active: row.item.active,
+            ...(has('taxable') ? { taxable: row.item.taxable } : {}),
+            ...(has('active') ? { active: row.item.active } : {}),
             ...settled.value,
           };
           const changes = (Object.keys(next) as (keyof Changes)[]).filter(
@@ -379,7 +385,16 @@ export async function catalogPlan(tx: Tx, companyId: string, input: ImportInput)
     unchanged: count('UNCHANGED'),
     skipped: count('SKIPPED'),
   };
-  const view = items.map(({ line, status, name, errors, changes }) => ({ line, status, name, errors, changes }));
+  const view = items.map((item) => ({
+    line: item.line,
+    status: item.status,
+    name: item.name,
+    errors: item.errors,
+    changes: item.changes,
+    // The price as it was read from the file, and the price of the item it matches.
+    unitPriceCents: item.row.item?.unitPriceCents ?? null,
+    currentUnitPriceCents: 'current' in item ? (item.current?.unitPriceCents ?? null) : null,
+  }));
   const { previewToken: _token, ...data } = input;
   const token = createHash('sha256')
     .update(

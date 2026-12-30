@@ -69,9 +69,34 @@ test('Taxable blank means taxable, Category blank means Product, prices are plai
   ]);
   assert.deepEqual(row(['A', '', '', '', '', '', '']).errors, ['Unit Price is empty.']);
   assert.deepEqual(row(['A', '', '1.234', '', '', '', '']).errors, [
-    'Unit Price must be a number with at most two decimals.',
+    'Unit Price must be a number with at most two decimals, written like 1250.50 or 1,250.50.',
   ]);
   assert.equal(row(['A', '', '1.5', '', '', '', '']).line, 2);
+});
+
+test('An amount is read only when it is clearly written; a decimal comma is an error, never another price', () => {
+  const row = (price: string) => readCatalogRow(at, ['A', '', price, '', '', '', ''], 0);
+  for (const [price, cents] of [
+    ['12.50', 1250],
+    ['12.5', 1250],
+    ['1250.50', 125050],
+    ['1,250.00', 125000],
+    ['1,250', 125000],
+    ['1 250.50', 125050],
+    ['1\u00a0000\u00a0000', 100000000],
+    ['1,25,000.50', 12500050],
+    ['0.05', 5],
+  ] as const)
+    assert.equal(row(price).item?.unitPriceCents, cents, price);
+  for (const price of ['12,50', '1,5', '1.250,50', '1 250,50', '12 50', '1,2500', '1,250 000', '0,125', '1,25.00', ','])
+    assert.deepEqual(
+      row(price).errors,
+      ['Unit Price must be a number with at most two decimals, written like 1250.50 or 1,250.50.'],
+      price,
+    );
+  assert.deepEqual(readCatalogRow(at, ['A', '', '1', '7,25', '', '', ''], 0).errors, [
+    'Unit Cost must be a number with at most two decimals, written like 1250.50 or 1,250.50.',
+  ]);
 });
 
 test('The export uses the import format and survives a round trip, formula guard included', () => {
