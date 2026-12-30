@@ -34,13 +34,9 @@ import { EmailReplyToSettings } from './email-reply-to';
 import { EmailDeliverabilitySettings } from './email-deliverability';
 import { RevenueGoalCard } from './revenue-goal';
 import { TaxationReportCard } from './taxation-report';
-import {
-  ClientCommunicationsCard,
-  SalespersonPerformanceCard,
-  TimesheetsReportCard,
-  TransactionsCard,
-} from './invoices-report';
+import { SalespersonPerformanceCard, TimesheetsReportCard, TransactionsCard } from './invoices-report';
 import { ClientBalanceCard } from './reports/client-balance';
+import { ClientCommunicationsCard } from './reports/client-communications';
 import { ReengagementCard } from './reports/client-reengagement';
 import { ClientsReportCard } from './reports/clients';
 import { ContactInfoCard } from './reports/contact-info';
