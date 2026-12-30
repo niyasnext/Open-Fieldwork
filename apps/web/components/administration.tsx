@@ -63,6 +63,7 @@ import {
 } from './company-settings';
 import { DefaultTaxField, TaxSettings } from './taxes';
 import { useResource } from '@/lib/hooks';
+import { timeZoneOptions } from '@/lib/time-zones';
 import { Button, Empty, ErrorMessage, Field, Form, Loading, SearchField, SectionTitle, optional, value } from './ui';
 import type { PageProps } from './workspace';
 import { Operations } from './operations';
@@ -147,9 +148,20 @@ function Settings({ refresh, notify, user }: PageProps) {
             <CountryCurrencyFields company={company}>
               <DefaultTaxField key={company.defaultTaxId ?? 'custom'} company={company} />
             </CountryCurrencyFields>
-            <Field label="Company time zone" hint="Use an IANA time zone, such as America/New_York or Asia/Kolkata.">
-              <input name="timeZone" defaultValue={company.timeZone || 'America/New_York'} required />
+            <Field label="Company time zone" hint="Type a city or region to search, such as New_York or Kolkata.">
+              <input
+                name="timeZone"
+                list="company-time-zones"
+                defaultValue={company.timeZone || 'America/New_York'}
+                autoComplete="off"
+                required
+              />
             </Field>
+            <datalist id="company-time-zones">
+              {timeZoneOptions(company.timeZone).map((zone) => (
+                <option key={zone} value={zone} />
+              ))}
+            </datalist>
             <p className="muted settings-moved">
               Where quote replies and new request notices go is set in Email replies and notifications.
             </p>
