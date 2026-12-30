@@ -178,6 +178,9 @@ async function bootstrap() {
       ),
     ),
   );
+  // The web app passes requests on over connections it keeps open for up to five seconds. The API must keep an idle one
+  // clearly longer: if both stop at about the same time, a request can meet a closing connection and fail with a 500.
+  app.getHttpServer().keepAliveTimeout = 65_000;
   await app.listen(Number(process.env.PORT ?? 4100), process.env.HOST ?? '127.0.0.1');
 }
 void bootstrap();

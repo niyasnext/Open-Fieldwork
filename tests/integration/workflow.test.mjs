@@ -134,6 +134,15 @@ after(async () => {
 });
 
 test('complete single-company workflow and security boundaries', async (t) => {
+  await t.test(
+    'the API keeps idle connections longer than the web app, which reuses them for five seconds',
+    async () => {
+      const response = await fetch(base + '/health');
+      await response.text();
+      const [, seconds] = /timeout=(\d+)/.exec(response.headers.get('keep-alive'));
+      assert.ok(Number(seconds) >= 30, `an idle connection stays open for ${seconds} s`);
+    },
+  );
   await t.test('authentication, origin checks, validation and mass-assignment protection', async () => {
     assert.equal((await api('GET', '/clients', undefined, null)).status, 401);
     assert.equal(
