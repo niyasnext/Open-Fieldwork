@@ -141,5 +141,8 @@ the release notes name you.
 2. In `CHANGELOG.md`, move the entries from "Unreleased" to a section with the version and date. Mention new migrations,
    new settings and anything an operator must do.
 3. Merge that to `main`, then push the tag: `git tag -a v0.2.0 -m "Open Fieldwork 0.2.0" && git push origin v0.2.0`.
-4. The release workflow checks that the tag, version and changelog agree, runs the checks, and publishes the release with
-   the changelog section and the list of merged pull requests.
+4. The release workflow checks that the tag, version and changelog agree and runs the checks. It then builds, starts and
+   publishes the container images for amd64 and arm64, and at last the release with the changelog section and the list of
+   merged pull requests.
+5. Only once, after the first release with images: GitHub creates the three packages as private. Open each one under
+   **Packages**, then **Package settings**, and make it public.

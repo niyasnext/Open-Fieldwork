@@ -8,8 +8,6 @@ What works today is in the [product overview](docs/product/overview.md).
 
 ## Now: make it easy to run and to trust
 
-- **Published container images.** Self-hosting builds the images on your server today, which needs about 4 GB of memory.
-  Ready-made images for amd64 and arm64 would make an installation much quicker.
 - **A second pair of eyes on security.** The [security model](docs/architecture/security.md) is documented and tested, but
   nobody outside the project has reviewed it yet.
 - **Accessibility.** Label every field of the public forms, raise the contrast of grey text, give each page its own title.
