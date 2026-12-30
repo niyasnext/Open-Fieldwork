@@ -78,6 +78,7 @@ import { canUsePipeline } from '@/lib/pipeline';
 import { ResponsiveSidebar } from './responsive-sidebar';
 import { MentionsBell } from './mentions-bell';
 import { setMailDelivery } from '@/lib/mail-delivery';
+import { pageTitle } from '@/lib/page-title';
 
 const navigation = [
   {
@@ -226,6 +227,10 @@ export function Workspace() {
   useEffect(() => {
     setDrawer(false);
   }, [pathname]);
+  // Every section and record page keeps its own tab title, also after Back and Forward.
+  useEffect(() => {
+    document.title = isPublic || user ? pageTitle(pathname) : 'Sign in · Open Fieldwork';
+  }, [isPublic, pathname, user]);
   if (page === 'portal') return <Portal />;
   if (page === 'request') return <PublicRequestForm slug={id ?? ''} />;
   if (page === 'feedback') return <PublicFeedback token={id ?? ''} />;

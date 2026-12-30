@@ -43,6 +43,7 @@ import { ItemImageThumb } from './item-image';
 import { quoteWords } from '@/lib/document-settings';
 import { itemImageSrc, portalItemImageSrc } from '@/lib/item-images';
 import type { PublicInvoiceSource } from '@/lib/batch-invoicing-types';
+import { pageTitle } from '@/lib/page-title';
 import { InvoiceSources } from './invoicing/invoice-sources';
 import { PortalPayInvoice, PortalPaymentReturn, PortalQuoteDeposit, usePaymentOptions } from './online-payments';
 import { ProgressScheduleTable, QuoteScheduleTable } from './payment-schedule';
@@ -273,6 +274,11 @@ export function Portal() {
   useEffect(() => {
     if (token) void load(token);
   }, [token]);
+  // The portal tab names the company once its data has loaded.
+  const companyName = data?.company.name;
+  useEffect(() => {
+    document.title = pageTitle('/portal', companyName);
+  }, [companyName]);
   // The company logo heads the portal; it needs the portal token, so it is fetched and shown from memory.
   const [logoUrl, setLogoUrl] = useState('');
   useEffect(() => {
