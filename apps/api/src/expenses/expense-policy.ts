@@ -98,8 +98,3 @@ export function safeTotal(value: number) {
   return value;
 }
 export const normalizeCode = (label: string) => label.normalize('NFKC').trim().toLocaleLowerCase('en');
-export function expenseCsvCell(value: unknown) {
-  const text = value == null ? '' : String(value),
-    safe = /^[\s\x00-\x1f]*[=+@-]/.test(text) ? `'${text}` : text;
-  return `"${safe.replaceAll('"', '""')}"`;
-}

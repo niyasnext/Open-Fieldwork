@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { id, parse } from '../common/validation';
 import { MAX_REPORT_INVOICES } from '../finance/invoices-report';
 import { localDate } from '../time/time-policy';
@@ -275,5 +275,5 @@ export async function deleteLogCsv(tx: Tx, companyId: string, query: unknown) {
     keys.map((key) => known.get(key)!),
     ...report.rows.map((row) => keys.map((key) => (row as unknown as Record<string, string | null>)[key] ?? null)),
   ];
-  return '﻿' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return csvFile(lines);
 }

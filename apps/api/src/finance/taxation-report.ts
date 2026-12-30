@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { parse } from '../common/validation';
 import { calendarDate } from '../time/time-input';
 import { addDays, localMidnight } from '../time/time-policy';
@@ -272,5 +272,5 @@ export async function taxationCsv(tx: Tx, companyId: string, query: unknown) {
     `${report.from} to ${report.to}`,
     report.timeZone,
   ];
-  return '﻿' + [title, header, ...lines].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return csvFile([title, header, ...lines]);
 }

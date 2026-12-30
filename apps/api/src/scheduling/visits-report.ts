@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { id, parse } from '../common/validation';
 import { decimal, lineSummary, MAX_REPORT_INVOICES } from '../finance/invoices-report';
 import { itemKey } from '../finance/products-report';
@@ -292,5 +292,5 @@ export async function visitsCsv(tx: Tx, companyId: string, query: unknown) {
     `Recurring jobs ${decimal(report.totals.recurringCents)}`,
     `Total ${decimal(report.totals.totalCents)}`,
   ]);
-  return '﻿' + [title, header, ...lines].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return csvFile([title, header, ...lines]);
 }

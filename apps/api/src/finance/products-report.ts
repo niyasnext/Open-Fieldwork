@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { chosenColumns } from '../common/report-columns';
 import { parse } from '../common/validation';
 import { calendarDate } from '../time/time-input';
@@ -202,5 +202,5 @@ export async function productsCsv(tx: Tx, companyId: string, query: unknown) {
       column.key === 'type' || column.key === 'inCatalog' ? '' : value(report.totals, column.key),
     ),
   ]);
-  return '﻿' + [title, header, ...lines].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return csvFile([title, header, ...lines]);
 }

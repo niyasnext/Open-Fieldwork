@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { chosenColumns } from '../common/report-columns';
 import { parse } from '../common/validation';
 import { localDate } from '../time/time-policy';
@@ -224,5 +224,5 @@ export async function receivablesCsv(tx: Tx, companyId: string, query: unknown, 
       key === 'balance' ? decimal(report.rows.reduce((sum, row) => sum + row.balanceCents, 0)) : '',
     ),
   ]);
-  return '﻿' + [title, header, ...lines].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return csvFile([title, header, ...lines]);
 }

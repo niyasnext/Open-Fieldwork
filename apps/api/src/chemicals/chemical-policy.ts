@@ -1,6 +1,6 @@
 import { emailMessageInput } from '../communications/email-template-policy';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { validLocalDate } from '../time/time-policy';
 
 /**
@@ -280,36 +280,31 @@ export const csvHeader = [
   'Recorded by',
   'Recorded at',
 ];
-/** The download: one row per treatment, spreadsheet formulas neutralised (csvCell). */
+/** The download: one row per treatment, spreadsheet formulas neutralised. */
 export function treatmentsCsv(rows: ExportTreatment[]) {
-  const lines = rows.map((row) =>
-    [
-      row.appliedOn,
-      row.startTime,
-      row.endTime,
-      row.client.name,
-      row.property ? `${row.property.name}, ${row.property.address}` : null,
-      row.job ? `#${row.job.number} ${row.job.title}` : null,
-      row.applicator?.name ?? null,
-      row.applicatorLicenseNo,
-      row.companyLicenseNo,
-      chemicalsText(row.items),
-      row.targetedPest,
-      row.totalApplied,
-      row.units,
-      row.applicationArea,
-      row.applicationRate,
-      row.windDirection,
-      row.windVelocity,
-      row.temperature,
-      row.apparatusInfo,
-      row.notes,
-      row.recordedBy,
-      row.createdAt.toISOString(),
-    ]
-      .map(csvCell)
-      .join(','),
-  );
-  // A byte-order mark, as in the other exports, so spreadsheets read the text as UTF-8.
-  return '\uFEFF' + [csvHeader.map(csvCell).join(','), ...lines].join('\r\n') + '\r\n';
+  const lines = rows.map((row) => [
+    row.appliedOn,
+    row.startTime,
+    row.endTime,
+    row.client.name,
+    row.property ? `${row.property.name}, ${row.property.address}` : null,
+    row.job ? `#${row.job.number} ${row.job.title}` : null,
+    row.applicator?.name ?? null,
+    row.applicatorLicenseNo,
+    row.companyLicenseNo,
+    chemicalsText(row.items),
+    row.targetedPest,
+    row.totalApplied,
+    row.units,
+    row.applicationArea,
+    row.applicationRate,
+    row.windDirection,
+    row.windVelocity,
+    row.temperature,
+    row.apparatusInfo,
+    row.notes,
+    row.recordedBy,
+    row.createdAt.toISOString(),
+  ]);
+  return csvFile([csvHeader, ...lines]);
 }

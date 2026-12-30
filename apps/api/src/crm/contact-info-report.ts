@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { parse } from '../common/validation';
 import { MAX_REPORT_INVOICES } from '../finance/invoices-report';
 import { taxSelect, taxView } from '../finance/taxes';
@@ -147,11 +147,7 @@ function toCsv(
     [first, ...keys.map((key) => known.get(key)!)],
     ...rows.map((row) => [row[firstKey], ...keys.map((key) => row[key] ?? null)] as (string | number | null)[]),
   ];
-  return (
-    '﻿' +
-    lines.map((line) => line.map((cell) => csvCell(cell as string | number | null)).join(',')).join('\r\n') +
-    '\r\n'
-  );
+  return csvFile(lines);
 }
 export async function clientContactsCsv(tx: Tx, companyId: string, query: unknown) {
   const { columns } = parse(contactInfoCsvQuery, query);

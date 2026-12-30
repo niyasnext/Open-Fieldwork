@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { accessibleJob, Actor, admin } from '../common/access';
+import { csvFile } from '../common/csv';
 import { nameAndAddressOnly } from '../common/permissions';
 import { PrismaService, record } from '../common/prisma';
 import { id, parse } from '../common/validation';
@@ -29,7 +30,6 @@ import {
   assertVersion,
   createExpenseInput,
   deleteExpenseInput,
-  expenseCsvCell,
   expenseQuery,
   ExpenseQuery,
   legacyExpenseInput,
@@ -428,7 +428,7 @@ export class ExpensesService {
         item.deletedAt?.toISOString(),
       ];
     });
-    return '\uFEFF' + [headers, ...lines].map((line) => line.map(expenseCsvCell).join(',')).join('\r\n') + '\r\n';
+    return csvFile([headers, ...lines], { negativeNumbersAsText: true });
   }
   async codes(actor: Actor, query: unknown) {
     const input = parse(z.object({ includeInactive: z.enum(['true', 'false']).optional() }).strict(), query);

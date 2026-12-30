@@ -34,7 +34,7 @@ http://localhost:3100/api/v1/health. The sign-in details are in `.env` (`BOOTSTR
 | Path                           | What is there                                                                                                                                                                            |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/api/src/<area>/`         | One folder per area (`crm`, `work`, `scheduling`, `finance`, `portal` …): controllers and services in `*.module.ts` or `*.service.ts`, pure rules beside them, unit tests as `*.test.ts` |
-| `apps/api/src/common/`         | Validation, permissions, money, transactions (`prisma.ts`), audit and outbox, OpenAPI additions                                                                                          |
+| `apps/api/src/common/`         | Validation, permissions, money, transactions (`prisma.ts`), audit and outbox, CSV files, OpenAPI additions                                                                               |
 | `apps/api/src/main.ts`         | Start-up, and the list of all modules                                                                                                                                                    |
 | `apps/web/components/`         | Screens. `workspace.tsx` chooses the screen from the URL; `ui.tsx` has the shared controls                                                                                               |
 | `apps/web/lib/`                | API client (`api.ts`) and pure helpers, tested in `apps/web/tests/*.test.cjs`                                                                                                            |
@@ -56,6 +56,7 @@ http://localhost:3100/api/v1/health. The sign-in details are in `.env` (`BOOTSTR
 - Validate input with strict zod 4 schemas. Build PATCH bodies with `patchOf(schema)`, never `schema.partial()`: zod fills in
   `.default()` values there and would overwrite stored data. Use `safeRecord()` for objects whose keys come from users.
   Both are in `apps/api/src/common/validation.ts`.
+- Build every CSV download with `csvFile()` (`common/csv.ts`); it protects spreadsheets from formulas.
 - Money is integer cents, rates are basis points, and the server calculates every total (`common/money.ts`).
 - Read-then-write workflows run in `PrismaService.serial()`. Write the audit entry (`record`) and the email event
   (`enqueue`) in the same transaction.

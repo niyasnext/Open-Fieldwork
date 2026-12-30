@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { parse } from '../common/validation';
 import { communicationStatus } from '../crm/client-communications-report';
 import { MAX_REPORT_INVOICES } from '../finance/invoices-report';
@@ -133,5 +133,5 @@ export async function followUpReportCsv(tx: Tx, companyId: string, query: unknow
     ...report.rows.map((row) => [row.clientName, ...keys.map((key) => followUpCell(row, key))]),
   ];
   // A byte-order mark, as in the other exports, so spreadsheets read the text as UTF-8.
-  return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return csvFile(lines);
 }

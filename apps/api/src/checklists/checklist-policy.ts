@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
+import { csvFile } from '../common/csv';
 import { parse, safeRecord } from '../common/validation';
 export const fieldTypes = [
   'SHORT_TEXT',
@@ -176,14 +177,6 @@ export function referencedAssets(answers: Record<string, ChecklistAnswer>): { fi
       : [],
   );
 }
-export function csvCell(value: unknown): string {
-  const raw =
-    value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
-  // A plain number (such as -25.00) is data, not a formula;
-  // anything else that could start a formula is neutralised.
-  const safe = /^-?\d+(\.\d+)?$/.test(raw) ? raw : /^[\s\u0000-\u001f]*[=+@-]/.test(raw) ? `'${raw}` : raw;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
 export type ReportColumn = {
   fieldId: string;
   label: string;
@@ -269,22 +262,18 @@ export function checklistReportCsv(report: {
         : `Signature: ${(value as { signerName?: string }).signerName ?? ''}`;
     return value as string | number | boolean | null | undefined;
   };
-  const lines = report.rows.map((row) =>
-    [
-      row.instanceId,
-      row.sourceTitle,
-      row.clientName,
-      row.clientEmail,
-      row.clientPhone,
-      row.serviceAddress,
-      row.scheduledAt.toISOString(),
-      row.savedAt.toISOString(),
-      row.savedBy.name,
-      row.lastEmail && `${row.lastEmail.at.toISOString()}${row.lastEmail.local ? ' (local test mailbox)' : ''}`,
-      ...report.columns.map((column) => cell(row.answers[column.fieldId])),
-    ]
-      .map(csvCell)
-      .join(','),
-  );
-  return '\uFEFF' + [headings.map(csvCell).join(','), ...lines].join('\r\n') + '\r\n';
+  const lines = report.rows.map((row) => [
+    row.instanceId,
+    row.sourceTitle,
+    row.clientName,
+    row.clientEmail,
+    row.clientPhone,
+    row.serviceAddress,
+    row.scheduledAt.toISOString(),
+    row.savedAt.toISOString(),
+    row.savedBy.name,
+    row.lastEmail && `${row.lastEmail.at.toISOString()}${row.lastEmail.local ? ' (local test mailbox)' : ''}`,
+    ...report.columns.map((column) => cell(row.answers[column.fieldId])),
+  ]);
+  return csvFile([headings, ...lines]);
 }

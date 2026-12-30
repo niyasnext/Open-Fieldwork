@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { csvCell } from '../checklists/checklist-policy';
+import { csvFile } from '../common/csv';
 import { id, parse } from '../common/validation';
 import { customValueText } from '../operations/custom-fields';
 import { titleLabels } from './client-names';
@@ -187,7 +187,7 @@ export function clientCsv(
       ]);
   }
   return {
-    csv: '\uFEFF' + [header, ...rows].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n',
+    csv: csvFile([header, ...rows]),
     rows: rows.length,
   };
 }
