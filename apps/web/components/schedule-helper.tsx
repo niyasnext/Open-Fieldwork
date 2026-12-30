@@ -75,9 +75,11 @@ export function ScheduleHelper({
   const [fits, setFits] = useState<{ members: MemberFit[]; driveTimes: DriveState } | null>(null),
     [fitError, setFitError] = useState('');
   const minutes = typedMinutes(typed.start, typed.end);
+  // As one text, because the list is new after every change of the form.
+  const typedPeople = typed.userIds.join();
   useEffect(() => {
     setFitError('');
-    if (!typed.timed || !minutes || !typed.userIds.length) {
+    if (!typed.timed || !minutes || !typedPeople) {
       setFits(null);
       return;
     }
@@ -86,7 +88,7 @@ export function ScheduleHelper({
       save<{ members: MemberFit[]; driveTimes: DriveState }>('schedule/feasibility', {
         startAt: localInputToIso(typed.start),
         endAt: localInputToIso(typed.end),
-        userIds: typed.userIds,
+        userIds: typedPeople.split(','),
         ...(target ? { propertyId: target } : {}),
         ...(exceptVisitId ? { exceptVisitId } : {}),
       })
@@ -104,7 +106,7 @@ export function ScheduleHelper({
       live = false;
       clearTimeout(timer);
     };
-  }, [typed.timed, typed.start, typed.end, typed.userIds.join(), minutes, target, exceptVisitId]);
+  }, [typed.timed, typed.start, typed.end, typedPeople, minutes, target, exceptVisitId]);
 
   // Find a time.
   const [finding, setFinding] = useState(false),

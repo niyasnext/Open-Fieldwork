@@ -51,7 +51,7 @@ export function useCalendarInvoicing(from: string, to: string, state: string, en
   useEffect(() => {
     void reload();
     return () => {
-      generation.current++;
+      generation.current += 1;
     };
   }, [reload, refresh]);
   return { data, loading, error, reload };

@@ -82,7 +82,10 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
   // The timer shown includes starts, switches and stops made on this device that have not synced yet.
   const sync = useSync();
   const serverActive = timer.snapshot?.entry ?? null;
-  const shown = localTimer(serverActive, sync.queue, timerUserId);
+  const shown = useMemo(
+    () => localTimer(serverActive, sync.queue, timerUserId),
+    [serverActive, sync.queue, timerUserId],
+  );
   const pendingTimer = !!shown && 'pendingSync' in shown && !!shown.pendingSync;
   const shownSnapshot = useMemo(
     () =>
@@ -98,7 +101,7 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
               : null,
             receivedAt: performance.now(),
           },
-    [shown?.id, serverActive, timer.snapshot],
+    [shown, serverActive, timer.snapshot],
   );
   const elapsed = useElapsedTimer(shownSnapshot);
 
@@ -130,9 +133,10 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
       setDeletedOffset(Math.floor(Math.max(0, total - 1) / 50) * 50);
   }, [deletedEntries.data?.total, deletedOffset]);
 
+  const reloadSheet = sheet.reload;
   useEffect(() => {
     const reload = () => {
-      if (document.visibilityState === 'visible') void sheet.reload();
+      if (document.visibilityState === 'visible') void reloadSheet();
     };
     const interval = setInterval(reload, 30000);
     window.addEventListener('focus', reload);
@@ -140,7 +144,7 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
       clearInterval(interval);
       window.removeEventListener('focus', reload);
     };
-  }, [sheet.reload]);
+  }, [reloadSheet]);
 
   function saved(message: string) {
     setDialog(null);

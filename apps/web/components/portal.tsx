@@ -238,6 +238,8 @@ export function Portal() {
       setError('This portal needs a private access link. Please contact your service provider.');
       setLoading(false);
     }
+    // Reads the address once, when the page opens. `load` gets what it needs as arguments.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   async function load(current = token, target = preview) {
     setLoading(true);
@@ -273,6 +275,8 @@ export function Portal() {
   }
   useEffect(() => {
     if (token) void load(token);
+    // Once for each link. `load` is a new function on every render, so it would load without end.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
   // The portal tab names the company once its data has loaded.
   const companyName = data?.company.name;
