@@ -54,7 +54,7 @@
     "@types/cookie-parser": "^1.4.9",
     "@types/express": "^5.0.3",
     "@types/fontkit": "2.0.9",
-    "@types/node": "^22.15.0",
+    "@types/node": "^26.6.12",
     "@types/nodemailer": "7.0.4",
     "@types/pdfkit": "0.17.6",
     "tsx": "^4.20.0",
