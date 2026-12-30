@@ -100,11 +100,11 @@ export function StatementDialog({
               <table className="statement-table">
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Description</th>
-                    <th className="numeric">Charges</th>
-                    <th className="numeric">Payments</th>
-                    <th className="numeric">Balance</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Description</th>
+                    <th scope="col" className="numeric">Charges</th>
+                    <th scope="col" className="numeric">Payments</th>
+                    <th scope="col" className="numeric">Balance</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -399,8 +399,8 @@ function InvoicingPlanDialog({
               <table>
                 <thead>
                   <tr>
-                    <th>Staff reminder</th>
-                    <th>Service window</th>
+                    <th scope="col">Staff reminder</th>
+                    <th scope="col">Service window</th>
                   </tr>
                 </thead>
                 <tbody>

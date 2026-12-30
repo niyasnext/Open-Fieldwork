@@ -397,15 +397,15 @@ export function ClientFilesCard({
               <table className="files-table">
                 <thead>
                   <tr>
-                    <th className="file-pick-cell">
+                    <th scope="col" className="file-pick-cell">
                       <span className="sr-only">Select</span>
                     </th>
-                    <th>Name</th>
-                    <th>Source</th>
-                    <th>Property</th>
-                    <th>Added</th>
-                    <th>Added by</th>
-                    <th className="numeric">Size</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">Property</th>
+                    <th scope="col">Added</th>
+                    <th scope="col">Added by</th>
+                    <th scope="col" className="numeric">Size</th>
                   </tr>
                 </thead>
                 <tbody>

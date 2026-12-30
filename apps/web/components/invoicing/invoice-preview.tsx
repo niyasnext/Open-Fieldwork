@@ -150,9 +150,9 @@ export function InvoicingPreviewDialog({
                 <table>
                   <thead>
                     <tr>
-                      <th>Item</th>
-                      <th className="numeric">Quantity</th>
-                      <th className="numeric">Amount</th>
+                      <th scope="col">Item</th>
+                      <th scope="col" className="numeric">Quantity</th>
+                      <th scope="col" className="numeric">Amount</th>
                     </tr>
                   </thead>
                   <tbody>

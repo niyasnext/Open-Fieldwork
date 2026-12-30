@@ -166,9 +166,9 @@ export function ClientImportDialog({ onClose, onDone }: { onClose: () => void; o
             <table className="import-mapping">
               <thead>
                 <tr>
-                  <th>Column heading</th>
-                  <th>Sample values</th>
-                  <th>Import as</th>
+                  <th scope="col">Column heading</th>
+                  <th scope="col">Sample values</th>
+                  <th scope="col">Import as</th>
                 </tr>
               </thead>
               <tbody>
@@ -413,11 +413,11 @@ function ImportReview({
             <table className="import-review">
               <thead>
                 <tr>
-                  <th>Row</th>
-                  <th>Client</th>
-                  <th>Property</th>
-                  <th>Result</th>
-                  <th />
+                  <th scope="col">Row</th>
+                  <th scope="col">Client</th>
+                  <th scope="col">Property</th>
+                  <th scope="col">Result</th>
+                  <th scope="col" />
                 </tr>
               </thead>
               <tbody>

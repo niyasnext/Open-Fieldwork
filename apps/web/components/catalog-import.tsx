@@ -186,9 +186,9 @@ export function CatalogImportDialog({ onClose, onDone }: { onClose: () => void; 
               <table className="import-review">
                 <thead>
                   <tr>
-                    <th>Row</th>
-                    <th>Item</th>
-                    <th>Result</th>
+                    <th scope="col">Row</th>
+                    <th scope="col">Item</th>
+                    <th scope="col">Result</th>
                   </tr>
                 </thead>
                 <tbody>

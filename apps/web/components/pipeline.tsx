@@ -885,12 +885,12 @@ function SalesOutcomes({
               <table>
                 <thead>
                   <tr>
-                    <th>Opportunity</th>
-                    <th>Client</th>
-                    <th>Created</th>
-                    <th>Won or lost</th>
-                    <th>Outcome</th>
-                    <th className="numeric">Total</th>
+                    <th scope="col">Opportunity</th>
+                    <th scope="col">Client</th>
+                    <th scope="col">Created</th>
+                    <th scope="col">Won or lost</th>
+                    <th scope="col">Outcome</th>
+                    <th scope="col" className="numeric">Total</th>
                   </tr>
                 </thead>
                 <tbody>

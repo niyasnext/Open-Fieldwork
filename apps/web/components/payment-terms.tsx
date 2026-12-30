@@ -79,9 +79,9 @@ export function PaymentTermsSettings({ notify }: { notify: (message: string) => 
           <table className="terms-table">
             <thead>
               <tr>
-                <th>Term name</th>
-                <th>Number of days</th>
-                <th>
+                <th scope="col">Term name</th>
+                <th scope="col">Number of days</th>
+                <th scope="col">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>

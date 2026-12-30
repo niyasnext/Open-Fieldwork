@@ -361,7 +361,7 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
               <thead>
                 <tr>
                   {selectable && (
-                    <th className="select-cell">
+                    <th scope="col" className="select-cell">
                       <input
                         type="checkbox"
                         aria-label="Select all clients on this page"
@@ -378,13 +378,13 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
                       />
                     </th>
                   )}
-                  <th>Client</th>
-                  <th>Contact information</th>
-                  <th>Tags</th>
-                  <th>Lead source</th>
-                  <th>Properties</th>
-                  <th>Last activity</th>
-                  <th />
+                  <th scope="col">Client</th>
+                  <th scope="col">Contact information</th>
+                  <th scope="col">Tags</th>
+                  <th scope="col">Lead source</th>
+                  <th scope="col">Properties</th>
+                  <th scope="col">Last activity</th>
+                  <th scope="col" />
                 </tr>
               </thead>
               <tbody>

@@ -594,10 +594,10 @@ function BatchGroupCard({
           <table>
             <thead>
               <tr>
-                <th>Job / service</th>
-                <th className="numeric">Quantity</th>
-                <th className="numeric">Unit price</th>
-                <th className="numeric">Amount</th>
+                <th scope="col">Job / service</th>
+                <th scope="col" className="numeric">Quantity</th>
+                <th scope="col" className="numeric">Unit price</th>
+                <th scope="col" className="numeric">Amount</th>
               </tr>
             </thead>
             <tbody>

@@ -137,12 +137,12 @@ export function Payments({ refresh }: PageProps) {
           <table>
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Client</th>
-                <th>Applied to</th>
-                <th>Method</th>
-                <th>Status</th>
-                <th className="numeric">Amount</th>
+                <th scope="col">Date</th>
+                <th scope="col">Client</th>
+                <th scope="col">Applied to</th>
+                <th scope="col">Method</th>
+                <th scope="col">Status</th>
+                <th scope="col" className="numeric">Amount</th>
               </tr>
             </thead>
             <tbody>

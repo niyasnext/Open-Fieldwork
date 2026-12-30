@@ -227,16 +227,16 @@ export function ChecklistReports({ templates, user }: { templates: ChecklistTemp
               <table>
                 <thead>
                   <tr>
-                    <th>Appointment / client</th>
-                    <th>Saved</th>
-                    <th>Required answers</th>
+                    <th scope="col">Appointment / client</th>
+                    <th scope="col">Saved</th>
+                    <th scope="col">Required answers</th>
                     {columns.map((column) => (
-                      <th key={column.fieldId}>
+                      <th scope="col" key={column.fieldId}>
                         {column.label}
                         {column.removed && <small className="cell-note">Removed from the template</small>}
                       </th>
                     ))}
-                    <th>Actions</th>
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>

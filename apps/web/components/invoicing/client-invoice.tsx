@@ -125,7 +125,7 @@ export function ClientInvoiceDialog({
             <table>
               <thead>
                 <tr>
-                  <th>
+                  <th scope="col">
                     <input
                       type="checkbox"
                       aria-label="Select all jobs that can be invoiced"
@@ -134,11 +134,11 @@ export function ClientInvoiceDialog({
                       onChange={(event) => toggleAll(event.target.checked)}
                     />
                   </th>
-                  <th>Job</th>
-                  <th>Status</th>
-                  <th>Last visit</th>
-                  <th>Service address</th>
-                  <th>To invoice</th>
+                  <th scope="col">Job</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Last visit</th>
+                  <th scope="col">Service address</th>
+                  <th scope="col">To invoice</th>
                 </tr>
               </thead>
               <tbody>

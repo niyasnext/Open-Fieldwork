@@ -123,12 +123,12 @@ export function PaymentScheduleCard({
               <table className="schedule-table">
                 <thead>
                   <tr>
-                    <th>#</th>
-                    <th>Installment</th>
-                    <th className="numeric">Share</th>
-                    <th className="numeric">Amount</th>
-                    <th>Status</th>
-                    <th />
+                    <th scope="col">#</th>
+                    <th scope="col">Installment</th>
+                    <th scope="col" className="numeric">Share</th>
+                    <th scope="col" className="numeric">Amount</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" />
                   </tr>
                 </thead>
                 <tbody>
@@ -506,11 +506,11 @@ export function ProgressScheduleTable({ progress, currency }: { progress: Progre
       <table className="schedule-table">
         <thead>
           <tr>
-            <th>#</th>
-            <th>Installment</th>
-            <th className="numeric">Share</th>
-            <th>Status</th>
-            <th className="numeric">Total</th>
+            <th scope="col">#</th>
+            <th scope="col">Installment</th>
+            <th scope="col" className="numeric">Share</th>
+            <th scope="col">Status</th>
+            <th scope="col" className="numeric">Total</th>
           </tr>
         </thead>
         <tbody>
@@ -755,10 +755,10 @@ export function QuoteScheduleTable({ schedule, currency }: { schedule: QuoteSche
       <table className="schedule-table">
         <thead>
           <tr>
-            <th>#</th>
-            <th>Installment</th>
-            <th className="numeric">Share</th>
-            <th className="numeric">Amount</th>
+            <th scope="col">#</th>
+            <th scope="col">Installment</th>
+            <th scope="col" className="numeric">Share</th>
+            <th scope="col" className="numeric">Amount</th>
           </tr>
         </thead>
         <tbody>

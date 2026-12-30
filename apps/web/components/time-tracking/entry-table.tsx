@@ -40,12 +40,12 @@ export function TimeEntryTable({
       <table className="time-entry-table">
         <thead>
           <tr>
-            <th>Team member / activity</th>
-            <th>Work</th>
-            <th>Date / time</th>
-            <th className="numeric">Duration</th>
-            <th>Review</th>
-            <th>Actions</th>
+            <th scope="col">Team member / activity</th>
+            <th scope="col">Work</th>
+            <th scope="col">Date / time</th>
+            <th scope="col" className="numeric">Duration</th>
+            <th scope="col">Review</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -168,14 +168,14 @@ export function WeeklyTotals({ sheet }: { sheet: Timesheet }) {
         <table>
           <thead>
             <tr>
-              <th>Team member</th>
+              <th scope="col">Team member</th>
               {sheet.days.map((day) => (
-                <th key={day} className="numeric">
+                <th scope="col" key={day} className="numeric">
                   {dateLabel(day, { weekday: 'short' })}
                 </th>
               ))}
-              <th className="numeric">Payable</th>
-              <th className="numeric">Unpaid</th>
+              <th scope="col" className="numeric">Payable</th>
+              <th scope="col" className="numeric">Unpaid</th>
             </tr>
           </thead>
           <tbody>

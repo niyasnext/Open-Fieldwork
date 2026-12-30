@@ -213,14 +213,14 @@ export function InvoiceDeliveryDialog({ onClose, onDelivered }: { onClose: () =>
                     <table>
                       <thead>
                         <tr>
-                          <th>
+                          <th scope="col">
                             <span className="sr-only">Select</span>
                           </th>
-                          <th>Invoice</th>
-                          <th>Client</th>
-                          <th className="numeric">Balance</th>
-                          <th>Due</th>
-                          <th>Last delivered</th>
+                          <th scope="col">Invoice</th>
+                          <th scope="col">Client</th>
+                          <th scope="col" className="numeric">Balance</th>
+                          <th scope="col">Due</th>
+                          <th scope="col">Last delivered</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -394,11 +394,11 @@ function DeliveryReview({
               <table>
                 <thead>
                   <tr>
-                    <th>Invoice</th>
-                    <th>Client</th>
-                    <th className="numeric">Balance</th>
-                    <th>Outcome</th>
-                    <th>{input.method === 'EMAIL' ? 'Recipients' : 'Label'}</th>
+                    <th scope="col">Invoice</th>
+                    <th scope="col">Client</th>
+                    <th scope="col" className="numeric">Balance</th>
+                    <th scope="col">Outcome</th>
+                    <th scope="col">{input.method === 'EMAIL' ? 'Recipients' : 'Label'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -675,10 +675,10 @@ function DeliveryResultDialog({ result, onClose }: { result: DeliveryResult; onC
         <table>
           <thead>
             <tr>
-              <th>Invoice</th>
-              <th>Client</th>
-              <th>Outcome</th>
-              <th>Status</th>
+              <th scope="col">Invoice</th>
+              <th scope="col">Client</th>
+              <th scope="col">Outcome</th>
+              <th scope="col">Status</th>
             </tr>
           </thead>
           <tbody>

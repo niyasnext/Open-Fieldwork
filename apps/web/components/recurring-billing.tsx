@@ -132,11 +132,11 @@ export function RecurringBilling({
                   <table>
                     <thead>
                       <tr>
-                        <th>Invoice</th>
-                        <th>Status</th>
-                        <th>Service period</th>
-                        <th className="numeric">This job / invoice total</th>
-                        <th />
+                        <th scope="col">Invoice</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Service period</th>
+                        <th scope="col" className="numeric">This job / invoice total</th>
+                        <th scope="col" />
                       </tr>
                     </thead>
                     <tbody>

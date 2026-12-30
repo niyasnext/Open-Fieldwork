@@ -224,10 +224,10 @@ export function Properties({ id, refresh, notify, user }: PageProps & { id?: str
                 <table>
                   <thead>
                     <tr>
-                      <th>Service visit</th>
-                      <th>Status</th>
-                      <th>Assigned team</th>
-                      <th />
+                      <th scope="col">Service visit</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Assigned team</th>
+                      <th scope="col" />
                     </tr>
                   </thead>
                   <tbody>
@@ -265,10 +265,10 @@ export function Properties({ id, refresh, notify, user }: PageProps & { id?: str
                 <table>
                   <thead>
                     <tr>
-                      <th>Assessment</th>
-                      <th>Status</th>
-                      <th>Assigned team</th>
-                      <th />
+                      <th scope="col">Assessment</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Assigned team</th>
+                      <th scope="col" />
                     </tr>
                   </thead>
                   <tbody>

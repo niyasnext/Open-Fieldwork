@@ -403,12 +403,12 @@ export function WorkTable({
       <table>
         <thead>
           <tr>
-            <th>{humanize(singular[kind])}</th>
-            <th>Client</th>
-            <th>Status</th>
-            {kind !== 'requests' && showFinancial && <th className="numeric">Amount</th>}
-            <th>{kind === 'invoices' ? 'Due date' : 'Created'}</th>
-            <th>
+            <th scope="col">{humanize(singular[kind])}</th>
+            <th scope="col">Client</th>
+            <th scope="col">Status</th>
+            {kind !== 'requests' && showFinancial && <th scope="col" className="numeric">Amount</th>}
+            <th scope="col">{kind === 'invoices' ? 'Due date' : 'Created'}</th>
+            <th scope="col">
               <span className="sr-only">Details</span>
             </th>
           </tr>
@@ -1394,17 +1394,17 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                     <table>
                       <thead>
                         <tr>
-                          <th>Description</th>
-                          <th className="numeric">Quantity</th>
+                          <th scope="col">Description</th>
+                          <th scope="col" className="numeric">Quantity</th>
                           {record.pricingMode === 'PROGRESS' ? (
                             <>
-                              <th className="numeric">Item total</th>
-                              <th className="numeric">Due this invoice</th>
+                              <th scope="col" className="numeric">Item total</th>
+                              <th scope="col" className="numeric">Due this invoice</th>
                             </>
                           ) : (
                             <>
-                              <th className="numeric">Unit price</th>
-                              <th className="numeric">Amount</th>
+                              <th scope="col" className="numeric">Unit price</th>
+                              <th scope="col" className="numeric">Amount</th>
                             </>
                           )}
                         </tr>

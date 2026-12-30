@@ -81,10 +81,10 @@ export function RevenueHeatmapWidget({ refresh }: { refresh: number }) {
             <table className="heatmap-areas">
               <thead>
                 <tr>
-                  <th>Postal area</th>
-                  <th className="num">Invoices</th>
-                  <th className="num">Value</th>
-                  <th className="num">Share</th>
+                  <th scope="col">Postal area</th>
+                  <th scope="col" className="num">Invoices</th>
+                  <th scope="col" className="num">Value</th>
+                  <th scope="col" className="num">Share</th>
                 </tr>
               </thead>
               <tbody>

@@ -128,14 +128,14 @@ export function Catalog({ refresh, notify, user }: PageProps) {
             <table>
               <thead>
                 <tr>
-                  <th>Product / service</th>
-                  <th>Type</th>
-                  <th>Tax</th>
-                  <th className="numeric">Unit cost</th>
-                  <th className="numeric">Markup</th>
-                  <th className="numeric">Unit price</th>
-                  <th>Availability</th>
-                  {manage && <th />}
+                  <th scope="col">Product / service</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Tax</th>
+                  <th scope="col" className="numeric">Unit cost</th>
+                  <th scope="col" className="numeric">Markup</th>
+                  <th scope="col" className="numeric">Unit price</th>
+                  <th scope="col">Availability</th>
+                  {manage && <th scope="col" />}
                 </tr>
               </thead>
               <tbody>

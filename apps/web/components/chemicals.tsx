@@ -317,13 +317,13 @@ function TreatmentTable({
       <table>
         <thead>
           <tr>
-            <th>Date</th>
-            {showClient && <th>Client</th>}
-            <th>Service address</th>
-            <th>Job</th>
-            <th>Applicator</th>
-            <th>Chemicals</th>
-            <th>Targeted pest</th>
+            <th scope="col">Date</th>
+            {showClient && <th scope="col">Client</th>}
+            <th scope="col">Service address</th>
+            <th scope="col">Job</th>
+            <th scope="col">Applicator</th>
+            <th scope="col">Chemicals</th>
+            <th scope="col">Targeted pest</th>
           </tr>
         </thead>
         <tbody>

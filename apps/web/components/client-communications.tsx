@@ -110,10 +110,10 @@ export function ClientCommunicationList({ resource, clientId }: { resource: Reso
           <table>
             <thead>
               <tr>
-                <th>When</th>
-                <th>Message</th>
-                <th>To</th>
-                <th>Status</th>
+                <th scope="col">When</th>
+                <th scope="col">Message</th>
+                <th scope="col">To</th>
+                <th scope="col">Status</th>
               </tr>
             </thead>
             <tbody>

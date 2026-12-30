@@ -361,11 +361,11 @@ function Reports({ refresh }: PageProps) {
               <table>
                 <thead>
                   <tr>
-                    <th>Invoice</th>
-                    <th>Client</th>
-                    <th className="numeric">Paid</th>
-                    <th className="numeric">Written off</th>
-                    <th>Closed</th>
+                    <th scope="col">Invoice</th>
+                    <th scope="col">Client</th>
+                    <th scope="col" className="numeric">Paid</th>
+                    <th scope="col" className="numeric">Written off</th>
+                    <th scope="col">Closed</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -461,13 +461,13 @@ function Reports({ refresh }: PageProps) {
             <table>
               <thead>
                 <tr>
-                  <th>Job</th>
-                  <th>Client</th>
-                  <th className="numeric">Revenue</th>
-                  <th className="numeric">Expenses</th>
-                  <th className="numeric">Labor</th>
-                  <th className="numeric">Materials</th>
-                  <th className="numeric">Profit</th>
+                  <th scope="col">Job</th>
+                  <th scope="col">Client</th>
+                  <th scope="col" className="numeric">Revenue</th>
+                  <th scope="col" className="numeric">Expenses</th>
+                  <th scope="col" className="numeric">Labor</th>
+                  <th scope="col" className="numeric">Materials</th>
+                  <th scope="col" className="numeric">Profit</th>
                 </tr>
               </thead>
               <tbody>
@@ -547,10 +547,10 @@ function AuditLog({ refresh }: PageProps) {
           <table>
             <thead>
               <tr>
-                <th>Action</th>
-                <th>Team member</th>
-                <th>Record type</th>
-                <th>Date & time</th>
+                <th scope="col">Action</th>
+                <th scope="col">Team member</th>
+                <th scope="col">Record type</th>
+                <th scope="col">Date & time</th>
               </tr>
             </thead>
             <tbody>

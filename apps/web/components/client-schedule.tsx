@@ -81,10 +81,10 @@ export function ClientSchedule({
           <table>
             <thead>
               <tr>
-                <th>When</th>
-                <th>Work</th>
-                <th>Status</th>
-                <th>Team</th>
+                <th scope="col">When</th>
+                <th scope="col">Work</th>
+                <th scope="col">Status</th>
+                <th scope="col">Team</th>
               </tr>
             </thead>
             <tbody>

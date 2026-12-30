@@ -471,9 +471,9 @@ export function InvoicesReportCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Invoice #</th>
+                    <th scope="col">Invoice #</th>
                     {columns.map((key) => (
-                      <th key={key} className={MONEY_COLUMNS[key] ? 'numeric' : undefined}>
+                      <th scope="col" key={key} className={MONEY_COLUMNS[key] ? 'numeric' : undefined}>
                         {label(key)}
                       </th>
                     ))}
@@ -637,14 +637,14 @@ export function ClientBalanceCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Client</th>
-                    <th className="numeric">Balance</th>
-                    <th className="numeric">Paid to date</th>
-                    <th className="numeric">Invoiced</th>
-                    <th className="numeric">Initial balance</th>
-                    <th className="numeric">Written off</th>
-                    <th>Phone</th>
-                    <th>Email</th>
+                    <th scope="col">Client</th>
+                    <th scope="col" className="numeric">Balance</th>
+                    <th scope="col" className="numeric">Paid to date</th>
+                    <th scope="col" className="numeric">Invoiced</th>
+                    <th scope="col" className="numeric">Initial balance</th>
+                    <th scope="col" className="numeric">Written off</th>
+                    <th scope="col">Phone</th>
+                    <th scope="col">Email</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -836,9 +836,9 @@ export function ProductsReportCard({ refresh }: { refresh: number }) {
           <table className="invoices-report-table">
             <thead>
               <tr>
-                <th>Item</th>
+                <th scope="col">Item</th>
                 {columns.map((key) => (
-                  <th key={key} className={productNumeric(key) ? 'numeric' : undefined}>
+                  <th scope="col" key={key} className={productNumeric(key) ? 'numeric' : undefined}>
                     {productLabel(key)}
                   </th>
                 ))}
@@ -1033,9 +1033,9 @@ export function LeadSourceCard({ refresh }: { refresh: number }) {
           <table className="invoices-report-table">
             <thead>
               <tr>
-                <th>Lead source</th>
+                <th scope="col">Lead source</th>
                 {columns.map((key) => (
-                  <th key={key} className="numeric">
+                  <th scope="col" key={key} className="numeric">
                     {sourceLabel(key)}
                   </th>
                 ))}
@@ -1180,7 +1180,7 @@ export function ReceivablesCard({ refresh }: { refresh: number }) {
     `reports/receivables/csv?view=${view}${bucket ? `&bucket=${bucket}` : ''}${keys ? `&columns=${encodeURIComponent(keys.join(','))}` : ''}`;
   const fileName = `${view === 'AGED' ? 'aged-receivables' : 'projected-income'}.csv`;
   const header = (key: string, text: string, numeric: boolean) => (
-    <th key={key} aria-sort={ariaSort(sort, key)} className={numeric ? 'numeric' : undefined}>
+    <th scope="col" key={key} aria-sort={ariaSort(sort, key)} className={numeric ? 'numeric' : undefined}>
       <button type="button" className="sort-header" onClick={() => setSort((current) => nextSort(current, key))}>
         {text}
         {sort?.key === key ? (
@@ -1589,9 +1589,9 @@ export function QuotesReportCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Quote #</th>
+                    <th scope="col">Quote #</th>
                     {columns.map((key) => (
-                      <th key={key} className={QUOTE_MONEY_COLUMNS[key] ? 'numeric' : undefined}>
+                      <th scope="col" key={key} className={QUOTE_MONEY_COLUMNS[key] ? 'numeric' : undefined}>
                         {label(key)}
                       </th>
                     ))}
@@ -1845,9 +1845,9 @@ export function RequestsReportCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Requested on</th>
+                    <th scope="col">Requested on</th>
                     {columns.map((key) => (
-                      <th key={key}>{label(key)}</th>
+                      <th scope="col" key={key}>{label(key)}</th>
                     ))}
                   </tr>
                 </thead>
@@ -2137,9 +2137,9 @@ export function VisitsReportCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Job #</th>
+                    <th scope="col">Job #</th>
                     {columns.map((key) => (
-                      <th key={key} className={VISIT_MONEY_COLUMNS[key] ? 'numeric' : undefined}>
+                      <th scope="col" key={key} className={VISIT_MONEY_COLUMNS[key] ? 'numeric' : undefined}>
                         {label(key)}
                       </th>
                     ))}
@@ -2274,9 +2274,9 @@ function JobsTable({
         <table className="invoices-report-table">
           <thead>
             <tr>
-              <th>Job #</th>
+              <th scope="col">Job #</th>
               {columns.map((key) => (
-                <th key={key} className={jobNumeric(key) ? 'numeric' : undefined}>
+                <th scope="col" key={key} className={jobNumeric(key) ? 'numeric' : undefined}>
                   {label(key)}
                 </th>
               ))}
@@ -2817,9 +2817,9 @@ export function ClientsReportCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Client</th>
+                    <th scope="col">Client</th>
                     {columns.map((key) => (
-                      <th key={key} className={clientNumeric(key) ? 'numeric' : undefined}>
+                      <th scope="col" key={key} className={clientNumeric(key) ? 'numeric' : undefined}>
                         {label(key)}
                       </th>
                     ))}
@@ -3042,9 +3042,9 @@ export function TeamProductivityCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Name</th>
+                    <th scope="col">Name</th>
                     {columns.map((key) => (
-                      <th key={key} className="numeric">
+                      <th scope="col" key={key} className="numeric">
                         {label(key)}
                       </th>
                     ))}
@@ -3171,9 +3171,9 @@ export function ReengagementCard({ refresh }: { refresh: number }) {
             <table className="invoices-report-table">
               <thead>
                 <tr>
-                  <th>Name</th>
+                  <th scope="col">Name</th>
                   {columns.map((key) => (
-                    <th key={key}>{label(key)}</th>
+                    <th scope="col" key={key}>{label(key)}</th>
                   ))}
                 </tr>
               </thead>
@@ -3278,11 +3278,11 @@ export function DeleteLogCard({ refresh }: { refresh: number }) {
             <table className="invoices-report-table">
               <thead>
                 <tr>
-                  <th>Type</th>
-                  <th>Title</th>
-                  <th>Client</th>
-                  <th>Deleted by</th>
-                  <th>Deleted on</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Client</th>
+                  <th scope="col">Deleted by</th>
+                  <th scope="col">Deleted on</th>
                 </tr>
               </thead>
               <tbody>
@@ -3461,9 +3461,9 @@ export function ContactInfoCard({ refresh }: { refresh: number }) {
             <table className="invoices-report-table">
               <thead>
                 <tr>
-                  <th>{view === 'contacts' ? 'Contact' : 'Client name'}</th>
+                  <th scope="col">{view === 'contacts' ? 'Contact' : 'Client name'}</th>
                   {columns.map((key) => (
-                    <th key={key} className={key === 'taxRate' ? 'numeric' : undefined}>
+                    <th scope="col" key={key} className={key === 'taxRate' ? 'numeric' : undefined}>
                       {view === 'contacts' && key === 'lead' && data.asOf
                         ? `Lead (as of ${new Date(data.asOf).toLocaleString()})`
                         : label(key)}
@@ -3696,9 +3696,9 @@ export function ClientCommunicationsCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Client name</th>
+                    <th scope="col">Client name</th>
                     {columns.map((key) => (
-                      <th key={key}>{label(key)}</th>
+                      <th scope="col" key={key}>{label(key)}</th>
                     ))}
                   </tr>
                 </thead>
@@ -3930,9 +3930,9 @@ export function SalespersonPerformanceCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Salesperson</th>
+                    <th scope="col">Salesperson</th>
                     {columns.map((key) => (
-                      <th key={key} className="numeric">
+                      <th scope="col" key={key} className="numeric">
                         {label(key)}
                       </th>
                     ))}
@@ -4270,9 +4270,9 @@ export function TimesheetsReportCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Name</th>
+                    <th scope="col">Name</th>
                     {columns.map((key) => (
-                      <th key={key} className={key === 'hours' ? 'numeric' : undefined}>
+                      <th scope="col" key={key} className={key === 'hours' ? 'numeric' : undefined}>
                         {label(key)}
                       </th>
                     ))}
@@ -4661,9 +4661,9 @@ export function TransactionsCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Client name</th>
+                    <th scope="col">Client name</th>
                     {columns.map((key) => (
-                      <th key={key} className={key === 'total' || key === 'paidLessTax' ? 'numeric' : undefined}>
+                      <th scope="col" key={key} className={key === 'total' || key === 'paidLessTax' ? 'numeric' : undefined}>
                         {label(key)}
                       </th>
                     ))}

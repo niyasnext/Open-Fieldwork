@@ -284,14 +284,14 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
             <table>
               <thead>
                 <tr>
-                  <th>
+                  <th scope="col">
                     <span className="sr-only">Select</span>
                   </th>
-                  <th>Due / status</th>
-                  <th>Job / client</th>
-                  <th>Coverage</th>
-                  <th>Assigned staff</th>
-                  <th>Details</th>
+                  <th scope="col">Due / status</th>
+                  <th scope="col">Job / client</th>
+                  <th scope="col">Coverage</th>
+                  <th scope="col">Assigned staff</th>
+                  <th scope="col">Details</th>
                 </tr>
               </thead>
               <tbody>

@@ -110,11 +110,11 @@ export function ChecklistsPage({ user, refresh, notify }: PageProps) {
                 <table>
                   <thead>
                     <tr>
-                      <th>Template</th>
-                      <th>Automatic attachment</th>
-                      <th>Status</th>
-                      <th>Updated</th>
-                      <th>Actions</th>
+                      <th scope="col">Template</th>
+                      <th scope="col">Automatic attachment</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Updated</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>

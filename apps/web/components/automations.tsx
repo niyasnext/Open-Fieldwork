@@ -405,10 +405,10 @@ function RunHistory({ rule, onClose }: { rule: Rule; onClose: () => void }) {
           <table>
             <thead>
               <tr>
-                <th>Ran</th>
-                <th>{rule.entity === 'QUOTE' ? 'Quote' : 'Invoice'}</th>
-                <th>Client</th>
-                <th>Result</th>
+                <th scope="col">Ran</th>
+                <th scope="col">{rule.entity === 'QUOTE' ? 'Quote' : 'Invoice'}</th>
+                <th scope="col">Client</th>
+                <th scope="col">Result</th>
               </tr>
             </thead>
             <tbody>

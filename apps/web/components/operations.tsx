@@ -82,12 +82,12 @@ export function Operations({ page, refresh, notify, user }: PageProps & { page: 
               <table>
                 <thead>
                   <tr>
-                    <th>Product / service</th>
-                    <th>Type</th>
-                    <th>Tax</th>
-                    <th className="numeric">Unit cost</th>
-                    <th className="numeric">Unit price</th>
-                    <th>Status</th>
+                    <th scope="col">Product / service</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Tax</th>
+                    <th scope="col" className="numeric">Unit cost</th>
+                    <th scope="col" className="numeric">Unit price</th>
+                    <th scope="col">Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -114,11 +114,11 @@ export function Operations({ page, refresh, notify, user }: PageProps & { page: 
               <table>
                 <thead>
                   <tr>
-                    <th>Team member</th>
-                    <th>Email address</th>
-                    <th>Access level</th>
-                    <th>Status</th>
-                    <th />
+                    <th scope="col">Team member</th>
+                    <th scope="col">Email address</th>
+                    <th scope="col">Access level</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" />
                   </tr>
                 </thead>
                 <tbody>

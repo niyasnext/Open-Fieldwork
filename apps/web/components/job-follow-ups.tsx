@@ -527,14 +527,14 @@ export function JobFollowUpReportCard({ refresh }: { refresh: number }) {
               <table className="invoices-report-table">
                 <thead>
                   <tr>
-                    <th>Client name</th>
-                    <th>Sent</th>
-                    <th>Job</th>
-                    <th>Score</th>
-                    <th>Feedback</th>
-                    <th>Answered</th>
-                    <th>Sent by</th>
-                    <th>Status</th>
+                    <th scope="col">Client name</th>
+                    <th scope="col">Sent</th>
+                    <th scope="col">Job</th>
+                    <th scope="col">Score</th>
+                    <th scope="col">Feedback</th>
+                    <th scope="col">Answered</th>
+                    <th scope="col">Sent by</th>
+                    <th scope="col">Status</th>
                   </tr>
                 </thead>
                 <tbody>
