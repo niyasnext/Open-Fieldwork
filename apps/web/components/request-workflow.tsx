@@ -147,6 +147,7 @@ export function RequestWorkflow({ request, user, notify }: WorkflowProps) {
 function RequestEditor({ request, onClose, onSaved }: { request: Work; onClose: () => void; onSaved: () => void }) {
   // A request keeps its client; its property can change to another property of that client.
   const client = useResource<Client>(`clients/${request.clientId}`);
+  const [openedVersion] = useState(request.updatedAt);
   return (
     <Modal title="Edit request" subtitle="Update your client’s requirements and service details." onClose={onClose}>
       {client.loading ? (
@@ -167,6 +168,7 @@ function RequestEditor({ request, onClose, onSaved }: { request: Work; onClose: 
                 requestedAt: value(data, 'requestedAt')
                   ? localInputToIso(`${value(data, 'requestedAt')}T12:00:00`)
                   : null,
+                expectedUpdatedAt: openedVersion,
               },
               'PATCH',
             );

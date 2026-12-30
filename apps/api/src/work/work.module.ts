@@ -35,6 +35,7 @@ import { enqueue, PrismaService, record } from '../common/prisma';
 import { takeCustomFields, transferCustomFields, writeCustomValues } from '../operations/custom-fields';
 import { captureReminderEpisode, cancelDocumentReminders } from '../reminders/reminder-hooks';
 import { documentSchema, id, jobLineSchema, money, parse, pageLimit, patchOf } from '../common/validation';
+import { expectedUpdatedAt, requireCurrent } from '../common/stale';
 import { assertItemImages } from '../documents/item-images';
 import { DocumentsModule } from '../documents/documents.module';
 import { EmailAttachmentsService } from '../documents/email-attachments';
@@ -241,8 +242,9 @@ class QuotesController {
       showLineTotals,
       showTotals,
       showSignatureLine,
+      expectedUpdatedAt: expected,
       ...input
-    } = parse(quoteInputSchema, body);
+    } = parse(quoteInputSchema.extend({ expectedUpdatedAt }).strict(), body);
     return this.db.serial(async (tx) => {
       await assertItemImages(
         tx,
@@ -256,6 +258,7 @@ class QuotesController {
         where: { id: quoteId, companyId: req.actor.companyId },
       });
       if (!quote) throw new NotFoundException();
+      requireCurrent(quote, expected, 'quote');
       if (!['DRAFT', 'CHANGES_REQUESTED', 'APPROVED'].includes(quote.status))
         throw new ConflictException('Only draft, changes-requested or approved quotes can be edited');
       const details = resolveQuoteDetails(
@@ -940,7 +943,9 @@ class JobsController {
         documentSchema
           .omit({ clientId: true, propertyId: true, dueAt: true })
           .extend({ lineItems: z.array(jobLineSchema).min(1).max(200) }),
-      ).strict(),
+      )
+        .extend({ expectedUpdatedAt })
+        .strict(),
       body,
     );
     // Priced job items need Show pricing; titles and descriptions do not.
@@ -958,6 +963,7 @@ class JobsController {
         include: { lineItems: true },
       });
       if (!job) throw new NotFoundException('Job not found');
+      requireCurrent(job, input.expectedUpdatedAt, 'job');
       // A job billed by a payment schedule stays editable while installments remain to be invoiced.
       const unbilledInstallments = await tx.jobInstallment.count({
         where: { jobId: jobId, charges: { none: { releasedAt: null } } },

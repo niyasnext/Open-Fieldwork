@@ -27,6 +27,7 @@ import { clientProperty, documentInclude, nextNumber, office } from '../common/a
 import { PrismaService, record } from '../common/prisma';
 import { transferCustomFields } from '../operations/custom-fields';
 import { date, id, optionalText, parse, text, pageLimit } from '../common/validation';
+import { expectedUpdatedAt, requireCurrent } from '../common/stale';
 import { RequirePermission, requirePermission } from '../common/permissions';
 // Requests carry the status they show (Unscheduled, Today, Upcoming, Overdue …) next to the stored one.
 import { companyTimeZone, requestDisplayStatuses, requestDisplayWhere, withDisplayStatus } from './request-status';
@@ -109,6 +110,7 @@ class RequestsController {
           description: optionalText,
           requestedAt: date.nullable().optional(),
           action: z.enum(['archive']).optional(),
+          expectedUpdatedAt,
         })
         .strict(),
       body,
@@ -120,6 +122,7 @@ class RequestsController {
         include: { assessment: true },
       });
       if (!request) throw new NotFoundException('Request not found');
+      requireCurrent(request, input.expectedUpdatedAt, 'request');
       if (request.status === 'CONVERTED')
         throw new ConflictException('Converted requests are immutable; edit the resulting quote or job');
       if (request.status === 'ARCHIVED')
@@ -131,7 +134,7 @@ class RequestsController {
       const clientId = request.clientId;
       const propertyId = input.propertyId === undefined ? request.propertyId : input.propertyId;
       await clientProperty(tx, req.actor.companyId, clientId, propertyId ?? undefined);
-      const { action, ...changes } = input;
+      const { action, expectedUpdatedAt: _expected, ...changes } = input;
       const before = {
         title: request.title,
         description: request.description,
