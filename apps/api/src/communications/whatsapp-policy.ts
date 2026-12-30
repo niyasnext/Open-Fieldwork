@@ -58,6 +58,9 @@ export const callingCodes: Record<string, string> = {
   PL: '48',
 };
 
+/** Countries of two-digit codes whose own numbers have eight digits (Denmark, Norway, Singapore). */
+const eightDigitCodes = new Set(['45', '47', '65']);
+
 export type PhoneResult = { ok: true; e164: string } | { ok: false; problem: string };
 const MISSING = 'This client has no phone number. Add a mobile number on the client to message them on WhatsApp.';
 const example = '+44 7700 900123';
@@ -71,7 +74,8 @@ export function toE164(raw: string | null | undefined, country: string | null | 
       ok: false,
       problem: `"${text}" is not a phone number WhatsApp can use. Use digits only, with the country code, for example ${example}.`,
     };
-  const digits = text.replace(/[^0-9]/g, '');
+  // The "(0)" in +44 (0)20 … is dialed only inside the country.
+  const digits = (/^(\+|00)/.test(text) ? text.replace(/\(0\)/, '') : text).replace(/[^0-9]/g, '');
   let international: string;
   if (text.startsWith('+')) international = digits;
   else if (digits.startsWith('00')) international = digits.slice(2);
@@ -85,6 +89,12 @@ export function toE164(raw: string | null | undefined, country: string | null | 
     // A trunk "0" (India 0…, UAE 05…) is dropped; a North American number may already start with its "1".
     let national = digits.replace(/^0/, '');
     if (code === '1' && national.length === 11 && national.startsWith('1')) national = national.slice(1);
+    // Longer than any number of that country and starting with its code: the code is there, only the "+" is missing.
+    if (!digits.startsWith('0') && national.startsWith(code) && national.length > (eightDigitCodes.has(code) ? 8 : 10))
+      return {
+        ok: false,
+        problem: `"${text}" seems to start with the country code already. Store it with its "+", for example +${national}.`,
+      };
     international = code + national;
   }
   if (!/^[1-9]\d{7,14}$/.test(international))

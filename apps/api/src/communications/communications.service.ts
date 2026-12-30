@@ -45,6 +45,7 @@ import { emailMessageInput, emailTemplateInput, renderEmailTemplate } from './em
 import { AppointmentRemindersService } from '../reminders/appointment-reminders.service';
 import { ProfitAlertsService } from '../operations/profit-alerts.module';
 import { AutomationsService } from '../automations/automations.module';
+import { dueMessageAudience } from '../automations/due-message';
 import { answerText, type Answer } from '../intake/request-form-policy';
 import { bookingLabel } from '../intake/booking-policy';
 import { teamNoticePayload } from '../scheduling/team-notice';
@@ -740,8 +741,8 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Notify, checked again when sent: a due-date message about an invoice whose collection follow-up
-   * was closed after the rule ran is cancelled with FOLLOW_UP_CLOSED; anything else is composed as before.
+   * Notify, checked again when sent: a due-date message about an invoice that was settled or closed after the rule
+   * ran, or to people who turned invoice reminders off since, is cancelled with the reason.
    */
   private async automationMessage(event: OutboxEvent, leaseToken: string, now: Date) {
     const payload = automationPayload.safeParse(event.payload);
@@ -750,25 +751,25 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
         where: { id: payload.data.runId, companyId: event.companyId },
         select: { rule: { select: { event: true } } },
       });
-      const closed =
-        run?.rule.event === 'DUE' &&
-        (await this.db.invoiceCollectionClosure.findFirst({
-          where: { companyId: event.companyId, invoiceId: payload.data.entityId, reopenedAt: null },
-          select: { id: true },
-        }));
-      if (closed) {
+      const due =
+        run?.rule.event === 'DUE'
+          ? await dueMessageAudience(this.db, event.companyId, payload.data.entityId)
+          : { to: [], stopped: null };
+      if (due.stopped) {
         await this.db.outboxEvent.updateMany({
           where: { id: event.id, status: 'PROCESSING', leaseToken },
           data: {
             status: 'CANCELED',
             leaseToken: null,
             leaseUntil: null,
-            lastError: 'FOLLOW_UP_CLOSED',
+            lastError: due.stopped,
             processedAt: now,
           },
         });
         return null;
       }
+      const message = await this.message(event);
+      return due.to.length ? { ...message, to: due.to } : message;
     }
     return this.message(event);
   }

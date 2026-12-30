@@ -33,6 +33,7 @@ import {
   type Condition,
   type RuleInput,
 } from './automation-policy';
+import { dueMessageAudience } from './due-message';
 
 type Tx = Prisma.TransactionClient;
 type StoredCondition = Condition & { productName?: string };
@@ -243,14 +244,12 @@ export class AutomationsController {
   }
 }
 
-/** `followUpClosed`, an invoice whose collection follow-up staff closed (its due-date messages are skipped). */
 type Candidate = {
   id: string;
   eventAt: Date;
   status: string;
   clientId: string;
   lineNames: Set<string>;
-  followUpClosed?: boolean;
 };
 
 /** The worker check (every five minutes): each active rule acts once per record and event whose trigger time has come. */
@@ -297,23 +296,23 @@ export class AutomationsService {
     const since = new Date(rule.activatedAt.getTime() - ((rule.days ?? 0) + 2) * DAY);
     const candidates = await this.candidates(tx, rule, since, now, timeZone);
     if (!candidates.length) return;
-    const done = new Set(
-      (
-        await tx.automationRun.findMany({
-          where: { ruleId: rule.id, entityId: { in: candidates.map((row) => row.id) } },
-          select: { entityId: true, eventAt: true },
-        })
-      ).map((run) => `${run.entityId}|${run.eventAt.getTime()}`),
-    );
+    const ran = new Map<string, number[]>();
+    for (const run of await tx.automationRun.findMany({
+      where: { ruleId: rule.id, entityId: { in: candidates.map((row) => row.id) } },
+      select: { entityId: true, eventAt: true },
+    }))
+      ran.set(run.entityId, [...(ran.get(run.entityId) ?? []), run.eventAt.getTime()]);
+    // Runs of 0.2.0 and older took an invoice paid without a payment at its last change, after its paid moment.
+    const done = (row: Candidate) =>
+      !!ran
+        .get(row.id)
+        ?.some((time) => (rule.event === 'PAID' ? time >= row.eventAt.getTime() : time === row.eventAt.getTime()));
     const due = candidates
       .map((row) => ({
         ...row,
         triggerAt: triggerAt(row.eventAt, rule.timing as RuleInput['timing'], rule.days, timeZone),
       }))
-      .filter(
-        (row) =>
-          row.triggerAt > rule.activatedAt && row.triggerAt <= now && !done.has(`${row.id}|${row.eventAt.getTime()}`),
-      );
+      .filter((row) => row.triggerAt > rule.activatedAt && row.triggerAt <= now && !done(row));
     if (!due.length) return;
     const clientTags = await tx.clientTag.findMany({
       where: { companyId: rule.companyId, clientId: { in: [...new Set(due.map((row) => row.clientId))] } },
@@ -341,10 +340,13 @@ export class AutomationsService {
         await run('SKIPPED', 'CONDITIONS_NOT_MET');
         continue;
       }
-      // No collection message about an invoice whose follow-up is closed.
-      if (rule.action === 'NOTIFY' && rule.entity === 'INVOICE' && rule.event === 'DUE' && row.followUpClosed) {
-        await run('SKIPPED', 'FOLLOW_UP_CLOSED');
-        continue;
+      // No collection message about an invoice that is settled or closed, or to a client who turned reminders off.
+      if (rule.action === 'NOTIFY' && rule.entity === 'INVOICE' && rule.event === 'DUE') {
+        const { stopped } = await dueMessageAudience(tx, rule.companyId, row.id);
+        if (stopped) {
+          await run('SKIPPED', stopped);
+          continue;
+        }
       }
       const audit = (action: string, entityType: string, entityId: string, metadata: Prisma.InputJsonObject) =>
         tx.auditLog.create({
@@ -398,7 +400,10 @@ export class AutomationsService {
     }
   }
 
-  /** Quotes sent or approved, invoices due (from their company-local due date) or paid (at the latest payment). */
+  /**
+   * Quotes sent or approved, invoices due (from their company-local due date) or paid: at the latest payment, else
+   * the latest applied deposit, else (nothing to pay) when issued.
+   */
   private async candidates(
     tx: Tx,
     rule: AutomationRule,
@@ -442,7 +447,6 @@ export class AutomationsService {
           clientId: true,
           dueAt: true,
           lineItems: { select: { name: true } },
-          collectionClosures: { where: { reopenedAt: null }, select: { id: true }, take: 1 },
         },
       });
       // The due date is a company-local date: it counts from that day's start.
@@ -452,7 +456,6 @@ export class AutomationsService {
         status: invoiceStatusOf(invoice.status),
         clientId: invoice.clientId,
         lineNames: names(invoice.lineItems),
-        followUpClosed: invoice.collectionClosures.length > 0,
       }));
     }
     const invoices = await tx.invoice.findMany({
@@ -461,15 +464,21 @@ export class AutomationsService {
         id: true,
         status: true,
         clientId: true,
-        updatedAt: true,
+        issuedAt: true,
         payments: { select: { createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+        depositApplications: {
+          where: { releasedAt: null },
+          select: { appliedAt: true },
+          orderBy: { appliedAt: 'desc' },
+          take: 1,
+        },
         lineItems: { select: { name: true } },
       },
     });
     return invoices
       .map((invoice) => ({
         id: invoice.id,
-        eventAt: invoice.payments[0]?.createdAt ?? invoice.updatedAt,
+        eventAt: (invoice.payments[0]?.createdAt ?? invoice.depositApplications[0]?.appliedAt ?? invoice.issuedAt)!,
         status: invoiceStatusOf(invoice.status),
         clientId: invoice.clientId,
         lineNames: names(invoice.lineItems),

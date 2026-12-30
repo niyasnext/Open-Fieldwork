@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { OutboxEvent, Prisma } from '@prisma/client';
 import { Actor, office } from '../common/access';
 import { enqueue, PrismaService, record } from '../common/prisma';
@@ -7,6 +7,7 @@ import {
   APPOINTMENT_HORIZON_DAYS,
   AppointmentKind,
   AppointmentRule,
+  AppointmentRules,
   appointmentRecipients,
   appointmentRulesInput,
   appointmentSettingsInput,
@@ -38,6 +39,9 @@ const clientSelect = (companyId: string) =>
     contacts: { where: { companyId }, select: contactSelect, orderBy: { createdAt: 'asc' as const } },
   }) as const;
 const propertySelect = { address: true, city: true } as const;
+const sentSlots = {
+  appointmentReminders: { where: { manual: false }, select: { slot: true, appointmentStartAt: true } },
+} as const;
 const visitInclude = (companyId: string) =>
   ({
     job: {
@@ -48,19 +52,20 @@ const visitInclude = (companyId: string) =>
         client: { select: clientSelect(companyId) },
       },
     },
-    appointmentReminders: { where: { manual: false }, select: { slot: true, appointmentStartAt: true } },
+    ...sentSlots,
   }) as const;
 const assessmentInclude = (companyId: string) =>
   ({
     request: {
       select: {
         title: true,
+        approvalPending: true,
         propertyId: true,
         property: { select: propertySelect },
         client: { select: clientSelect(companyId) },
       },
     },
-    appointmentReminders: { where: { manual: false }, select: { slot: true, appointmentStartAt: true } },
+    ...sentSlots,
   }) as const;
 const historySelect = {
   id: true,
@@ -90,12 +95,44 @@ type Appointment = {
   jobTitle: string | null;
   client: Prisma.ClientGetPayload<{ select: ReturnType<typeof clientSelect> }>;
   sent: { slot: number; appointmentStartAt: Date }[];
+  /** An online booking the company has not accepted yet. */
+  approvalPending?: boolean;
 };
 const address = (property: { address: string; city: string | null } | null) =>
   property ? [property.address, property.city].filter(Boolean).join(', ') : null;
 
+const rulesFor = (rules: AppointmentRules, kind: AppointmentKind) =>
+  kind === 'VISIT' ? rules.visit : rules.assessment;
+/** The reminder slots of an appointment to send and to skip now; those already used for this start are left out. */
+function dueSlots(
+  appointment: Pick<Appointment, 'startAt' | 'endAt' | 'anytime' | 'sent'>,
+  rules: AppointmentRule[],
+  timeZone: string,
+  now: Date,
+) {
+  const candidates = rules
+    .filter(
+      (rule) =>
+        rule.enabled &&
+        !appointment.sent.some(
+          (sent) => sent.slot === rule.slot && sent.appointmentStartAt.getTime() === appointment.startAt.getTime(),
+        ),
+    )
+    .flatMap((rule) => {
+      const dueAt = reminderDueAt(
+        appointment.startAt,
+        rule,
+        timeZone,
+        appointment.anytime ? appointment.endAt : undefined,
+      );
+      return dueAt ? [{ slot: rule.slot, dueAt }] : [];
+    });
+  return chooseDueSlots(candidates, now);
+}
+
 @Injectable()
 export class AppointmentRemindersService {
+  private readonly logger = new Logger(AppointmentRemindersService.name);
   constructor(private readonly db: PrismaService) {}
 
   private async settingsRow(tx: Tx, companyId: string) {
@@ -194,6 +231,7 @@ export class AppointmentRemindersService {
         jobTitle: assessment.request.title,
         client: assessment.request.client,
         sent: assessment.appointmentReminders,
+        approvalPending: assessment.request.approvalPending,
       }
     );
   }
@@ -350,170 +388,154 @@ export class AppointmentRemindersService {
   }
 
   /**
-   * Queue the automatic reminders that are due now for upcoming scheduled appointments (bounded per call). Each slot
-   * sends at most once per appointment start; the unique key also protects against concurrent workers.
+   * Queue the automatic reminders that are due now for upcoming scheduled appointments. Each slot sends at most once per
+   * appointment start; the unique key also protects against concurrent workers. Every appointment has its own
+   * transaction, so one that fails is logged and the others are still reminded.
    */
   async dispatchOnce(now = new Date(), companyId?: string) {
     const settings = await this.db.appointmentReminderSettings.findMany({
       where: companyId ? { companyId } : {},
-      select: { companyId: true },
+      select: { companyId: true, rules: true, company: { select: { timeZone: true } } },
     });
     let created = 0;
-    for (const { companyId: company } of settings)
-      created += await this.db.serial((tx) => this.dispatchCompany(tx, company, now));
+    for (const row of settings)
+      for (const { kind, id } of await this.dueAppointments(row, now))
+        try {
+          created += await this.db.serial((tx) => this.dispatchAppointment(tx, row.companyId, kind, id, now));
+        } catch (error) {
+          this.logger.warn(
+            `No reminder queued for ${kind.toLowerCase()} ${id}: ${error instanceof Error ? error.name : 'unknown error'}`,
+          );
+        }
     return created;
   }
 
-  private async dispatchCompany(tx: Tx, companyId: string, now: Date) {
-    const [row, company] = await Promise.all([
-      this.settingsRow(tx, companyId),
-      tx.company.findUniqueOrThrow({
-        where: { id: companyId },
-        select: { name: true, timeZone: true, dateFormat: true, timeFormat: true },
-      }),
-    ]);
-    const rules = this.rules(row);
-    const horizon = new Date(now.getTime() + APPOINTMENT_HORIZON_DAYS * 86_400_000);
+  /** The upcoming appointments of one company with a reminder that is due and not sent yet. */
+  private async dueAppointments(
+    settings: { companyId: string; rules: Prisma.JsonValue; company: { timeZone: string } },
+    now: Date,
+  ) {
+    const rules = this.rules(settings);
+    // This runs every few seconds, so it reads no further ahead than the earliest enabled reminder can be due.
+    const lead = Math.max(
+      0,
+      ...[...rules.visit, ...rules.assessment].map((rule) => (rule.enabled ? rule.daysBefore : 0)),
+    );
+    const horizon = new Date(now.getTime() + Math.min(lead + 2, APPOINTMENT_HORIZON_DAYS) * 86_400_000);
     // An anytime visit or assessment stays upcoming until its day ends; unscheduled ones never match.
-    // A booking awaiting approval is not confirmed, so its client gets no reminders until it is accepted.
-    const visitWindow = {
-      companyId,
+    const where = {
+      companyId: settings.companyId,
       status: 'SCHEDULED' as const,
       OR: [
         { anytime: false, startAt: { gt: now, lte: horizon } },
         { anytime: true, endAt: { gt: now }, startAt: { lte: horizon } },
       ],
     };
-    const appointments: Appointment[] = [
+    const select = { id: true, startAt: true, endAt: true, anytime: true, ...sentSlots } as const;
+    const orderBy = { startAt: 'asc' as const };
+    const due = (kind: AppointmentKind, rows: Prisma.VisitGetPayload<{ select: typeof select }>[]) =>
+      rows
+        .filter(dated)
+        .filter(
+          (row) =>
+            dueSlots({ ...row, sent: row.appointmentReminders }, rulesFor(rules, kind), settings.company.timeZone, now)
+              .send,
+        )
+        .map((row) => ({ kind, id: row.id }));
+    return [
       ...(rules.visit.some((rule) => rule.enabled)
-        ? (
-            await tx.visit.findMany({
-              where: visitWindow,
-              include: visitInclude(companyId),
-              orderBy: { startAt: 'asc' },
-              take: 200,
-            })
-          )
-            .filter(dated)
-            .map((visit) => ({
-              kind: 'VISIT' as const,
-              id: visit.id,
-              status: visit.status,
-              startAt: visit.startAt,
-              endAt: visit.endAt,
-              anytime: visit.anytime,
-              propertyId: visit.job.propertyId,
-              address: address(visit.job.property),
-              jobTitle: visit.job.title,
-              client: visit.job.client,
-              sent: visit.appointmentReminders,
-            }))
+        ? due('VISIT', await this.db.visit.findMany({ where, select, orderBy }))
         : []),
+      // A booking awaiting approval is not confirmed, so its client gets no reminders until it is accepted.
       ...(rules.assessment.some((rule) => rule.enabled)
-        ? (
-            await tx.requestAssessment.findMany({
-              where: { ...visitWindow, request: { approvalPending: false } },
-              include: assessmentInclude(companyId),
-              orderBy: { startAt: 'asc' },
-              take: 200,
-            })
+        ? due(
+            'ASSESSMENT',
+            await this.db.requestAssessment.findMany({
+              where: { ...where, request: { approvalPending: false } },
+              select,
+              orderBy,
+            }),
           )
-            .filter(dated)
-            .map((item) => ({
-              kind: 'ASSESSMENT' as const,
-              id: item.id,
-              status: item.status,
-              startAt: item.startAt,
-              endAt: item.endAt,
-              anytime: item.anytime,
-              propertyId: item.request.propertyId,
-              address: address(item.request.property),
-              jobTitle: item.request.title,
-              client: item.request.client,
-              sent: item.appointmentReminders,
-            }))
         : []),
     ];
-    let created = 0;
-    for (const appointment of appointments) {
-      const kindRules = appointment.kind === 'VISIT' ? rules.visit : rules.assessment;
-      const candidates = kindRules
-        .filter(
-          (rule) =>
-            rule.enabled &&
-            !appointment.sent.some(
-              (sent) => sent.slot === rule.slot && sent.appointmentStartAt.getTime() === appointment.startAt.getTime(),
-            ),
-        )
-        .flatMap((rule) => {
-          const dueAt = reminderDueAt(
-            appointment.startAt,
-            rule,
-            company.timeZone,
-            appointment.anytime ? appointment.endAt : undefined,
-          );
-          return dueAt ? [{ slot: rule.slot, dueAt, rule }] : [];
-        });
-      const { send, skip } = chooseDueSlots(candidates, now);
-      if (!send) continue;
-      const target = appointment.kind === 'VISIT' ? { visitId: appointment.id } : { assessmentId: appointment.id };
-      const base = {
-        companyId,
-        kind: appointment.kind,
-        ...target,
-        manual: false,
-        appointmentStartAt: appointment.startAt,
-        timeZone: company.timeZone,
-        configVersion: row.version,
-      };
-      for (const older of skip) {
-        const rule = kindRules.find((item) => item.slot === older.slot)!;
-        await tx.appointmentReminder.create({
-          data: {
-            ...base,
-            slot: older.slot,
-            dueAt: older.dueAt,
-            state: 'SKIPPED',
-            reason: 'OLDER_MISSED_SLOT',
-            recipients: [],
-            ...this.message(rule, appointment, company.name, company.timeZone, company),
-          },
-        });
-        created++;
-      }
-      const rule = kindRules.find((item) => item.slot === send.slot)!;
-      const message = this.message(rule, appointment, company.name, company.timeZone, company);
-      const recipients = appointmentRecipients(appointment.client, appointment.propertyId);
-      if (!recipients.length) {
-        await tx.appointmentReminder.create({
-          data: {
-            ...base,
-            slot: send.slot,
-            dueAt: send.dueAt,
-            state: 'SKIPPED',
-            reason: 'NO_ELIGIBLE_RECIPIENTS',
-            recipients: [],
-            ...message,
-          },
-        });
-      } else {
-        const event = await enqueue(tx, companyId, 'appointment.reminder', {});
-        const reminder = await tx.appointmentReminder.create({
-          data: {
-            ...base,
-            slot: send.slot,
-            dueAt: send.dueAt,
-            state: 'QUEUED',
-            recipients,
-            ...message,
-            outboxId: event.id,
-          },
-        });
-        await tx.outboxEvent.update({ where: { id: event.id }, data: { payload: { reminderId: reminder.id } } });
-      }
-      created++;
+  }
+
+  /** Read again inside the transaction: the appointment or the settings may have changed since it was listed. */
+  private async dispatchAppointment(tx: Tx, companyId: string, kind: AppointmentKind, id: string, now: Date) {
+    const [row, company, appointment] = await Promise.all([
+      this.settingsRow(tx, companyId),
+      tx.company.findUniqueOrThrow({
+        where: { id: companyId },
+        select: { name: true, timeZone: true, dateFormat: true, timeFormat: true },
+      }),
+      this.appointment(tx, companyId, kind, id),
+    ]);
+    if (
+      !appointment ||
+      appointment === 'UNSCHEDULED' ||
+      appointment.status !== 'SCHEDULED' ||
+      appointment.approvalPending ||
+      !upcoming(appointment, now)
+    )
+      return 0;
+    const kindRules = rulesFor(this.rules(row), kind);
+    const { send, skip } = dueSlots(appointment, kindRules, company.timeZone, now);
+    if (!send) return 0;
+    const target = appointment.kind === 'VISIT' ? { visitId: appointment.id } : { assessmentId: appointment.id };
+    const base = {
+      companyId,
+      kind: appointment.kind,
+      ...target,
+      manual: false,
+      appointmentStartAt: appointment.startAt,
+      timeZone: company.timeZone,
+      configVersion: row.version,
+    };
+    for (const older of skip) {
+      const rule = kindRules.find((item) => item.slot === older.slot)!;
+      await tx.appointmentReminder.create({
+        data: {
+          ...base,
+          slot: older.slot,
+          dueAt: older.dueAt,
+          state: 'SKIPPED',
+          reason: 'OLDER_MISSED_SLOT',
+          recipients: [],
+          ...this.message(rule, appointment, company.name, company.timeZone, company),
+        },
+      });
     }
-    return created;
+    const rule = kindRules.find((item) => item.slot === send.slot)!;
+    const message = this.message(rule, appointment, company.name, company.timeZone, company);
+    const recipients = appointmentRecipients(appointment.client, appointment.propertyId);
+    if (!recipients.length) {
+      await tx.appointmentReminder.create({
+        data: {
+          ...base,
+          slot: send.slot,
+          dueAt: send.dueAt,
+          state: 'SKIPPED',
+          reason: 'NO_ELIGIBLE_RECIPIENTS',
+          recipients: [],
+          ...message,
+        },
+      });
+    } else {
+      const event = await enqueue(tx, companyId, 'appointment.reminder', {});
+      const reminder = await tx.appointmentReminder.create({
+        data: {
+          ...base,
+          slot: send.slot,
+          dueAt: send.dueAt,
+          state: 'QUEUED',
+          recipients,
+          ...message,
+          outboxId: event.id,
+        },
+      });
+      await tx.outboxEvent.update({ where: { id: event.id }, data: { payload: { reminderId: reminder.id } } });
+    }
+    return skip.length + 1;
   }
 
   /**

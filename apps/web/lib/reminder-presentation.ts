@@ -50,6 +50,8 @@ export function reminderReasonLabel(reason: string) {
     OLDER_MISSED_SLOT: 'A newer due reminder replaced this missed reminder.',
     ALREADY_CAPTURED: `This reminder was already ${mailCaptured()}.`,
     CONFIG_SUPERSEDED: 'A newer company rule replaced this unsent schedule.',
+    INVOICE_NOT_OPEN: 'The invoice was paid or closed before this email was sent.',
+    REMINDERS_TURNED_OFF: 'The client turned invoice reminders off.',
   };
   return labels[reason] || readableCode(reason);
 }

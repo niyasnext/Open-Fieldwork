@@ -17,6 +17,15 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   the server waits a moment and tries again.
 - A refund can be dated on the day of its payment, or today before noon. Refund dates now follow the company's time
   zone.
+- An automation for paid invoices emails the client once when a deposit settled the invoice. Before, it could email
+  again after each later change of the invoice.
+- Automation emails about an invoice's due date go only for invoices that are still open, and only to clients and
+  contacts who accept invoice reminders. Both are checked again just before sending.
+- Companies with more than 200 upcoming visits get all their visit and assessment reminders, and one reminder that
+  fails no longer stops the others.
+- Invoicing plans with no end date keep getting new invoicing reminders on servers with more than 500 such plans.
+- WhatsApp links work for numbers written like "+44 (0)20 …". A number that has the country code but no "+" is
+  explained instead of getting the code twice.
 - The client balance report no longer counts a deposit that is held for a draft invoice as paid, so it matches the
   balance on the client's page.
 - The taxation report (cash) counts returned deposit credit in the period in which it was returned, and shows it with

@@ -17,6 +17,10 @@ test("Numbers become E.164 from the international form or the company's country"
   assert.equal(ok('(415) 555-0134', 'US'), '+14155550134');
   assert.equal(ok('1 415 555 0134', 'US'), '+14155550134', 'a North American number may start with its 1');
   assert.equal(ok('3300 0001', 'QA'), '+97433000001');
+  assert.equal(ok('+44 (0)7700 900123', 'GB'), '+447700900123', 'the (0) is dialed only inside the country');
+  assert.equal(ok('0044 (0) 7700 900123', null), '+447700900123');
+  assert.equal(ok('(0)7700 900123', 'GB'), '+447700900123');
+  assert.equal(ok('91234 56789', 'IN'), '+919123456789', 'a local number may start with the digits of the code');
   const problem = (raw: string | null, country: string | null) => {
     const result = toE164(raw, country);
     assert.equal(result.ok, false, `${raw}`);
@@ -27,6 +31,8 @@ test("Numbers become E.164 from the international form or the company's country"
   assert.match(problem('call the office', 'AE'), /not a phone number WhatsApp can use/);
   assert.match(problem('050 000 0001', null), /no country code/);
   assert.match(problem('050 000 0001', 'ZZ'), /no country code/);
+  assert.match(problem('91 90000 00001', 'IN'), /country code already.*\+919000000001/);
+  assert.match(problem('65 9123 4567', 'SG'), /country code already.*\+6591234567/);
   assert.match(problem('+971 12', null), /not a complete international number/);
   assert.match(problem('+0971500000001', null), /not a complete international number/);
   assert.match(problem('+97150000000000001', null), /not a complete international number/, 'more than 15 digits');
