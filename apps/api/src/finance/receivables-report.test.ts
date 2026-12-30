@@ -4,6 +4,7 @@ import {
   agedBucket,
   agedQuery,
   bucketLabels,
+  invoiceAging,
   projectedBucket,
   projectedQuery,
   receivablesCsvQuery,
@@ -45,6 +46,24 @@ test('Aged Receivables: late invoices by how late they are', () => {
   );
   assert.equal(agedQuery.safeParse({ bucket: 'LATE' }).success, false);
   assert.equal(receivablesCsvQuery.parse({}).view, 'PROJECTED');
+});
+
+test('Invoice aging of the business report: an invoice due today is current until the next local day', () => {
+  // Noon in Kolkata on October 16.
+  const invoice = { dueAt: new Date('2026-10-16T06:30:00Z'), totalCents: 1000, paidCents: 400 };
+  const aging = (now: string, invoices = [invoice]) =>
+    Object.values(invoiceAging(invoices, new Date(now), 'Asia/Kolkata'));
+  assert.deepEqual(aging('2026-10-16T18:29:00Z'), [600, 0, 0, 0], 'the evening of the due day');
+  assert.deepEqual(aging('2026-10-16T18:31:00Z'), [0, 600, 0, 0], 'the next local day');
+  assert.deepEqual(aging('2026-11-15T06:00:00Z'), [0, 600, 0, 0], '30 days late');
+  assert.deepEqual(aging('2026-11-16T06:00:00Z'), [0, 0, 600, 0], '31 days late');
+  assert.deepEqual(aging('2026-12-15T06:00:00Z'), [0, 0, 600, 0], '60 days late');
+  assert.deepEqual(aging('2026-12-16T06:00:00Z'), [0, 0, 0, 600], '61 days late');
+  assert.deepEqual(
+    Object.values(invoiceAging([{ ...invoice, dueAt: null }], new Date('2027-01-01T00:00:00Z'), 'Asia/Kolkata')),
+    [600, 0, 0, 0],
+    'no due date',
+  );
 });
 
 test("The columns after Invoice #, and the CSV's column choice", () => {

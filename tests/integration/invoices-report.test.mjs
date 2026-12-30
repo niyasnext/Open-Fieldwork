@@ -996,6 +996,13 @@ test('financial, work and lead source reports', async (t) => {
       aged.rows.every((row) => row.daysLate > 0),
       'only late invoices',
     );
+    const { totals, invoiceAging } = await ok('GET', '/reports');
+    const agedCents = aged.rows.reduce((sum, row) => sum + row.balanceCents, 0);
+    assert.deepEqual(
+      [totals.overdueCents, invoiceAging.currentCents],
+      [agedCents, totals.outstandingCents - agedCents],
+      'the business report counts the same invoices as overdue; one due today is current',
+    );
     assert.deepEqual(
       (await ok('GET', '/reports/aged-receivables?bucket=OVERDUE_OVER_90')).rows
         .map((row) => row.id)
