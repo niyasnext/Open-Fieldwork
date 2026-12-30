@@ -1,0 +1,429 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Columns3 } from 'lucide-react';
+import { companyDateKey, money } from '@/lib/api';
+import { useResource } from '@/lib/hooks';
+import { dateLabel } from '@/lib/time-presentation';
+import {
+  communicationPresets,
+  communicationRange,
+  communicationsPath,
+  customProblem,
+  visibleColumns,
+  type CommunicationPreset,
+} from '@/lib/invoices-report';
+import { ChecklistFileDownload } from '../checklists/file-download';
+import { labelIndexes, type ChartView } from '@/lib/timesheet-chart';
+import {
+  transactionDescription,
+  transactionLines,
+  transactionSeries,
+  type TransactionChartData,
+} from '@/lib/transaction-chart';
+import { Button, Empty, ErrorMessage, Loading, Select } from '../ui';
+import { PAGE, useChosenColumns } from './shared';
+
+type TransactionType = 'ALL' | 'PAID' | 'REFUNDED' | 'INVOICED';
+
+type TransactionRow = {
+  id: string;
+  kind: string;
+  type: string;
+  clientId: string;
+  clientName: string;
+  date: string;
+  totalCents: number;
+  note: string | null;
+  reference: string | null;
+  method: string | null;
+  invoiceNumbers: number[];
+  jobNumbers: number[];
+  postalCode: string | null;
+  paidLessTaxCents: number | null;
+  refundedOn: string | null;
+};
+
+type TransactionsReport = {
+  chart?: TransactionChartData;
+  columns: { key: string; label: string }[];
+  overview: {
+    paid: { count: number; cents: number };
+    refunded: { count: number; cents: number };
+    invoiced: { count: number; cents: number };
+    balanceCents: number;
+  };
+  rows: TransactionRow[];
+};
+
+const transactionDefaultColumns = [
+  'date',
+  'type',
+  'total',
+  'reference',
+  'method',
+  'jobNumbers',
+  'postalCode',
+  'paidLessTax',
+];
+
+const methodLabels: Record<string, string> = {
+  CASH: 'Cash',
+  CHECK: 'Check',
+  BANK_TRANSFER: 'Bank transfer',
+  CARD: 'Card',
+  OTHER: 'Other',
+};
+
+/** The overview's three figures by day or week. */
+function TransactionChart({ chart, view }: { chart: TransactionChartData; view: Exclude<ChartView, 'list'> }) {
+  if (!chart.points.length)
+    return <Empty title="No transactions" text="Nothing was invoiced, paid or refunded in this period." />;
+  const width = 640,
+    height = 180;
+  const drawn = transactionLines(chart.points, view, width, height);
+  const label = (start: string) => dateLabel(start, { month: 'short', day: 'numeric' });
+  const x = (index: number) => (chart.points.length <= 1 ? width / 2 : (index * width) / (chart.points.length - 1));
+  return (
+    <section
+      className="timesheet-chart"
+      aria-label={view === 'growth' ? 'Transactions by period' : 'Running totals of transactions'}
+    >
+      <div className="invoice-weekly-head">
+        <h3>{view === 'growth' ? `Totals by ${chart.groupBy}` : 'Running totals'}</h3>
+        <div className="insight-legend">
+          {transactionSeries.map(([series, name]) => (
+            <span key={series}>
+              <i className={`transaction-key ${series}`} />
+              {name}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="timesheet-chart-frame">
+        <div className="timesheet-chart-axis" aria-hidden="true">
+          <small>{money(drawn.top)}</small>
+          <small>0</small>
+        </div>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={transactionDescription(chart, view, money)}
+        >
+          <line x1="0" y1={height} x2={width} y2={height} className="timesheet-chart-base" />
+          {transactionSeries.map(([series]) => (
+            <polyline key={series} points={drawn.lines[series]} className={`transaction-line ${series}`} />
+          ))}
+          {chart.points.map((point, index) => (
+            <circle
+              key={point.start}
+              cx={x(index)}
+              cy={height - (drawn.values.paid[index] / drawn.top) * height}
+              r="3"
+              className="transaction-dot"
+            >
+              <title>{`${label(point.start)}${chart.groupBy === 'week' ? ' week' : ''}: ${transactionSeries.map(([series, name]) => `${name} ${money(drawn.values[series][index])}`).join(', ')}`}</title>
+            </circle>
+          ))}
+        </svg>
+      </div>
+      <div className="timesheet-chart-labels" aria-hidden="true">
+        {labelIndexes(chart.points.length).map((index) => (
+          <small
+            key={index}
+            style={{
+              left: `${chart.points.length <= 1 ? 50 : (index * 100) / (chart.points.length - 1)}%`,
+              ...(chart.points.length > 1 && index === 0
+                ? { transform: 'none' }
+                : chart.points.length > 1 && index === chart.points.length - 1
+                  ? { transform: 'translateX(-100%)' }
+                  : {}),
+            }}
+          >
+            {label(chart.points[index].start)}
+          </small>
+        ))}
+      </div>
+      <p className="invoice-weekly-note">
+        Each figure counts every entry in the period on its entry date, whatever type the list shows.
+        {chart.groupBy === 'week' ? ' Weeks start on your week start and are shown by their first day.' : ''}
+        {chart.regrouped ? ' The period is long, so it is shown by week.' : ''}
+        {chart.omitted
+          ? ` Only the latest ${chart.points.length} weeks are drawn; the running totals include the earlier ${chart.omitted}.`
+          : ''}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Invoices issued and money received or refunded in the period, by entry date, with an
+ * overview whose figures filter the list. It also has Growth and Cumulative views.
+ */
+export function TransactionsCard({ refresh }: { refresh: number }) {
+  const today = useMemo(() => companyDateKey(new Date()), []);
+  const timeSettings = useResource<{ weekStartsOn: number }>('time-settings');
+  const [preset, setPreset] = useState<CommunicationPreset>('this_month');
+  const [custom, setCustom] = useState({ from: '', to: '' });
+  const [type, setType] = useState<TransactionType>('ALL');
+  const [view, setView] = useState<ChartView>('list'),
+    [groupBy, setGroupBy] = useState<'day' | 'week'>('day');
+  const [chosen, choose] = useChosenColumns('open-fieldwork.transactions.columns');
+  const [picking, setPicking] = useState(false),
+    [shown, setShown] = useState(PAGE);
+  const problem = preset === 'custom' ? customProblem('custom', custom) : null;
+  const range = communicationRange(preset, today, timeSettings.data?.weekStartsOn ?? 1, custom);
+  const base = communicationsPath('reports/transactions', range);
+  const path = `${base}${base.includes('?') ? '&' : '?'}type=${type}${groupBy === 'week' ? '&groupBy=week' : ''}`;
+  const resource = useResource<TransactionsReport>(problem ? null : path, refresh);
+  useEffect(() => setShown(PAGE), [path]);
+  const data = resource.data;
+  const columns = data ? visibleColumns(chosen, data.columns, transactionDefaultColumns) : [];
+  const label = (key: string) => data?.columns.find((column) => column.key === key)?.label ?? key;
+  const csv = (keys: string[] | null) => {
+    const file = communicationsPath('reports/transactions/csv', range, keys);
+    return `${file}${file.includes('?') ? '&' : '?'}type=${type}`;
+  };
+  const fileName = `transactions-${range.from && range.to ? `${range.from}-to-${range.to}` : 'all-time'}.csv`;
+  const cell = (row: TransactionRow, key: string) => {
+    switch (key) {
+      case 'date':
+        return dateLabel(row.date, { year: 'numeric' });
+      case 'total':
+        return money(row.totalCents);
+      case 'paidLessTax':
+        return row.paidLessTaxCents === null ? '—' : money(row.paidLessTaxCents);
+      case 'method':
+        return row.method ? (methodLabels[row.method] ?? row.method) : '—';
+      case 'invoiceNumbers':
+        return row.invoiceNumbers.map((number) => `#${number}`).join(', ') || '—';
+      case 'jobNumbers':
+        return row.jobNumbers.map((number) => `#${number}`).join(', ') || '—';
+      case 'refundedOn':
+        return row.refundedOn ? dateLabel(row.refundedOn, { year: 'numeric' }) : '—';
+      default: {
+        const value = (row as unknown as Record<string, unknown>)[key];
+        return value === null || value === undefined || value === '' ? '—' : String(value);
+      }
+    }
+  };
+  const tile = (value: TransactionType, title: string, figure: { count: number; cents: number }) => (
+    <button
+      key={value}
+      type="button"
+      aria-pressed={type === value}
+      className={type === value ? 'selected' : ''}
+      onClick={() => setType((current) => (current === value ? 'ALL' : value))}
+    >
+      <span>{title}</span>
+      <strong>{figure.count}</strong>
+      <small>{money(figure.cents)}</small>
+    </button>
+  );
+  return (
+    <section className="card table-card invoices-report-card">
+      <div className="section-title padded">
+        <div>
+          <h2>Transaction list</h2>
+          <p>
+            Invoices issued and payments, deposits and refunds recorded in the period, by entry date. Choose a figure to
+            list only those.
+          </p>
+        </div>
+        <div className="action-group">
+          <Button type="button" variant="ghost" aria-expanded={picking} onClick={() => setPicking((value) => !value)}>
+            <Columns3 size={15} />
+            Columns
+          </Button>
+          <ChecklistFileDownload
+            path={csv(columns)}
+            fileName={fileName}
+            label="Export CSV"
+            type="text/csv"
+            disabled={!!problem || !data}
+          />
+          <ChecklistFileDownload
+            path={csv(null)}
+            fileName={fileName}
+            label="Export all columns"
+            type="text/csv"
+            disabled={!!problem || !data}
+          />
+        </div>
+      </div>
+      <div className="taxation-filters invoices-report-filters">
+        <Select
+          aria-label="Entry date within"
+          value={preset}
+          onChange={(event) => setPreset(event.target.value as CommunicationPreset)}
+        >
+          {communicationPresets.map(([key, text]) => (
+            <option key={key} value={key}>
+              {text}
+            </option>
+          ))}
+        </Select>
+        {preset === 'custom' ? (
+          <>
+            <label>
+              <span>From</span>
+              <input
+                type="date"
+                value={custom.from}
+                onChange={(event) => setCustom((current) => ({ ...current, from: event.target.value }))}
+              />
+            </label>
+            <label>
+              <span>To</span>
+              <input
+                type="date"
+                value={custom.to}
+                onChange={(event) => setCustom((current) => ({ ...current, to: event.target.value }))}
+              />
+            </label>
+          </>
+        ) : (
+          <span className="muted">
+            {range.from && range.to
+              ? `${dateLabel(range.from, { year: 'numeric' })} – ${dateLabel(range.to, { year: 'numeric' })}`
+              : 'All time'}
+          </span>
+        )}
+        {type !== 'ALL' && (
+          <Button type="button" variant="ghost" onClick={() => setType('ALL')}>
+            Show all types
+          </Button>
+        )}
+      </div>
+      {picking && data && (
+        <fieldset className="report-columns">
+          <legend>
+            Columns <small>Client name always shows</small>
+          </legend>
+          {data.columns.map((column) => (
+            <label key={column.key} className="inline-checkbox">
+              <input
+                type="checkbox"
+                checked={columns.includes(column.key)}
+                onChange={(event) =>
+                  choose(event.target.checked ? [...columns, column.key] : columns.filter((key) => key !== column.key))
+                }
+              />
+              {column.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {problem ? (
+        <ErrorMessage message={problem} />
+      ) : resource.error ? (
+        <ErrorMessage message={resource.error} retry={resource.reload} />
+      ) : !data ? (
+        <Loading />
+      ) : (
+        <>
+          <div className="report-statuses" role="group" aria-label="Transaction type">
+            {tile('PAID', 'Paid or deposited', data.overview.paid)}
+            {tile('REFUNDED', 'Refunded', data.overview.refunded)}
+            {tile('INVOICED', 'Invoiced', data.overview.invoiced)}
+          </div>
+          <div className="report-summary" role="group" aria-label="Balance">
+            <div>
+              <small>Balance</small>
+              <strong>{money(data.overview.balanceCents)}</strong>
+              <small>Invoiced less paid, plus refunded</small>
+            </div>
+          </div>
+          <div className="report-views">
+            <div className="segmented" role="group" aria-label="Transaction list view">
+              {(['list', 'growth', 'cumulative'] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={view === item}
+                  className={view === item ? 'selected' : ''}
+                  onClick={() => setView(item)}
+                >
+                  {item === 'list' ? 'List' : item === 'growth' ? 'Growth' : 'Cumulative'}
+                </button>
+              ))}
+            </div>
+            {view !== 'list' && (
+              <div className="segmented" role="group" aria-label="Group totals by">
+                {(['day', 'week'] as const).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={groupBy === item}
+                    className={groupBy === item ? 'selected' : ''}
+                    onClick={() => setGroupBy(item)}
+                  >
+                    {item === 'day' ? 'Day' : 'Week'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {view !== 'list' ? (
+            data.chart && <TransactionChart chart={data.chart} view={view} />
+          ) : !data.rows.length ? (
+            <Empty title="No transactions" text="Nothing was invoiced, paid or refunded in this period." />
+          ) : (
+            <div className="table-scroll">
+              <table className="invoices-report-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Client name</th>
+                    {columns.map((key) => (
+                      <th
+                        scope="col"
+                        key={key}
+                        className={key === 'total' || key === 'paidLessTax' ? 'numeric' : undefined}
+                      >
+                        {label(key)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.slice(0, shown).map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <Link className="subtitle-link" href={`/clients/${row.clientId}`}>
+                          {row.clientName}
+                        </Link>
+                      </td>
+                      {columns.map((key) => (
+                        <td
+                          key={key}
+                          className={
+                            key === 'total' || key === 'paidLessTax'
+                              ? 'numeric'
+                              : key === 'note'
+                                ? 'report-wrap'
+                                : undefined
+                          }
+                        >
+                          {cell(row, key)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {view === 'list' && data.rows.length > shown && (
+            <div className="report-more">
+              <Button type="button" variant="secondary" onClick={() => setShown((count) => count + PAGE)}>
+                Show more ({data.rows.length - shown} more)
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

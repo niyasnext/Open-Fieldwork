@@ -25,7 +25,7 @@ All days are company-local, and "the last 30 days" and "the last 90 days" includ
     - `LAST_12_MONTHS`.
     - `LAST_YEAR_TO_DATE`, `LAST_2_YEARS_TO_DATE` and `LAST_3_YEARS_TO_DATE`: calendar months from 1 January of that year through this month.
   - **Year-to-date comparison:** runs through today and through the same day last year.
-- **Revenue by lead source** (`GET /insights/revenue-by-lead-source`). This is the lead source report ([invoices-report.md](invoices-report.md)) for leads created in the last 90 days: each lead's first sent invoice, by source. The amount is that report's invoice value, which is the invoice total, so the widget matches the report it opens.
+- **Revenue by lead source** (`GET /insights/revenue-by-lead-source`). This is the lead source report ([lead source report](reports/lead-sources.md)) for leads created in the last 90 days: each lead's first sent invoice, by source. The amount is that report's invoice value, which is the invoice total, so the widget matches the report it opens.
   - Sources without invoice value are left out. "No lead source" comes last.
 - **Cashflow** (`GET /insights/cashflow`; the period applies to payment methods only, last 30 days by default).
   - **Receivables:** the client balance summary over all time gives the clients owing and their total. It also lists the three clients who owe most, with the balance of their past-due invoices.

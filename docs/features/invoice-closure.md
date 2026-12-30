@@ -93,4 +93,4 @@ Financial settlement and collection follow-up are separate. Paid needs recorded 
 - Telling the client about a bad-debt write-off.
 - Text message void notices.
 
-The invoices report filtered to Bad debt lists and exports written-off invoices ([invoices-report.md](invoices-report.md)). Refunds are covered in [refunds](refunds.md); a refunded invoice returns to Partially paid or Awaiting payment by itself.
+The invoices report filtered to Bad debt lists and exports written-off invoices ([invoices report](reports/invoices.md)). Refunds are covered in [refunds](refunds.md); a refunded invoice returns to Partially paid or Awaiting payment by itself.

@@ -1,0 +1,10 @@
+# Projected income and aged receivables
+
+- **Invoices:** those awaiting payment (issued or partly paid) with a balance; drafts, paid, void and bad-debt invoices owe nothing here. Days are company-local whole days (the business report's aging totals count from the due instant).
+- **Projected income:** `GET /reports/projected-income?bucket=` returns `{today, timeZone, currency, bucket, categories, columns, rows}`. `columns` (`{key, label}` after Invoice #) are client, email, phone, subject, issued date, due date, days until due or days late, category, total, balance; aged receivables returns them too.
+  - **Categories:** Late, Due within 7 days (today to 6 days), Due in 7 to 30 days, Due in 31 to 60 days, Due in over 60 days, No due date. Each has a count and a balance.
+  - **Rows:** invoice number, subject, client name, email and phone, issued and due dates, days until due (negative when late), total, balance and category; late first, then by due date, undated last.
+  - **Filter:** `bucket` narrows the rows; the categories stay. An unknown category is a 400.
+- **Aged receivables:** `GET /reports/aged-receivables?bucket=`: only late invoices, with days late, in 1–30, 31–60, 61–90 and over 90 days late, the latest first.
+- **CSV:** `GET /reports/receivables/csv?view=PROJECTED|AGED&bucket=&columns=` (`receivables.csv`) with the client's email and phone (useful for follow-up), dates, days, category, total and balance, and a Total line. A category of the other view is a 400. `columns=` (comma-separated keys) gives Invoice # and the chosen columns in the order asked, with the total under Balance when it is chosen; unknown keys are 400; without it, every column. The CSV keeps the report order.
+- **Web:** a **Projected income** card under Client balances with a Projected income | Aged receivables switch, the category buttons (pressed to filter, again to clear), the table (invoice numbers link to the invoice; "Due today", "In 10 days", "40 days late"; rows sort by a clicked header, empty values last) and **Export CSV**.

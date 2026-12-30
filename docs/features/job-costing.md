@@ -81,7 +81,7 @@ One account-wide minimum margin for one-off jobs. The data is `Company.profitAle
 ## Related reports
 
 - The job table on the Reports page is based on invoiced revenue. Its profit alert warning and filter use the job costing margin, so the two can differ.
-- The one-off and recurring jobs reports carry job costing columns for users with Job costing ([invoices-report.md](invoices-report.md)).
+- The [one-off jobs report](reports/one-off-jobs.md) carries job costing columns for users with Job costing.
 - Insights shows profit for the five latest one-off jobs ([insights.md](insights.md#jobs-and-profit-and-loss)).
 
 ## Not supported

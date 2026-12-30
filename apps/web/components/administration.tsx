@@ -34,27 +34,25 @@ import { EmailReplyToSettings } from './email-reply-to';
 import { EmailDeliverabilitySettings } from './email-deliverability';
 import { RevenueGoalCard } from './revenue-goal';
 import { TaxationReportCard } from './taxation-report';
-import {
-  ClientBalanceCard,
-  ClientCommunicationsCard,
-  ClientsReportCard,
-  ContactInfoCard,
-  DeleteLogCard,
-  InvoicesReportCard,
-  LeadSourceCard,
-  ProductsReportCard,
-  QuotesReportCard,
-  ReceivablesCard,
-  OneOffJobsReportCard,
-  RecurringJobsReportCard,
-  ReengagementCard,
-  RequestsReportCard,
-  SalespersonPerformanceCard,
-  TeamProductivityCard,
-  TimesheetsReportCard,
-  TransactionsCard,
-  VisitsReportCard,
-} from './invoices-report';
+import { ClientBalanceCard } from './reports/client-balance';
+import { ClientCommunicationsCard } from './reports/client-communications';
+import { ReengagementCard } from './reports/client-reengagement';
+import { ClientsReportCard } from './reports/clients';
+import { ContactInfoCard } from './reports/contact-info';
+import { DeleteLogCard } from './reports/delete-log';
+import { InvoicesReportCard } from './reports/invoices';
+import { LeadSourceCard } from './reports/lead-sources';
+import { OneOffJobsReportCard } from './reports/one-off-jobs';
+import { ProductsReportCard } from './reports/products';
+import { QuotesReportCard } from './reports/quotes';
+import { ReceivablesCard } from './reports/receivables';
+import { RecurringJobsReportCard } from './reports/recurring-jobs';
+import { RequestsReportCard } from './reports/requests';
+import { SalespersonPerformanceCard } from './reports/salesperson-performance';
+import { TeamProductivityCard } from './reports/team-productivity';
+import { TimesheetsReportCard } from './reports/timesheets';
+import { TransactionsCard } from './reports/transactions';
+import { VisitsReportCard } from './reports/visits';
 import {
   BusinessHoursFields,
   CompanyDetailsFields,

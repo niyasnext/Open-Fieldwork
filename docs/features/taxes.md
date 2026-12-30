@@ -82,7 +82,7 @@ PDFs, staff pages and the portal show one row per component, for example "CGST (
   - **Title line:** the basis, range and time zone.
   - **Columns:** Section, Tax, Rate %, Invoices or Entries, Taxable, Non-taxable, Tax, Total, Currency.
   - **Rows:** each row; each component of a group as "GST (18%): CGST" with its tax; totals; written off (accrual) or unallocated and total collected (cash).
-  - **Amounts:** decimal, cells escaped like other CSVs. Plain negative numbers are not prefixed (see [invoices report](invoices-report.md#csv)).
+  - **Amounts:** decimal, cells escaped like other CSVs. Plain negative numbers are not prefixed (see [invoices report](reports/invoices.md#csv)).
 - **Web:** a **Taxation** card on Business reports.
   - **Controls:** Accrual | Cash; Export CSV; a Period select (this or last month, quarter or year, or a custom From and To checked before asking).
   - **Table:** tax, invoices (accrual), taxable, non-taxable, tax and total, with component rows and totals.

@@ -250,7 +250,7 @@ after(async () => {
   await db.$disconnect();
 });
 
-// Docs/features/invoices-report.md.
+// Docs: docs/features/reports/invoices.md.
 test('financial, work and lead source reports', async (t) => {
   await t.test(
     'every invoice with its client, addresses, dates, team, jobs, status, lines, amounts and custom fields',
@@ -526,7 +526,7 @@ test('financial, work and lead source reports', async (t) => {
     assert.equal((await api('GET', '/reports/invoices?status=OVERDUE')).status, 400);
   });
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/client-balance.md.
   await t.test(
     'the client balance summary: owing and credit clients, matching each billing card over all time',
     async () => {
@@ -623,7 +623,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/products.md.
   await t.test(
     'products and services: uses on sent quotes, scheduled jobs and sent invoices, grouped by name',
     async () => {
@@ -774,7 +774,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/lead-sources.md.
   await t.test(
     'lead sources: leads created in the range, with requests, quotes, jobs, invoices and first-invoice value',
     async () => {
@@ -913,7 +913,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Projected Income Report and its Aged Receivables view: docs/features/invoices-report.md.
+  // Projected Income Report and its Aged Receivables view: docs/features/reports/receivables.md.
   await t.test('projected income by when invoices are due, and aged receivables by how late they are', async () => {
     const noon = (days) => new Date(`${localDay(days)}T06:30:00.000Z`);
     const open = {};
@@ -1102,7 +1102,7 @@ test('financial, work and lead source reports', async (t) => {
     );
   });
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/quotes.md.
   await t.test(
     'quotes: client, salesperson, first send and sender, dates, deposits and status; overview, conversion, filters and CSV',
     async () => {
@@ -1279,7 +1279,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/requests.md.
   await t.test(
     'requests: client, address, assessment, team, quote and job numbers, status and answers; overview, filters and CSV',
     async () => {
@@ -1441,7 +1441,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/visits.md.
   await t.test(
     'visits: dates, team, completion, values, durations, tracked time and job fields; totals, filters and CSV',
     async () => {
@@ -1649,7 +1649,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // One-Off Jobs Report and Recurring Jobs Report: docs/features/invoices-report.md.
+  // One-Off Jobs Report and Recurring Jobs Report: docs/features/reports/one-off-jobs.md and recurring-jobs.md.
   await t.test(
     'jobs: one-off jobs by visits, start, creation and closing with Job costing columns; recurring jobs by billing, activity and start; filters and CSV',
     async () => {
@@ -2100,7 +2100,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/clients.md.
   await t.test(
     'clients: leads and active clients with sent quotes, jobs, sent invoices and conversion; status, lead source and created filters; CSV',
     async () => {
@@ -2278,7 +2278,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/team-productivity.md.
   await t.test(
     'team productivity: visits, revenue split by tracked time or equally, custom visit prices, job and general time, productivity; ranges, access and CSV',
     async () => {
@@ -2540,7 +2540,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/client-reengagement.md.
   await t.test(
     'client re-engagement: clients whose last closed job is more than 12 months old, newest first; active jobs, archived clients, the boundary and CSV',
     async () => {
@@ -2657,7 +2657,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/delete-log.md.
   await t.test(
     'delete log: each deletion with its type, title, client, who and when, newest first; the user filter, CSV and access',
     async () => {
@@ -2809,7 +2809,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Client contact info and Property list: docs/features/invoices-report.md.
+  // Client contact info and Property list: docs/features/reports/contact-info.md.
   await t.test(
     'client contact info and property list: active clients with lead state and contact details, properties with address and tax; CSV and access',
     async () => {
@@ -2959,7 +2959,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/client-communications.md.
   await t.test(
     'client communications: every client email with sent date, recipients, status and type, newest first; the range, CSV and access',
     async () => {
@@ -3085,7 +3085,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/salesperson-performance.md.
   await t.test(
     'salesperson performance: quotes drafted in the range by salesperson, sent, converted, drafted and archived, conversion and issued invoices; CSV and access',
     async () => {
@@ -3195,7 +3195,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/timesheets.md.
   await t.test(
     'timesheets: finished time entries by person and start, what they were for, client, totals; range, CSV and access',
     async () => {
@@ -3469,7 +3469,7 @@ test('financial, work and lead source reports', async (t) => {
     },
   );
 
-  // Docs/features/invoices-report.md.
+  // Docs: docs/features/reports/transactions.md.
   await t.test(
     'transaction list: invoices issued and payments, deposits and refunds by entry date; paid less tax, refunded on, the overview, type filter and CSV',
     async () => {

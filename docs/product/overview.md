@@ -97,7 +97,7 @@ Each item links to its detailed behavior contract in [`docs/features/`](../featu
 ### Reports and automation
 
 - Financial, work, client, lead-source, team and tax reports with CSV export
-  ([reports](../features/invoices-report.md), [taxes](../features/taxes.md)).
+  ([reports](../features/reports.md), [taxes](../features/taxes.md)).
 - Insights dashboard and revenue goals ([insights](../features/insights.md), [revenue goals](../features/revenue-goals.md)).
 - Activity feed ([activity feed](../features/activity-feed.md)).
 - Rule-based automations ([automations](../features/automations.md)).
