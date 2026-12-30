@@ -22,6 +22,9 @@ Open Fieldwork runs the working day of a company that sends people to customers:
 plumbing, heating and cooling, property maintenance and similar trades. The office plans the work, the crew does it from
 a phone, the client approves and follows it online, and the invoice is made from what was actually done.
 
+**Status: active and young.** Version 0.1 is the first public release. Read the [current limits](#current-limits) before
+you rely on it.
+
 [Quick start](#quick-start) · [Features](#features) · [Self-hosting](#self-hosting) · [Documentation](docs/README.md) ·
 [Roadmap](ROADMAP.md) · [Contributing](#contributing)
 
@@ -35,11 +38,8 @@ a phone, the client approves and follows it online, and the invoice is made from
   notes, photos, checklists and time when the connection returns.
 - **Careful with money.** Amounts are whole cents calculated on the server, and the database itself refuses an invoice
   whose payments do not add up.
-- **Open to change.** Apache-2.0, TypeScript throughout, a documented REST API, and a written description of how
+- **Open to change.** Apache-2.0, a TypeScript API and web app, documented REST endpoints, and a written description of how
   [each feature](docs/README.md#feature-reference) behaves.
-
-It is young software: version 0.1 is the first public release. Read the [current limits](#current-limits) before you
-rely on it.
 
 ## Features
 
@@ -170,7 +170,7 @@ Working with an AI coding agent? [AGENTS.md](AGENTS.md) has the commands, the co
   [issues](https://github.com/niyasnext/Open-Fieldwork/issues). [SUPPORT.md](SUPPORT.md) says what to expect.
 - Security problems: report them privately, see [SECURITY.md](SECURITY.md).
 - Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). [GOVERNANCE.md](GOVERNANCE.md) explains who
-  decides and how to become a maintainer.
+  decides and how to become a maintainer. The lead maintainer is [@niyasnext](https://github.com/niyasnext).
 
 If Open Fieldwork is useful to you, a star helps other people find it.
 
