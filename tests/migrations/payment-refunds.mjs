@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/payment-refunds.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160031_payment_refunds');
-assert.equal(target, 30, 'Expected migrations001–030 before 031');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/payment-refunds.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–030; populate a paid invoice, a partly paid invoice with two payments, a bad-debt invoice after a payment and deposits (voided and unapplied); snapshot; apply031; compare every column; refund part and the rest of a payment with matching paid amounts and statuses, and void a deposit as refunded; then exercise invalid amounts, methods, scopes, over-refunds, unmatched paid amounts, edits, deletions and void reasons',
   migrationSha256: {},
   checks: [],
 };
@@ -82,7 +78,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Refund fixture A','Asia/Kolkata');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A',now());
@@ -100,23 +96,6 @@ try {
     INSERT INTO "Deposit" (id,"companyId","clientId","amountCents",method,"receivedAt","idempotencyKey") VALUES ('dep-open','co-a','client-a',1500,'CASH',now(),'fixture-dep-open'), ('dep-void','co-a','client-a',700,'CASH',now(),'fixture-dep-void'), ('dep-keep','co-a','client-a',400,'CHECK',now(),'fixture-dep-keep');
     UPDATE "Deposit" SET "voidedAt"=now(), "voidReason"='DUPLICATE' WHERE id='dep-void';
     COMMIT;`);
-  const tables = ['Invoice', 'Payment', 'Deposit'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 031 changes no existing rows');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.originalSnapshotSha256 = sha(JSON.stringify(before));
-  evidence.checks.push(
-    'Paid, partly paid and bad-debt invoices, their payments and deposits are unchanged; the replaced paid check and the new deposit check validated every existing row',
-  );
   sql(`BEGIN;
     INSERT INTO "PaymentRefund" (id,"companyId","paymentId","invoiceId","amountCents",method,"refundedAt","idempotencyKey","createdById") VALUES ('ref-1','co-a','pay-paid','inv-paid',2500,'CASH',now(),'fixture-ref-1','user-a');
     UPDATE "Invoice" SET "paidCents"=7500, status='PARTIALLY_PAID' WHERE id='inv-paid';
@@ -212,6 +191,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Payment refund migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Payment refund rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

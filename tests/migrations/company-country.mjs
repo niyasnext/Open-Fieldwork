@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/company-country.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180068_company_country');
-assert.equal(target, 67, 'Expected migrations 001–067 before 068');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/company-country.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–067; populate companies in INR, USD and AUD; apply 068; compare; store countries; then try invalid countries',
   migrationSha256: {},
   checks: [],
 };
@@ -80,22 +76,16 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(
     `INSERT INTO "Company" (id,name,"timeZone",currency) VALUES ('co-in','Rupees','Asia/Kolkata','INR'),('co-us','Dollars','America/New_York','USD'),('co-au','Wattle','Australia/Sydney','AUD');`,
   );
-  const snapshot = () => data(`SELECT coalesce(jsonb_agg(to_jsonb(t) - 'country' ORDER BY id),'[]') FROM "Company" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 068 changes no company');
   assert.deepEqual(
     data(`SELECT jsonb_agg(country ORDER BY id) FROM "Company";`),
     [null, null, null],
     'no country until one is chosen',
   );
-  evidence.preservedRows = { Company: before.length };
-  evidence.checks.push('Companies in INR, USD and AUD are unchanged and have no country until one is chosen');
+  evidence.checks.push('A company has no country until one is chosen');
   sql(`UPDATE "Company" SET country='AU' WHERE id='co-au'; UPDATE "Company" SET country='IN' WHERE id='co-in';`);
   assert.deepEqual(data(`SELECT jsonb_agg(jsonb_build_array(id, country) ORDER BY id) FROM "Company";`), [
     ['co-au', 'AU'],
@@ -153,6 +143,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Company country migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Company country rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

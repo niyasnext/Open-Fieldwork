@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/numeric-date-formats.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180067_numeric_date_formats');
-assert.equal(target, 66, 'Expected migrations 001–066 before 067');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/numeric-date-formats.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–066; populate companies with month-first, day-first and automatic formats; apply 067; compare; store the numeric formats; then try invalid formats',
   migrationSha256: {},
   checks: [],
 };
@@ -80,18 +76,11 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`INSERT INTO "Company" (id,name,"timeZone","dateFormat","timeFormat") VALUES
       ('co-mdy','Month first','Asia/Kolkata','MDY','12'),
       ('co-dmy','Day first','Europe/London','DMY','24'),
       ('co-auto','Automatic','America/Toronto',NULL,NULL);`);
-  const snapshot = () => data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM "Company" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 067 changes no company');
-  evidence.preservedRows = { Company: before.length };
-  evidence.checks.push('Companies with month first, day first and automatic formats are unchanged');
   sql(`UPDATE "Company" SET "dateFormat"='MDY_NUMERIC' WHERE id='co-mdy';
     UPDATE "Company" SET "dateFormat"='DMY_NUMERIC' WHERE id='co-dmy';
     UPDATE "Company" SET "dateFormat"='YMD' WHERE id='co-auto';`);
@@ -156,6 +145,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Numeric date formats migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Numeric date formats rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

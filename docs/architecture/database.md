@@ -20,44 +20,58 @@ The Prisma client is generated with `pnpm db:generate` (`prisma generate`); buil
 
 ### Naming
 
-Each migration directory is named `<date><sequence>_<name>`, for example `202610200113_email_feedback`: an eight-digit date followed by a four-digit sequence number that increases across the whole chain. Documentation refers to migrations by that sequence number ("migration 113").
+Each migration directory is named `<date><sequence>_<name>`, for example `202612310114_baseline`: an eight-digit date followed by a four-digit sequence number that increases across the whole chain. The next one is number 115. Documentation refers to migrations by that sequence number ("migration 113").
+
+### The baseline
+
+`202612310114_baseline` creates the complete schema of version 0.1.0: every table, index, key, `CHECK` constraint, function and trigger. It replaced the 113 migrations of that version, and it was written from a database that ran all of them, not from `schema.prisma`.
+
+- **Numbers up to 113** in the documentation and in code comments mean those migrations. What they created is in the baseline; the original files are in the [v0.1.0 tag](https://github.com/niyasnext/Open-Fieldwork/tree/v0.1.0/packages/database/prisma/migrations).
+- **A new database** runs the baseline and the migrations after it.
+- **A complete 0.1.0 database** already has everything in the baseline. `packages/database/migrate.mjs` recognizes it by the 113 names in `migrations-0.1.0.json` and records the baseline as applied without running it. The 113 old rows stay in `_prisma_migrations` as history.
+- **An incomplete 0.1.0 database** (a migration is missing or failed) is refused before anything is changed; [upgrades](../operations/upgrades.md#from-010) says what to do.
+- **It was a one-time exception.** `scripts/check-migrations.mjs` allows this one replacement and nothing else, and fixes the content of the baseline and of the list.
 
 ### Conventions
 
 - **One new migration per schema change.** Write the SQL in a new directory and update `schema.prisma` to match.
-- **Never edit an applied migration.** Prisma records each migration's checksum, and installations have already applied it. Fix mistakes with a new, corrective migration.
-- **Never run `prisma db push`, `prisma migrate dev` or `prisma migrate reset` against a database that matters.** The migrations contain SQL that `schema.prisma` cannot express: `CHECK` constraints (from the initial migration on), partial unique indexes (for example one running timer per employee in migration 005), composite company foreign keys, and PL/pgSQL functions and triggers (from migration 010 on). `db push` and `migrate dev` compare the database with `schema.prisma` and would drop or never create those objects; `migrate reset` deletes all data. The workspace scripts only generate the client, deploy migrations and seed.
-- **Database rules back up API rules.** Triggers and checks guard money totals, document states, deletions, sealed files and company ownership, for example `fieldwork_quote_acceptance_guard` (migration 016) keeps an accepted quote's terms from changing, and `invoice_delivery_append_only` keeps invoice delivery history append-only.
+- **Never edit a migration, the baseline included.** Prisma records each migration's checksum, and installations have already applied it. Fix mistakes with a new, corrective migration.
+- **Never run `prisma db push`, `prisma migrate dev` or `prisma migrate reset` against a database that matters.** The migrations contain SQL that `schema.prisma` cannot express: `CHECK` constraints, partial unique indexes (for example one running timer per employee), composite company foreign keys, and PL/pgSQL functions and triggers. `db push` and `migrate dev` compare the database with `schema.prisma` and would drop or never create those objects; `migrate reset` deletes all data. The workspace scripts only generate the client, deploy migrations and seed.
+- **Database rules back up API rules.** Triggers and checks guard money totals, document states, deletions, sealed files and company ownership, for example `fieldwork_quote_acceptance_guard` keeps an accepted quote's terms from changing, and `invoice_delivery_append_only` keeps invoice delivery history append-only.
 - **Existing rows stay valid.** A migration that adds a rule decides explicitly what happens to rows created before it (a default, a backfill, or leaving historical values unknown); feature contracts note this, for example "rows created before migration 022".
 
 ### Function and trigger names
 
-Database functions created by migrations keep the historical `fieldwork_` prefix, for example `fieldwork_quote_acceptance_guard`, `fieldwork_invoice_status_guard` and `fieldwork_check_invoice_paid`. They are created by applied migrations, so renaming them would mean rewriting migration history. New functions may follow the same prefix for consistency.
+Database functions created by migrations keep the historical `fieldwork_` prefix, for example `fieldwork_quote_acceptance_guard`, `fieldwork_invoice_status_guard` and `fieldwork_check_invoice_paid`. Every installation has them under these names, and the baseline never changes. New functions may follow the same prefix for consistency.
 
 ### Applying migrations
 
-| Command                                        | What it runs                                                                                                        |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `pnpm db:migrate`                              | `scripts/database.mjs migrate` with `.env` loaded, which runs `prisma migrate deploy` in `@open-fieldwork/database` |
-| `tools` image (default command)                | `prisma migrate deploy` with the container's `DATABASE_URL`                                                         |
-| `migrate` service in `deploy/compose.app.yaml` | The `tools` image; the API container starts only after it succeeds                                                  |
-| `pnpm test:integration`                        | `prisma migrate deploy` against the separate `open_fieldwork_test_<n>` databases before the suites run              |
+| Command                                        | What it runs                                                                                                   |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `pnpm db:migrate`                              | `scripts/database.mjs migrate` with `.env` loaded, which runs `packages/database/migrate.mjs`                  |
+| `tools` image (default command)                | `packages/database/migrate.mjs` with the container's `DATABASE_URL`                                            |
+| `migrate` service in `deploy/compose.app.yaml` | The `tools` image; the API container starts only after it succeeds                                             |
+| `pnpm test:integration`                        | `packages/database/migrate.mjs` against the separate `open_fieldwork_test_<n>` databases before the suites run |
 
-`prisma migrate deploy` applies pending migrations in order and records them in the `_prisma_migrations` table. It never generates migrations, drops data or asks questions, so it is safe to run on every deployment. Take a backup first ([backup and restore](../operations/backup-and-restore.md), [upgrades](../operations/upgrades.md)).
+`packages/database/migrate.mjs` first looks at the migration history. It refuses an incomplete 0.1.0 database, records the baseline in a complete one, and then runs `prisma migrate deploy`, which applies pending migrations in order and records them in the `_prisma_migrations` table. It never generates migrations, drops data or asks questions, so it is safe to run on every deployment. Do not run `prisma migrate deploy` directly on a 0.1.0 database: the baseline fails there without changing a table. `pnpm db:migrate` repairs that. Take a backup first ([backup and restore](../operations/backup-and-restore.md), [upgrades](../operations/upgrades.md)).
 
 ### Migration guard tests
 
-`tests/migrations/*.mjs` check that migrations upgrade **populated** databases safely. Each script:
+`tests/migrations/*.mjs` check the rules that the migrations put into the database. Each script:
 
 1. requires a loopback `DATABASE_URL` and the local PostgreSQL container (`MIGRATION_TEST_CONTAINER` names another one);
 2. creates an exactly named, disposable database, never the main or integration database;
-3. applies the chain up to the migration under test, inserts representative data, then applies that migration;
-4. checks that existing rows are preserved or converted as intended and that the new constraints reject invalid writes;
+3. applies every migration and inserts representative data;
+4. checks the default values, that valid writes are accepted and that the constraints and triggers reject invalid ones;
 5. drops the database, verifies it is gone, and writes a JSON result to `test-results/evidence/<name>-migration.json`.
 
-`tests/migrations/fresh-chain.mjs` applies the whole chain twice to an empty database (the second run must apply nothing) and compares the result with `schema.prisma`. The only differences it allows are the SQL-only constraints and indexes that Prisma cannot model, and relations that the database backs with a stricter foreign key, such as one that includes the company.
+Three scripts check the migrations themselves. Two of them need the git tag `v0.1.0`; if it is missing, they print the command that fetches it.
 
-`pnpm test:migrations` runs all of them, several at a time, after `pnpm infra:up`; `pnpm test:migrations deposits crews` runs those with a word in their name. CI runs them all. A new migration that changes existing data or adds constraints should come with its own guard script.
+- `baseline-matches-0.1.0.mjs` builds one database from the 113 migrations of the release and one from the baseline, and compares a complete dump of both: schema and rows.
+- `upgrade-from-0.1.0.mjs` runs the upgrade on a complete, a partly migrated and a failed 0.1.0 database and on an empty one, twice where it succeeds, and compares every row before and after.
+- `fresh-chain.mjs` applies the whole chain twice to an empty database (the second run must apply nothing) and compares the result with `schema.prisma`. The only differences it allows are the SQL-only constraints and indexes that Prisma cannot model, and relations that the database backs with a stricter foreign key, such as one that includes the company.
+
+`pnpm test:migrations` runs all of them, several at a time, after `pnpm infra:up`; `pnpm test:migrations deposits crews` runs those with a word in their name. CI runs them all. A new migration that adds constraints should come with its own guard script. One that changes existing rows should apply the migrations before it, insert rows, apply it and compare them.
 
 ## Seeding
 

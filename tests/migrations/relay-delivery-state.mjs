@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/relay-delivery-state.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610190095_relay_delivery_state');
-assert.equal(target, 94, 'Expected migrations 001–094 before 095');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/relay-delivery-state.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–094; store a quote send with a reminder episode, two reminder occurrences with an authorized attempt, and queued appointment reminders; check that 094 refuses the DELIVERED state; apply 095; move rows to DELIVERED and DELIVERED_LOCAL and attempt forbidden states in this disposable database.',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(text);
     evidence.migrationSha256[name] = sha(text);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const rules = JSON.stringify({
     quoteRules: [
       { slot: 1, enabled: true, daysAfter: 2 },
@@ -127,46 +123,13 @@ try {
       reason: output.match(/ERROR:\s+\w{5}:\s+([^\n]+)/)?.[1]?.slice(0, 200) ?? null,
     });
   };
-  reject(
-    'before 095 a reminder occurrence cannot be DELIVERED',
-    `UPDATE "ReminderOccurrence" SET state='DELIVERED',"deliveredAt"=now() WHERE id='occ-1';`,
-    /ReminderOccurrence_state_check/,
-  );
-  reject(
-    'before 095 a reminder attempt cannot be DELIVERED',
-    `UPDATE "ReminderAttempt" SET result='DELIVERED',"finishedAt"=now() WHERE id='att-1';`,
-    /ReminderAttempt_state_check/,
-  );
-  reject(
-    'before 095 an appointment reminder cannot be DELIVERED',
-    `UPDATE "AppointmentReminder" SET state='DELIVERED' WHERE id='appt-r1';`,
-    /AppointmentReminder_record_check|AppointmentReminder_append_only/,
-  );
-  evidence.checks.push(
-    'Before 095 the DELIVERED state is refused on reminder occurrences, attempts and appointment reminders',
-  );
-  const tables = ['OutboxEvent', 'ReminderEpisode', 'ReminderOccurrence', 'ReminderAttempt', 'AppointmentReminder'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  assert.deepEqual(snapshot(), before, 'Migration 095 changes no row');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push(
-    'Every outbox event, reminder episode, occurrence, attempt and appointment reminder is unchanged by the upgrade',
-  );
   sql(`UPDATE "ReminderOccurrence" SET state='DELIVERED',"deliveredAt"=now() WHERE id='occ-1';
     UPDATE "ReminderAttempt" SET result='DELIVERED',"finishedAt"=now() WHERE id='att-1';
     UPDATE "ReminderOccurrence" SET state='DELIVERED_LOCAL',"deliveredAt"=now() WHERE id='occ-2';
     UPDATE "AppointmentReminder" SET state='DELIVERED' WHERE id='appt-r1';
     UPDATE "AppointmentReminder" SET state='DELIVERED_LOCAL' WHERE id='appt-r2';`);
   evidence.checks.push(
-    'After 095 a reminder occurrence, its attempt and an appointment reminder become DELIVERED; DELIVERED_LOCAL still works',
+    'A reminder occurrence, its attempt and an appointment reminder become DELIVERED; DELIVERED_LOCAL still works',
   );
   reject(
     'a delivered occurrence has a delivery time',
@@ -215,7 +178,7 @@ try {
     'refused writes change nothing',
   );
   evidence.checks.push(
-    `${rejected.length} mutations rejected: DELIVERED before 095 (3); after it a delivered occurrence without a time, unknown states and results, a delivered or captured appointment reminder changing state, other field changes, deletion and an unknown state on insert`,
+    `${rejected.length} mutations rejected: a delivered occurrence without a time, unknown states and results, a delivered or captured appointment reminder changing state, other field changes, deletion and an unknown state on insert`,
   );
   evidence.status = 'PASS';
 } catch (error) {
@@ -242,6 +205,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Relay delivery state migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Relay delivery state rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

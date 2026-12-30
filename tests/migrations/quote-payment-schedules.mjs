@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/quote-payment-schedules.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160037_quote_payment_schedules');
-assert.equal(target, 36, 'Expected migrations001–036 before 037');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/quote-payment-schedules.mjs',
-  migration: migrations[target],
-  method:
-    "Apply001–036; populate a draft, an awaiting, an approved (standing acceptance) and a converted quote; snapshot; apply037; compare; add a three-installment percentage schedule with the first installment as the required deposit to the draft; then exercise definitions, company scope, the schedule shape at commit, the deposit link, the frozen states and the acceptance guard; supersede the approved quote's acceptance and revise its schedule",
   migrationSha256: {},
   checks: [],
 };
@@ -81,7 +77,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   // Quotes walk DRAFT → AWAITING_RESPONSE → APPROVED (migration026); items are added while they are drafts.
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Quote schedule fixture A','Asia/Kolkata'),('co-b','Quote schedule fixture B','Asia/Kolkata');
@@ -100,25 +96,6 @@ try {
     UPDATE "Quote" SET status='APPROVED', "approvedAt"=${at} WHERE id='q-approved';
     INSERT INTO "QuoteVersion" (id,"companyId","quoteId",version,snapshot,"acceptedAt","acceptanceMethod","acceptedById") VALUES ('qv-1','co-a','q-approved',1,'{"totalCents":10000}',${at},'STAFF_RECORDED','seller-a');
     COMMIT;`);
-  const tables = ['Quote', 'QuoteLineItem', 'QuoteVersion'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t) - 'scheduleDeposit' ORDER BY id),'[]') FROM ${identifier(table)} t;`,
-        ),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 037 changes no existing values');
-  assert.equal(sql(`SELECT count(*) FROM "Quote" WHERE "scheduleDeposit";`), '0');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push(
-    'Existing quotes, items and accepted versions are unchanged; no quote has a schedule or a schedule deposit',
-  );
   const installment = (id, quoteId, position, kind, value, description = 'Payment', company = 'co-a') =>
     `INSERT INTO "QuoteInstallment" (id,"companyId","quoteId",position,description,kind,value) VALUES (${quote(id)},${quote(company)},${quote(quoteId)},${position},${quote(description)},${quote(kind)},${value});`;
   // 25% deposit (the required deposit), 25% progress, 50% final.
@@ -239,6 +216,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Quote payment schedule migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Quote payment schedule rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

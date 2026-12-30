@@ -7,6 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, writeFileSync } from 'node:fs';
 const output = process.argv[2] ?? 'test-results/evidence/invoice-delivery-fresh-migration.json';
 const expected = readdirSync('packages/database/prisma/migrations').filter((name) => /^\d{12}_/.test(name)).length;
+const container = process.env.MIGRATION_TEST_CONTAINER ?? 'open-fieldwork-postgres-1';
+assert.match(container, /^[A-Za-z0-9][A-Za-z0-9_.-]*$/);
 const main = new URL(process.env.DATABASE_URL);
 assert.ok(['127.0.0.1', 'localhost'].includes(main.hostname));
 const database = `fieldwork_fresh_${Date.now()}_${randomUUID().replaceAll('-', '').slice(0, 8)}`;
@@ -17,7 +19,7 @@ const psql = (sql, db = 'postgres') => {
     [
       'exec',
       '-i',
-      'open-fieldwork-postgres-1',
+      container,
       'psql',
       '-X',
       '-q',

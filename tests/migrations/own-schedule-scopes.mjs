@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/own-schedule-scopes.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170054_own_schedule_scopes');
-assert.equal(target, 53, 'Expected migrations 001–053 before 054');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/own-schedule-scopes.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–053; populate office users with each preset, a default user, an administrator and a field user; snapshot; apply 054; compare; then store own-schedule settings and exercise the rule',
   migrationSha256: {},
   checks: [],
 };
@@ -81,7 +77,8 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
+  const menu = { clients: true, requests: true, quotes: true, jobs: true, invoices: true };
   const settings = (overrides = {}) =>
     quote(
       JSON.stringify({
@@ -92,11 +89,15 @@ try {
         invoices: 'DELETE',
         schedule: 'EDIT_ALL',
         timesheets: 'ALL',
+        expenses: 'ALL',
         showPricing: true,
         payments: true,
         jobCosting: true,
         reports: true,
         clientCommunications: true,
+        filesAndMedia: true,
+        notes: 'DELETE_ALL',
+        menu,
         ...overrides,
       }),
     );
@@ -121,6 +122,8 @@ try {
     jobCosting: false,
     reports: false,
     clientCommunications: false,
+    filesAndMedia: false,
+    notes: 'VIEW_ALL',
   };
   sql(`INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Own schedule fixture','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role,permissions) VALUES
@@ -130,15 +133,6 @@ try {
       ('u-manager','co-a','manager@example.invalid','Manager','x','OFFICE',${settings()}),
       ('u-lead','co-a','lead@example.invalid','Crew lead','x','OFFICE',${settings(crewLead)}),
       ('u-viewer','co-a','viewer@example.invalid','Viewer','x','OFFICE',${settings(viewer)});`);
-  const snapshot = () => data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM "User" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 054 changes no user');
-  evidence.preservedRows = { User: before.length };
-  evidence.checks.push(
-    'Existing users keep their roles and stored settings (Manager, Crew lead, Viewer, default office, administrator and field user)',
-  );
   const senior = { ...crewLead, schedule: 'EDIT_OWN', timesheets: 'OWN', clientCommunications: false };
   sql(`UPDATE "User" SET permissions=${settings(senior)} WHERE id='u-lead';
     UPDATE "User" SET permissions=${settings({ ...viewer, schedule: 'VIEW_OWN' })} WHERE id='u-viewer';
@@ -239,6 +233,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Own schedule scopes migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Own schedule scopes rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

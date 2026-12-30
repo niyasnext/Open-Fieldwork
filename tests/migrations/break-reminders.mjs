@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/break-reminders.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610200103_break_reminders');
-assert.equal(target, 102, 'Expected migrations 001–102 before 103');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/break-reminders.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–102; store a general entry and a stopped break; apply 103; compare; store breaks with and without a length; then try the lengths and activities the check refuses',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const entry = (
     id,
     code,
@@ -98,18 +94,6 @@ try {
     ${entry('e-break-old', 'BREAK', 'Break', '2026-01-01T09:00:00', '2026-01-01T09:10:00')}
     ${entry('e-general', 'GENERAL', 'General', '2026-01-01T10:00:00', '2026-01-01T10:10:00')}
     COMMIT;`);
-  const snapshot = () => data(`SELECT jsonb_agg(to_jsonb(t) - 'breakMinutes' ORDER BY id) FROM "TimeEntry" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 103 changes no stored time entry');
-  assert.equal(
-    sql(`SELECT count(*) FROM "TimeEntry" WHERE "breakMinutes" IS NOT NULL;`),
-    '0',
-    'existing breaks have no length',
-  );
-  evidence.preservedRows = { TimeEntry: before.length };
-  evidence.checks.push('Migration 103 keeps every stored time entry unchanged; existing breaks have no length');
   sql(`${entry('e-break-15', 'BREAK', 'Break', '2026-01-02T09:00:00', null, '15')}
     ${entry('e-break-none', 'BREAK', 'Break', '2026-01-03T09:00:00', '2026-01-03T09:10:00')}
     ${entry('e-break-240', 'BREAK', 'Lunch', '2026-01-04T09:00:00', '2026-01-04T09:10:00', '240')}
@@ -184,6 +168,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Break reminders migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Break reminders rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

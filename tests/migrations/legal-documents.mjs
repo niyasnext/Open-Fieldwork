@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/legal-documents.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610200111_legal_documents');
-assert.equal(target, 110, 'Expected migrations 001–110 before 111');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/legal-documents.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–110; store two companies with users, clients, client hub links and a company row; apply 111; check that stored rows are unchanged and nothing is created; then draft, edit, publish, discard and acknowledge legal document versions and attempt invalid writes, each in its own transaction.',
   migrationSha256: {},
   checks: [],
 };
@@ -80,34 +76,13 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" ("id","name","timeZone","currency") VALUES ('co-a','Legal fixture A','Asia/Dubai','AED'),('co-b','Legal fixture B','Asia/Kolkata','INR');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','a@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','b@example.invalid','Admin B','x','ADMIN');
     INSERT INTO "Client" ("id","companyId","name","updatedAt") VALUES ('client-a','co-a','Client A',CURRENT_TIMESTAMP),('client-a2','co-a','Client A2',CURRENT_TIMESTAMP),('client-b','co-b','Client B',CURRENT_TIMESTAMP);
     INSERT INTO "PortalAccess" ("id","companyId","clientId","tokenHash","expiresAt") VALUES ('pa-a','co-a','client-a','hash-a',CURRENT_TIMESTAMP + interval '7 days'),('pa-a2','co-a','client-a2','hash-a2',CURRENT_TIMESTAMP + interval '7 days'),('pa-b','co-b','client-b','hash-b',CURRENT_TIMESTAMP + interval '7 days');
     COMMIT;`);
-  const snapshot = () =>
-    data(
-      `SELECT jsonb_build_object('Company', (SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM "Company" c), 'Client', (SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM "Client" c), 'PortalAccess', (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM "PortalAccess" a));`,
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 111 changes no stored company, client or client hub link');
-  assert.equal(
-    sql(`SELECT (SELECT count(*) FROM "LegalDocumentVersion") + (SELECT count(*) FROM "LegalAcknowledgment");`),
-    '0',
-    'Nothing is drafted or published by the migration',
-  );
-  evidence.preservedRows = {
-    Company: before.Company.length,
-    Client: before.Client.length,
-    PortalAccess: before.PortalAccess.length,
-  };
-  evidence.checks.push(
-    'Migration 111 keeps every stored company, client and client hub link unchanged and creates no document: nothing is drafted or published automatically',
-  );
 
   const draft = (id, kind, version, extra = {}) => {
     const row = {
@@ -318,13 +293,13 @@ try {
     'rejected writes changed nothing',
   );
   assert.equal(sql(`SELECT count(*) FROM "LegalAcknowledgment";`), '1');
-  // A sanctioned client merge (migration 070) moves an acceptance to the kept client, with nothing else changed.
+  // A sanctioned client merge moves an acceptance to the kept client, with nothing else changed.
   const moved = sql(
     `BEGIN; SELECT set_config('fieldwork.client_merge', 'client-a>client-a2', true) IS NOT NULL; UPDATE "LegalAcknowledgment" SET "clientId"='client-a2' WHERE id='ack-1'; SELECT "clientId" FROM "LegalAcknowledgment" WHERE id='ack-1'; ROLLBACK;`,
   );
   assert.match(moved, /client-a2$/);
   evidence.checks.push(
-    'A client merge moves an acceptance to the kept client (the merge setting of migration 070), and outside a merge the same change is refused',
+    'A client merge moves an acceptance to the kept client, and outside a merge the same change is refused',
   );
   evidence.rejectedMutations = rejected;
   evidence.checks.push(`${rejected.length} mutations rejected: ${rejected.map((row) => row.label).join('; ')}`);
@@ -353,6 +328,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Legal documents migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Legal documents rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

@@ -29,7 +29,7 @@ Requests, quotes, jobs, invoices, deposits, payments, notes and files keep their
 
 - `fieldwork_client_merge_move(old, new)` is true only when the transaction-local setting `fieldwork.client_merge` is `<secondary id>><primary id>` for this row's old and new client, and nothing but the client changed. Each of the 21 guard functions returns early only in that case; every other change still meets every guard.
 - Nine composite keys (invoice job links, invoice delivery items, quote deposits, deposit applications, chemical treatments to their job and property) are deferrable, initially immediate, so a merge can move parents and children one table at a time and have them checked at commit.
-- Upgrade guard: `tests/migrations/client-merge.mjs`. The code is in `apps/api/src/crm/client-merge.ts`.
+- Guard: `tests/migrations/client-merge.mjs`. The code is in `apps/api/src/crm/client-merge.ts`.
 
 ## Web
 

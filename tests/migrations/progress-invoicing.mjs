@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/progress-invoicing.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160036_progress_invoicing');
-assert.equal(target, 35, 'Expected migrations001–035 before 036');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/progress-invoicing.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–035; populate a one-off and a recurring job with a whole-job invoice; snapshot; apply036; compare; add a three-installment schedule and a progress invoice for installment 1 (one allocation, one INSTALLMENT charge, lines with due shares); then exercise definitions, one-off jobs only, recurrence, locked invoiced installments, one active claim per installment, claim keys, pricing mode rules, due shares, header reconciliation and due shares on ordinary invoices; void the progress invoice and re-bill the installment',
   migrationSha256: {},
   checks: [],
 };
@@ -86,7 +82,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Progress fixture A','Asia/Kolkata');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A',${at});
@@ -99,25 +95,6 @@ try {
     INSERT INTO "InvoiceCharge" (id,"companyId","invoiceId","jobId","invoiceJobId",kind,"claimKey","taxBps","subtotalCents","discountCents","taxCents","totalCents") VALUES ('c-whole','co-a','inv-whole','job-whole','m-whole','WHOLE_JOB','single:job-whole',0,10000,0,0,10000);
     INSERT INTO "InvoiceLineItem" (id,"invoiceId",name,quantity,"unitPriceCents",taxable,"totalCents",position,"chargeId") VALUES ('l-whole','inv-whole','Service',1,10000,true,10000,0,'c-whole');
     COMMIT;`);
-  const tables = ['Job', 'Invoice', 'InvoiceJob', 'InvoiceCharge', 'InvoiceLineItem'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t) - 'dueCents' - 'installmentId' ORDER BY id),'[]') FROM ${identifier(table)} t;`,
-        ),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 036 changes no existing values');
-  assert.equal(sql(`SELECT count(*) FROM "InvoiceLineItem" WHERE "dueCents" IS NOT NULL;`), '0');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push(
-    'Existing jobs, invoices, allocations, charges and lines are unchanged; new columns start empty',
-  );
   // 30% / 30% / 40% of a 16,200 total: installment 1 bills subtotal 4,500, tax 360, total 4,860, split 3,600 + 900.
   sql(`BEGIN;
     INSERT INTO "JobInstallment" (id,"companyId","jobId",position,description,kind,value,"updatedAt") VALUES ('inst-1','co-a','job-one',1,'Deposit','PERCENT',3000,now()), ('inst-2','co-a','job-one',2,'Payment 2','PERCENT',3000,now()), ('inst-3','co-a','job-one',3,'Final payment','PERCENT',4000,now());
@@ -250,6 +227,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Progress invoicing migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Progress invoicing rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

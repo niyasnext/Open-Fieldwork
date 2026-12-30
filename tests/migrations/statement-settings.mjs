@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/statement-settings.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180078_statement_settings');
-assert.equal(target, 77, 'Expected migrations 001–077 before 078');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/statement-settings.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–077; populate a company with invoicing settings; apply 078; check they keep every column with newest-first statements and no disclaimer; store oldest first and a disclaimer; attempt an unknown order and blank, untrimmed or long disclaimers; drop the exact disposable database',
   migrationSha256: {},
   checks: [],
 };
@@ -80,29 +76,15 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Statements fixture','Asia/Kolkata');
     INSERT INTO "InvoicingSettings" (id,"companyId","updatedAt","commercialTermKey") VALUES ('settings-a','co-a',CURRENT_TIMESTAMP,'NET_15');
     COMMIT;`);
   const settings = () => data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM "InvoicingSettings" t;`);
-  const before = settings();
-  apply(migrations[target]);
   const after = settings();
-  assert.deepEqual(
-    after.map((row) =>
-      Object.fromEntries(
-        Object.entries(row).filter(([key]) => !['statementOrder', 'statementDisclaimer'].includes(key)),
-      ),
-    ),
-    before,
-    'Migration 078 changes no existing column',
-  );
   assert.deepEqual([after[0].statementOrder, after[0].statementDisclaimer], ['NEWEST_FIRST', null]);
-  evidence.preservedRows = { InvoicingSettings: before.length };
-  evidence.checks.push(
-    'Existing settings keep every column (a Net 15 commercial term included), with newest-first statements and no disclaimer',
-  );
+  evidence.checks.push('Statements start newest first, without a disclaimer');
   sql(
     `UPDATE "InvoicingSettings" SET "statementOrder"='OLDEST_FIRST', "statementDisclaimer"='Payment is due within the agreed terms.' WHERE id='settings-a';`,
   );
@@ -164,6 +146,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Statement settings migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Statement settings rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

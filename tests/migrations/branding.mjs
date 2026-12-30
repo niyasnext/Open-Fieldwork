@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/branding.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160030_branding');
-assert.equal(target, 29, 'Expected migrations001–029 before 030');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/branding.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–029; populate two companies with settings; snapshot; apply030; compare every existing column and the new defaults; upload, seal and select logos, replace and clear the current logo, set colors and header choices; then exercise invalid colors, sizes, logo files, unsealed or changed logos, deletion and cross-company or unsealed current logos',
   migrationSha256: {},
   checks: [],
 };
@@ -82,21 +78,11 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone",website,"keepAddressPrivate") VALUES ('co-a','Branding fixture A','Asia/Kolkata','https://example.invalid',true), ('co-b','Branding fixture B','Europe/London',null,false);
     COMMIT;`);
-  const columns = data(
-    `SELECT jsonb_agg(column_name ORDER BY column_name) FROM information_schema.columns WHERE table_name='Company';`,
-  );
-  const before = data(`SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM "Company" c;`);
-  apply(migrations[target]);
   const after = data(`SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM "Company" c;`);
-  assert.deepEqual(
-    after.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]]))),
-    before,
-    'Existing company columns are unchanged',
-  );
   assert.deepEqual(
     after.map((row) => [
       row.brandColor,
@@ -114,11 +100,7 @@ try {
       [null, null, null, 'MEDIUM', true, true, true, true, null],
     ],
   );
-  evidence.preservedRows = { Company: before.length };
-  evidence.originalSnapshotSha256 = sha(JSON.stringify(before));
-  evidence.checks.push(
-    'Existing companies keep every column; new branding columns default to no colors, a medium logo, every contact detail shown and no logo',
-  );
+  evidence.checks.push('A company starts with no colors, a medium logo, every contact detail shown and no logo');
   sql(`BEGIN;
     INSERT INTO "CompanyLogo" (id,"companyId","uploadedById","fileName","contentType",size,"objectKey") VALUES ('logo-a1','co-a','user-a','logo.png','image/png',2048,'co-a/pending/logo-a1'), ('logo-a2','co-a','user-a','logo.jpg','image/jpeg',5242880,'co-a/pending/logo-a2'), ('logo-a3','co-a','user-a','pending.png','image/png',10,'co-a/pending/logo-a3');
     UPDATE "CompanyLogo" SET status='READY', "sealedKey"='co-a/sealed/logo-a1', sha256='${'b'.repeat(64)}', width=640, height=200, "completedAt"=now() WHERE id='logo-a1';
@@ -231,6 +213,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Branding migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Branding rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

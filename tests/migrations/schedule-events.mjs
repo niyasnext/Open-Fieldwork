@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/schedule-events.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180074_schedule_events');
-assert.equal(target, 73, 'Expected migrations 001–073 before 074');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/schedule-events.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–073; populate two companies with users; apply 074; store timed and all-day events; then try invalid rows',
   migrationSha256: {},
   checks: [],
 };
@@ -80,17 +76,11 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Events fixture','Asia/Kolkata'),('co-b','Other fixture','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('user-a','co-a','events-a@example.invalid','Admin','x','ADMIN'),('user-b','co-b','events-b@example.invalid','Other','x','ADMIN');
     COMMIT;`);
-  const users = () => data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM "User" t;`);
-  const before = users();
-  apply(migrations[target]);
-  assert.deepEqual(users(), before, 'Migration 074 changes no user');
-  evidence.preservedRows = { User: before.length };
-  evidence.checks.push('Users are unchanged; the event table starts empty');
   const event = (id, values = {}) => {
     const row = {
       id,
@@ -172,6 +162,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Schedule events migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Schedule events rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

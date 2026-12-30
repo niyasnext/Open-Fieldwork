@@ -65,7 +65,7 @@ docker run --rm -v open-fieldwork_storage-data:/data -v "$PWD/backups:/backup:ro
   sh -c "rm -rf /data/* && tar xzf /backup/<storage-file>.tar.gz -C /data"
 docker compose start storage
 
-# Apply any migrations newer than the backup, then start the application.
+# Apply any migrations newer than the backup (a backup of 0.1.0 works too), then start the application.
 $COMPOSE --profile app up -d --wait
 ```
 

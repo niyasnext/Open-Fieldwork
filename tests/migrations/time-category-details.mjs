@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/time-category-details.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610190093_time_category_details');
-assert.equal(target, 92, 'Expected migrations 001–092 before 093');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/time-category-details.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–092; store a company with a built-in and a custom activity; apply 093; give the custom one a description and an icon; try invalid details',
   migrationSha256: {},
   checks: [],
 };
@@ -80,19 +76,10 @@ try {
     sql(text);
     evidence.migrationSha256[name] = sha(text);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Time fixture A','Asia/Kolkata');
     INSERT INTO "TimeCategory" (id,"companyId",code,name,payable,"builtIn",active,version,"updatedAt") VALUES
       ('c-office','co-a','OFFICE','Office',true,true,true,1,now()), ('c-custom','co-a','CUSTOM_1','Workshop',true,false,true,1,now());`);
-  const before = sql(`SELECT count(*) FROM "TimeCategory";`);
-  apply(migrations[target]);
-  assert.equal(sql(`SELECT count(*) FROM "TimeCategory";`), before, 'Migration 093 keeps every activity');
-  assert.equal(
-    sql(`SELECT count(*) FROM "TimeCategory" WHERE description IS NULL AND icon IS NULL;`),
-    before,
-    'existing activities have no description or icon',
-  );
-  evidence.checks.push('Every activity kept, without a description or icon');
   sql(`UPDATE "TimeCategory" SET description = 'Servicing mowers', icon = 'wrench' WHERE id = 'c-custom';`);
   sql(`UPDATE "TimeCategory" SET description = repeat('x', 200), icon = 'sprout' WHERE id = 'c-custom';`);
   evidence.checks.push('A custom activity takes a description of up to 200 characters and an icon from the set');
@@ -172,6 +159,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Time category details migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Time category details rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

@@ -43,7 +43,7 @@ http://localhost:3100/api/v1/health. The sign-in details are in `.env` (`BOOTSTR
 | `packages/database/prisma/`    | `schema.prisma`, `migrations/`, `seed.ts`                                                                                                                                                |
 | `tests/integration/*.test.mjs` | HTTP suites against the compiled API; new files are picked up by themselves                                                                                                              |
 | `tests/e2e/*.spec.mjs`         | Browser tests of the main path with Playwright, set up by `scripts/test-e2e.mjs`                                                                                                         |
-| `tests/migrations/*.mjs`       | One script per migration that touches existing rows                                                                                                                                      |
+| `tests/migrations/*.mjs`       | The rules inside the database, one script per area                                                                                                                                       |
 | `scripts/`                     | What the `pnpm` commands run                                                                                                                                                             |
 | `docs/features/*.md`           | **How each feature must behave.** Read the page before changing the feature; update it with the code                                                                                     |
 | `docs/architecture/`           | Overview, data model, security model, integrations, interface conventions                                                                                                                |
@@ -70,11 +70,11 @@ http://localhost:3100/api/v1/health. The sign-in details are in `.env` (`BOOTSTR
 
 ## Do not
 
-- Edit, rename or delete a folder in `packages/database/prisma/migrations/`. Add a new one with a later number, and update
-  `schema.prisma` to match.
+- Edit, rename or delete a folder in `packages/database/prisma/migrations/`, the baseline `202612310114_baseline` included.
+  Add a new one with a later number (the next is 0115), and update `schema.prisma` to match.
 - Run `prisma db push`, `prisma migrate dev` or `prisma migrate reset`. Constraints and triggers that exist only in SQL
   would be lost.
-- Rename the database functions and triggers that start with `fieldwork_`; applied migrations created them.
+- Rename the database functions and triggers that start with `fieldwork_`; every installation has them under these names.
 - Raise the warning limit in the `lint` script, skip or delete a failing test, or loosen a permission to make a test pass.
 - Commit `.env`, keys, database dumps or anything from a real installation.
 - Send real email or use real payment or map keys. Local email goes to Mailpit at http://localhost:58025.

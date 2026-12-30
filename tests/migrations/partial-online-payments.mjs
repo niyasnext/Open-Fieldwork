@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/partial-online-payments.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610200108_partial_online_payments');
-assert.equal(target, 107, 'Expected migrations 001–107 before 108');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/partial-online-payments.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–107; store draft, issued, partly paid and paid invoices; apply 108; compare; allow partial online payments on open invoices; then try a progress invoice and an unknown value',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const invoice = (id, number) =>
     `('${id}','co-a',${number},'client-a','Fixture ${id}','DRAFT',10000,0,10000,0,CURRENT_TIMESTAMP)`;
   sql(`BEGIN;
@@ -92,20 +88,12 @@ try {
     UPDATE "Invoice" SET "paidCents"=4000,"status"='PARTIALLY_PAID' WHERE id='inv-partly';
     UPDATE "Invoice" SET "paidCents"=10000,"status"='PAID' WHERE id='inv-paid';
     COMMIT;`);
-  const snapshot = () => data(`SELECT jsonb_agg(to_jsonb(i) - 'allowPartialOnline' ORDER BY id) FROM "Invoice" i;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 108 changes no stored invoice');
   assert.equal(
     sql(`SELECT count(*) FROM "Invoice" WHERE "allowPartialOnline";`),
     '0',
     'partial online payments start off on every invoice',
   );
-  evidence.preservedRows = { Invoice: before.length };
-  evidence.checks.push(
-    'Migration 108 keeps every stored invoice (draft, issued, partly paid, paid) unchanged, and partial online payments start off on every invoice',
-  );
+  evidence.checks.push('Partial online payments start off on every invoice');
   sql(`UPDATE "Invoice" SET "allowPartialOnline"=true WHERE id IN ('inv-draft','inv-issued','inv-partly');`);
   sql(`UPDATE "Invoice" SET "allowPartialOnline"=false WHERE id='inv-draft';`);
   evidence.checks.push(
@@ -171,6 +159,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Partial online payments migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Partial online payments rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

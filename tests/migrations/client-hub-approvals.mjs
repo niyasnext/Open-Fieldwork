@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/client-hub-approvals.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180069_client_hub_approvals');
-assert.equal(target, 68, 'Expected migrations 001–068 before 069');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/client-hub-approvals.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–068; populate a company, a typed-name version and a staff version; apply 069; compare; store an unsigned approval and a drawn signature; then try invalid versions',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-18T07:00:00.000'";
   const approvedQuote = (id, number) =>
     `('${id}','co-a',${number},'client-a','Hedges ${number}','DRAFT',10000,0,10000,${at},${at})`;
@@ -96,21 +92,6 @@ try {
     INSERT INTO "QuoteVersion" (id,"companyId","quoteId",version,snapshot,"acceptedAt","acceptanceMethod","typedName","portalAccessId") VALUES ('qv-typed','co-a','q-typed',1,'{"totalCents":10000}',${at},'PORTAL_TYPED_NAME','Client A','portal-a');
     INSERT INTO "QuoteVersion" (id,"companyId","quoteId",version,snapshot,"acceptedAt","acceptanceMethod","acceptedById") VALUES ('qv-staff','co-a','q-staff',1,'{"totalCents":10000}',${at},'STAFF_RECORDED','user-a');
     COMMIT;`);
-  const versions = () =>
-    data(
-      `SELECT coalesce(jsonb_agg(to_jsonb(t) - 'signatureImage' - 'signatureType' ORDER BY id),'[]') FROM "QuoteVersion" t;`,
-    );
-  const companies = () =>
-    data(
-      `SELECT coalesce(jsonb_agg(to_jsonb(t) - 'portalQuotesInvoicesMenu' - 'portalRequireSignature' - 'portalChangeRequests' - 'portalAppointmentTimes' ORDER BY id),'[]') FROM "Company" t;`,
-    );
-  const before = { versions: versions(), companies: companies() };
-  apply(migrations[target]);
-  assert.deepEqual(
-    { versions: versions(), companies: companies() },
-    before,
-    'Migration 069 changes no version or company',
-  );
   assert.deepEqual(
     data(
       `SELECT jsonb_agg(jsonb_build_array("portalQuotesInvoicesMenu", "portalRequireSignature", "portalChangeRequests", "portalAppointmentTimes")) FROM "Company";`,
@@ -118,14 +99,7 @@ try {
     [[true, true, true, true]],
     'every client hub setting starts on',
   );
-  assert.equal(
-    sql(`SELECT count(*) FROM "QuoteVersion" WHERE "signatureImage" IS NOT NULL OR "signatureType" IS NOT NULL;`),
-    '0',
-  );
-  evidence.preservedRows = { QuoteVersion: before.versions.length, Company: before.companies.length };
-  evidence.checks.push(
-    'Typed-name and staff versions and the company are unchanged; every client hub setting starts on; no version has a signature',
-  );
+  evidence.checks.push('Every client hub setting starts on');
   const png = "decode('89504e470d0a1a0a0000000d49484452', 'hex')";
   sql(`INSERT INTO "QuoteVersion" (id,"companyId","quoteId",version,snapshot,"acceptedAt","acceptanceMethod","portalAccessId") VALUES ('qv-unsigned','co-a','q-unsigned',1,'{}',${at},'PORTAL_APPROVED','portal-a');
     INSERT INTO "QuoteVersion" (id,"companyId","quoteId",version,snapshot,"acceptedAt","acceptanceMethod","typedName","portalAccessId","signatureImage","signatureType") VALUES ('qv-drawn','co-a','q-drawn',1,'{}',${at},'PORTAL_TYPED_NAME','Asha Rao','portal-a',${png},'image/png');`);
@@ -225,6 +199,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Client hub approvals migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Client hub approvals rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/client-name-details.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180075_client_name_details');
-assert.equal(target, 74, 'Expected migrations 001–074 before 075');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/client-name-details.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–074; populate a company with name-only clients; apply 075; check the clients keep their names with empty parts; store clients with name parts; attempt invalid parts and names that do not match them; drop the exact disposable database',
   migrationSha256: {},
   checks: [],
 };
@@ -80,23 +76,13 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Names fixture','Asia/Kolkata');
     INSERT INTO "Client" (id,"companyId",name,email,"updatedAt") VALUES ('c-person','co-a','Asha Rao','asha@example.invalid','2026-10-18T07:00:00.000'),('c-company','co-a','Alder Works',NULL,'2026-10-18T07:00:00.000');
     COMMIT;`);
   const clients = () => data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM "Client" t;`);
-  const before = clients();
-  apply(migrations[target]);
   const after = clients();
-  assert.deepEqual(
-    after.map((row) => {
-      const { title, firstName, lastName, companyName, companyNamePrimary, ...rest } = row;
-      return rest;
-    }),
-    before,
-    'Migration 075 changes no existing column',
-  );
   assert.deepEqual(
     after.map((row) => [row.title, row.firstName, row.lastName, row.companyName, row.companyNamePrimary]),
     [
@@ -104,8 +90,7 @@ try {
       [null, null, null, null, false],
     ],
   );
-  evidence.preservedRows = { Client: before.length };
-  evidence.checks.push('Existing clients keep every column and their name, with no name parts and not commercial');
+  evidence.checks.push('A client starts with no name parts and not commercial');
   const client = (id, values = {}) => {
     const row = {
       id,
@@ -199,6 +184,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Client name details migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Client name details rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

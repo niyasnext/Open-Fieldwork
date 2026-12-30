@@ -147,7 +147,7 @@ apps/web            Next.js web app: office and field screens, client portal, of
 packages/database   Prisma schema, SQL migrations and the first-administrator seed
 tests/integration   HTTP tests against a real database, file storage and mail server
 tests/e2e           Browser tests of the main path, with Playwright
-tests/migrations    Proof that each migration keeps existing data
+tests/migrations    Proof of the database rules and of a safe upgrade
 deploy              Docker Compose overlay for self-hosting
 scripts             The commands behind pnpm quickstart, dev, test and release
 docs                Guides, architecture, operations and one page per feature

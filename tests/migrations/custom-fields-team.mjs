@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/custom-fields-team.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180082_custom_fields_team');
-assert.equal(target, 81, 'Expected migrations 001–081 before 082');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/custom-fields-team.mjs',
-  migration: migrations[target],
-  method:
-    "Apply 001–081; populate two companies with users, a client, client and job fields and a value; apply 082; check fields and values are unchanged; store a team field and a value on a user; attempt a transferable or client-facing team field, values on another company's user, on a missing user, on a client for a team field, and a wrongly typed team value; check existing rules still refuse a client value of the wrong type; drop the exact disposable database",
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-18T07:00:00.000'";
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Team fields fixture A','Asia/Kolkata'),('co-b','Team fields fixture B','Asia/Kolkata');
@@ -89,15 +85,6 @@ try {
     INSERT INTO "CustomField" (id,"companyId",target,name,"valueType","position","createdById","updatedAt") VALUES ('f-client','co-a','CLIENT','Gate code','TEXT',0,'u-a',${at}),('f-job','co-a','JOB','Crew size','NUMBER',0,'u-a',${at});
     INSERT INTO "CustomFieldValue" (id,"companyId","fieldId","entityType","entityId",value,"updatedById","updatedAt") VALUES ('v-1','co-a','f-client','CLIENT','client-a','"1234"','u-a',${at});
     COMMIT;`);
-  const rows = () =>
-    data(
-      `SELECT jsonb_build_object('fields', (SELECT jsonb_agg(to_jsonb(f) ORDER BY id) FROM "CustomField" f), 'values', (SELECT jsonb_agg(to_jsonb(v) ORDER BY id) FROM "CustomFieldValue" v));`,
-    );
-  const before = rows();
-  apply(migrations[target]);
-  assert.deepEqual(rows(), before, 'Migration 082 changes no field or value');
-  evidence.preservedRows = { CustomField: before.fields.length, CustomFieldValue: before.values.length };
-  evidence.checks.push('Fields and values are unchanged');
   const field = (id, values = {}) => {
     const row = {
       id,
@@ -162,7 +149,7 @@ try {
     /CustomFieldValue_type_check/,
   );
   reject(
-    'a client value of the wrong type (migration 033 rule kept)',
+    'a client value of the wrong type',
     value('bad-8', { fieldId: 'f-client', entityType: 'CLIENT', entityId: 'client-a', value: 'true' }),
     /CustomFieldValue_type_check|CustomFieldValue_fieldId_entityType_entityId_key/,
   );
@@ -195,6 +182,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Custom fields team migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Custom fields team rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

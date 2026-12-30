@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/crews.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160038_crews');
-assert.equal(target, 37, 'Expected migrations001–037 before 038');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/crews.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–037; populate two companies with users, a job and an assigned visit; snapshot; apply038; compare; create a crew with two members; then exercise names, case-insensitive uniqueness, one crew per member, company scope for crews and members; delete the crew and a member user and confirm visit assignments stay',
   migrationSha256: {},
   checks: [],
 };
@@ -81,7 +77,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Crew fixture A','Asia/Kolkata'),('co-b','Crew fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES
@@ -91,20 +87,6 @@ try {
     INSERT INTO "Visit" (id,"companyId","jobId","startAt","endAt",status,"taxBps","updatedAt") VALUES ('visit-a','co-a','job-a','2026-10-20T04:30:00Z','2026-10-20T05:30:00Z','SCHEDULED',0,${at});
     INSERT INTO "VisitAssignment" ("visitId","userId") VALUES ('visit-a','u-ana'),('visit-a','u-ben');
     COMMIT;`);
-  const tables = ['User', 'Visit', 'VisitAssignment'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 038 changes no existing values');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push('Existing users, visits and visit assignments are unchanged');
   sql(`BEGIN;
     INSERT INTO "Crew" (id,"companyId",name,"updatedAt") VALUES ('crew-n','co-a','North crew',now());
     INSERT INTO "CrewMember" (id,"companyId","crewId","userId") VALUES ('m-ana','co-a','crew-n','u-ana'),('m-ben','co-a','crew-n','u-ben');
@@ -191,6 +173,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Crew migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Crew rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

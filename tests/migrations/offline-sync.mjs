@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/offline-sync.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170047_offline_sync');
-assert.equal(target, 46, 'Expected migrations 001–046 before 047');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/offline-sync.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–046; populate two companies with a job, a note, a job file and a visit checklist with an uploaded image; snapshot; apply 047; compare; then add keyed notes, files and checklist uploads and exercise the key and fingerprint pairing, key lengths and one use of a key per company',
   migrationSha256: {},
   checks: [],
 };
@@ -81,7 +77,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const sealed = 'a'.repeat(64);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Offline fixture A','Asia/Kolkata'),('co-b','Offline fixture B','Asia/Kolkata');
@@ -89,7 +85,7 @@ try {
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A',${at}),('client-b','co-b','Client B',${at});
     INSERT INTO "Job" (id,"companyId",number,"clientId",title,"subtotalCents","taxCents","totalCents","updatedAt") VALUES ('job-a','co-a',1,'client-a','Roof repair',0,0,0,${at}),('job-b','co-b',1,'client-b','Other job',0,0,0,${at});
     INSERT INTO "Visit" (id,"companyId","jobId","startAt","endAt","updatedAt") VALUES ('visit-a','co-a','job-a','2026-10-20T04:30:00.000','2026-10-20T05:30:00.000',${at});
-    INSERT INTO "Note" (id,"companyId","jobId","authorId",body,"createdAt") VALUES ('note-old','co-a','job-a','u-a','Ladder on site',${at});
+    INSERT INTO "Note" (id,"companyId","jobId","authorId",body,linked,"createdAt") VALUES ('note-old','co-a','job-a','u-a','Ladder on site',false,${at});
     INSERT INTO "Attachment" (id,"companyId","jobId","uploadedById","fileName","contentType",size,"objectKey",status,"createdAt","completedAt") VALUES ('file-old','co-a','job-a','u-a','roof.jpg','image/jpeg',2048,'co-a/job-a/old','READY',${at},${at});
     INSERT INTO "ChecklistTemplate" (id,"companyId",name,"updatedAt") VALUES ('tpl-a','co-a','Roof check',${at});
     INSERT INTO "ChecklistTemplateRevision" (id,"companyId","templateId",version,name,definition) VALUES ('rev-a','co-a','tpl-a',1,'Roof check','{"sections":[]}');
@@ -97,35 +93,6 @@ try {
     INSERT INTO "ChecklistInstance" (id,"companyId","templateId","templateRevisionId","jobId","visitId","updatedAt") VALUES ('inst-a','co-a','tpl-a','rev-a','job-a','visit-a',${at});
     INSERT INTO "ChecklistAsset" (id,"companyId","instanceId","fieldId",kind,"fileName","contentType",size,"objectKey","sealedKey",sha256,width,height,status,"uploadedById","completedAt") VALUES ('asset-old','co-a','inst-a','field1','IMAGE','gutter.png','image/png',4096,'co-a/checklists/inst-a/pending/old','co-a/checklists/inst-a/sealed/old',${quote(sealed)},640,480,'READY','u-a',${at});
     COMMIT;`);
-  const added = {
-    Note: ['idempotencyKey', 'fingerprint'],
-    Attachment: ['idempotencyKey', 'fingerprint'],
-    ChecklistAsset: ['idempotencyKey', 'fingerprint'],
-  };
-  const tables = Object.keys(added);
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t) ${added[table].map((column) => `- ${quote(column)}`).join(' ')} ORDER BY id),'[]') FROM ${identifier(table)} t;`,
-        ),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 047 changes no existing values');
-  for (const table of tables)
-    assert.equal(
-      sql(`SELECT count(*) FROM ${identifier(table)} WHERE "idempotencyKey" IS NOT NULL OR fingerprint IS NOT NULL;`),
-      '0',
-      `${table} rows start without keys`,
-    );
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push(
-    'Existing notes, job files and checklist images are unchanged, still valid and carry no idempotency key',
-  );
   const key = (suffix, length = 36) => `key-${suffix}`.padEnd(length, '0');
   const insert = (table, id, row) => {
     const columns = Object.keys(row);
@@ -137,6 +104,7 @@ try {
       jobId: 'job-a',
       authorId: 'u-a',
       body: 'Written offline',
+      linked: false,
       idempotencyKey: key(id),
       fingerprint: 'f'.repeat(64),
       ...fields,
@@ -259,6 +227,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Offline sync migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Offline sync rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

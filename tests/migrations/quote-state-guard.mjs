@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/quote-state-guard.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160026_quote_state_guard');
-assert.equal(target, 25, 'Expected migrations001–025 before 026');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/quote-state-guard.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–025; populate two companies with quotes in every state (draft, awaiting response, changes requested, approved with a standing acceptance, converted with its job, archived) and a job without a quote; snapshot; apply026; compare every column; walk the allowed transitions including a conversion with its job; then exercise invalid inserts, transitions and conversion links',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const quoteRow = (id, company, number, title) =>
     `('${id}','${company}',${number},'client-${company.slice(-1)}','${title}','DRAFT',1000,0,1000,'2026-10-15T07:00:00.123')`;
   sql(`BEGIN;
@@ -104,34 +100,6 @@ try {
     UPDATE "Quote" SET status='CONVERTED' WHERE id='q-converted';
     UPDATE "Quote" SET status='ARCHIVED' WHERE id='q-archived';
     COMMIT;`);
-  const tables = ['Quote', 'Job', 'QuoteVersion', 'QuoteLineItem'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 026 adds no columns and changes no rows');
-  assert.deepEqual(data(`SELECT jsonb_object_agg(id, status) FROM "Quote";`), {
-    'q-draft': 'DRAFT',
-    'q-draft2': 'DRAFT',
-    'q-awaiting': 'AWAITING_RESPONSE',
-    'q-changes': 'CHANGES_REQUESTED',
-    'q-approved': 'APPROVED',
-    'q-approved2': 'APPROVED',
-    'q-converted': 'CONVERTED',
-    'q-archived': 'ARCHIVED',
-    'q-foreign': 'APPROVED',
-  });
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.originalSnapshotSha256 = sha(JSON.stringify(before));
-  evidence.checks.push(
-    'Quotes in all six states, their items, accepted versions, a converted job and a job without a quote are byte-for-byte unchanged',
-  );
   sql(`BEGIN;
     UPDATE "Quote" SET status='AWAITING_RESPONSE', "sentAt"=now() WHERE id='q-draft';
     UPDATE "Quote" SET status='CHANGES_REQUESTED', "changeRequest"='Smaller scope', "changesRequestedAt"=now() WHERE id='q-draft';
@@ -293,6 +261,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Quote state migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Quote state rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

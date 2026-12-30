@@ -149,6 +149,8 @@ jobs:
         run: docker compose up -d --wait postgres
       - name: Apply every migration, then seed twice
         run: pnpm db:generate && pnpm db:migrate && pnpm db:seed && pnpm db:seed
+      - name: Fetch the release that the baseline is compared with
+        run: git fetch --depth 1 https://github.com/niyasnext/Open-Fieldwork.git refs/tags/v0.1.0:refs/tags/v0.1.0
       - name: Migration guards
         run: pnpm test:migrations
 

@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/mfa.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610190097_mfa');
-assert.equal(target, 96, 'Expected migrations 001–096 before 097');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -61,9 +60,6 @@ function sql(text, db = database, failure = false) {
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/mfa.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–096; store two companies with administrators, office and field users and a used password reset; apply 097; store an enrollment, a turned-on authenticator, recovery codes and a sign-in challenge, then attempt forbidden rows and changes in this disposable database.',
   migrationSha256: {},
   checks: [],
 };
@@ -79,7 +75,7 @@ try {
     sql(text);
     evidence.migrationSha256[name] = sha(text);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','MFA fixture A','Asia/Dubai'),('co-b','MFA fixture B','Asia/Riyadh');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES
@@ -88,23 +84,6 @@ try {
       ('admin-b','co-b','admin-b@example.invalid','Admin B','x','ADMIN');
     INSERT INTO "PasswordReset" (id,"companyId","userId","requestedAt","expiresAt","tokenHash","tokenIssuedAt","usedAt") VALUES ('r-used','co-a','field-a',now(),now() + interval '1 hour','${'a'.repeat(64)}',now(),now());
     COMMIT;`);
-  const before = sql(`SELECT count(*) || ':' || (SELECT count(*) FROM "PasswordReset") FROM "User";`);
-  apply(migrations[target]);
-  assert.equal(
-    sql(`SELECT count(*) || ':' || (SELECT count(*) FROM "PasswordReset") FROM "User";`),
-    before,
-    'Migration 097 keeps every user and reset request',
-  );
-  assert.equal(
-    sql(
-      `SELECT (SELECT count(*) FROM "UserMfa") + (SELECT count(*) FROM "MfaRecoveryCode") + (SELECT count(*) FROM "MfaChallenge");`,
-    ),
-    '0',
-    'and turns two-step sign-in on for nobody',
-  );
-  evidence.checks.push(
-    'Every user and password reset request kept; no MFA, recovery code or challenge row created, so two-step sign-in is off for everyone after the upgrade',
-  );
   const sealed = 'v1:AAAAAAAAAAAAAAAA:BBBBBBBBBBBBBBBBBBBBBB==:CCCCCCCC';
   sql(`INSERT INTO "UserMfa" ("userId","companyId","pendingSecretSealed","pendingExpiresAt","updatedAt") VALUES ('field-a','co-a','${sealed}',now() + interval '10 minutes',now());
     UPDATE "UserMfa" SET "secretSealed"="pendingSecretSealed","enabledAt"=now(),"pendingSecretSealed"=NULL,"pendingExpiresAt"=NULL,"updatedAt"=now() WHERE "userId"='field-a';
@@ -300,6 +279,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`MFA migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`MFA rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

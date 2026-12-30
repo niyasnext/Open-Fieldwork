@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/sent-email-copies.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180091_sent_email_copies');
-assert.equal(target, 90, 'Expected migrations 001–090 before 091');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/sent-email-copies.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–090; store two companies with an outbox email each; apply 091; store a copy; try invalid writes, changes and deletions',
   migrationSha256: {},
   checks: [],
 };
@@ -80,21 +76,11 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Copies fixture A','Asia/Kolkata'),('co-b','Copies fixture B','Asia/Kolkata');
     INSERT INTO "OutboxEvent" (id,"companyId",type,payload,status) VALUES ('e-a','co-a','client.general_email','{"clientId":"c-a"}','DELIVERED_LOCAL'),('e-a2','co-a','quote.send_requested','{"quoteId":"q-a"}','DELIVERED_LOCAL'),('e-b','co-b','client.general_email','{"clientId":"c-b"}','DELIVERED_LOCAL');
     COMMIT;`);
-  const counts = () =>
-    data(
-      `SELECT jsonb_build_object('Company', (SELECT count(*) FROM "Company"), 'OutboxEvent', (SELECT count(*) FROM "OutboxEvent"));`,
-    );
-  const before = counts();
-  apply(migrations[target]);
-  assert.deepEqual(counts(), before, 'Migration 091 keeps every row');
-  assert.equal(sql(`SELECT count(*) FROM "SentEmail";`), '0', 'earlier emails have no copy');
-  evidence.preservedRows = before;
-  evidence.checks.push('Every row kept; emails sent before the migration have no copy');
   sql(`INSERT INTO "SentEmail" ("outboxId","companyId",subject,body,recipients,copies,attachments) VALUES ('e-a','co-a','Gate code','The gate code changed.','["mira@example.invalid"]','["office@example.invalid"]','[{"fileName":"gate.png","contentType":"image/png","size":68}]');
     INSERT INTO "SentEmail" ("outboxId","companyId",subject,body,recipients) VALUES ('e-b','co-b','Hello','','["kiran@example.invalid"]');`);
   assert.deepEqual(
@@ -207,6 +193,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Sent email copies migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Sent email copies rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

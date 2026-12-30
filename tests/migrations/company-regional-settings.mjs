@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/company-regional-settings.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160023_company_regional_settings');
-assert.equal(target, 22, 'Expected migrations001–022 before 023');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/company-regional-settings.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–022; populate two companies with full profiles, defaults and a quote reply user; snapshot; apply023; compare every original column and the new defaults; store website, private address, business hours, tax registration and formats; then exercise invalid values',
   migrationSha256: {},
   checks: [],
 };
@@ -81,22 +77,13 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,email,phone,address,currency,"timeZone","taxBps","quoteDisclaimer") VALUES ('co-a','Regional fixture A','office@example.invalid','+91 20 5550 0100','12 Synthetic Road, Pune','INR','Asia/Kolkata',1800,'Prices valid for 30 days.'),('co-b','Regional fixture B',null,null,null,'USD','America/New_York',0,null);
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('office-a','co-a','office-a@example.invalid','Office A','x','OFFICE');
     UPDATE "Company" SET "quoteReplyUserId"='office-a' WHERE id='co-a';
     COMMIT;`);
-  const snapshot = () => data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM "Company" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  const keys = Object.keys(before[0]);
-  assert.deepEqual(
-    after.map((row) => Object.fromEntries(keys.map((key) => [key, row[key]]))),
-    before,
-    'Company: original columns changed',
-  );
+  const after = data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM "Company" t;`);
   assert.ok(
     after.every(
       (row) =>
@@ -109,12 +96,10 @@ try {
         row.dateFormat === null &&
         row.timeFormat === null,
     ),
-    "Existing companies keep today's behaviour",
+    'A company starts without these settings',
   );
-  evidence.preservedRows = { Company: before.length };
-  evidence.originalSnapshotSha256 = sha(JSON.stringify(before));
   evidence.checks.push(
-    'Every original company column is unchanged; new settings default to no website, shown address, no hours, no tax registration and automatic formats',
+    'A company starts with no website, shown address, no hours, no tax registration and automatic formats',
   );
   sql(`UPDATE "Company" SET website='https://greenway.example.invalid', "keepAddressPrivate"=true, "businessHours"=${hours}::jsonb, "showBusinessHours"=true, "taxRegistrationName"='GSTIN', "taxRegistrationNumber"='27ABCDE1234F1Z5', "dateFormat"='DMY', "timeFormat"='24' WHERE id='co-a';
     UPDATE "Company" SET "dateFormat"='MDY', "timeFormat"='12' WHERE id='co-b';`);
@@ -178,8 +163,8 @@ try {
     'Company_tax_registration_check',
   );
   reject(
-    'date formats are MDY or DMY',
-    `UPDATE "Company" SET "dateFormat"='YMD' WHERE id='co-b';`,
+    'date formats are from the list',
+    `UPDATE "Company" SET "dateFormat"='YDM' WHERE id='co-b';`,
     'Company_regional_format_check',
   );
   reject(
@@ -226,6 +211,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Company settings migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Company settings rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/quote-templates.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160032_quote_templates');
-assert.equal(target, 31, 'Expected migrations001–031 before 032');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/quote-templates.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–031; populate a company with a quote; snapshot; apply032; compare; create templates with lines (optional, tax-exempt and discount lines, each deposit kind) up to the limit of 30; then exercise invalid names, titles, deposits, line amounts, optional discount lines, duplicate names and positions, a 31st template and line cascade on template deletion',
   migrationSha256: {},
   checks: [],
 };
@@ -84,26 +80,12 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Template fixture A','Asia/Kolkata'), ('co-b','Template fixture B','UTC');
     INSERT INTO "Client" (id,"companyId",name,"updatedAt") VALUES ('client-a','co-a','Client A',now());
     INSERT INTO "Quote" (id,"companyId",number,"clientId",title,"subtotalCents","taxCents","totalCents","updatedAt") VALUES ('q-a','co-a',1,'client-a','Quote',0,0,0,now());
     COMMIT;`);
-  const tables = ['Company', 'Quote'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 032 changes no existing rows');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push('Companies and quotes are unchanged; the template tables start empty');
   sql(`BEGIN;
     ${templateRow('t-1', 'Spring clean-up', "'PERCENT',2500")}
     ${lineRow('l-1', 't-1', 0, 4000)}
@@ -209,6 +191,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Quote template migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Quote template rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

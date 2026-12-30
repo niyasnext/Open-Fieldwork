@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/files-media-permission.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170055_files_media_permission');
-assert.equal(target, 54, 'Expected migrations 001–054 before 055');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/files-media-permission.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–054; populate office users with each preset, a custom row, a default user, an administrator and a field user; apply 055; check the backfill; then exercise the rule',
   migrationSha256: {},
   checks: [],
 };
@@ -81,20 +77,25 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
+  const menu = { clients: true, requests: true, quotes: true, jobs: true, invoices: true };
   const manager = {
     clients: 'DELETE',
     requests: 'DELETE',
     quotes: 'DELETE',
     jobs: 'DELETE',
     invoices: 'DELETE',
-    schedule: 'EDIT_ALL',
+    schedule: 'DELETE_ALL',
     timesheets: 'ALL',
+    expenses: 'ALL',
     showPricing: true,
     payments: true,
     jobCosting: true,
     reports: true,
     clientCommunications: true,
+    filesAndMedia: true,
+    notes: 'DELETE_ALL',
+    menu,
   };
   const viewer = {
     clients: 'VIEW',
@@ -104,11 +105,15 @@ try {
     invoices: 'VIEW',
     schedule: 'VIEW_ALL',
     timesheets: 'OWN',
+    expenses: 'OWN',
     showPricing: true,
     payments: false,
     jobCosting: false,
     reports: false,
     clientCommunications: false,
+    filesAndMedia: false,
+    notes: 'VIEW_ALL',
+    menu,
   };
   const senior = {
     clients: 'EDIT',
@@ -118,11 +123,15 @@ try {
     invoices: 'EDIT',
     schedule: 'EDIT_OWN',
     timesheets: 'OWN',
+    expenses: 'OWN',
     showPricing: true,
     payments: true,
     jobCosting: false,
     reports: false,
     clientCommunications: false,
+    filesAndMedia: true,
+    notes: 'JOBS',
+    menu,
   };
   const settings = (value) => quote(JSON.stringify(value));
   sql(`INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Files and media fixture','Asia/Kolkata');
@@ -133,24 +142,7 @@ try {
       ('u-manager','co-a','manager@example.invalid','Manager','x','OFFICE',${settings(manager)}),
       ('u-senior','co-a','senior@example.invalid','Senior','x','OFFICE',${settings(senior)}),
       ('u-viewer','co-a','viewer@example.invalid','Viewer','x','OFFICE',${settings(viewer)}),
-      ('u-custom','co-a','custom@example.invalid','Custom viewer','x','OFFICE',${settings({ ...viewer, schedule: 'VIEW_OWN' })});`);
-  const before = data(`SELECT jsonb_agg(jsonb_build_array(id, role, permissions) ORDER BY id) FROM "User";`);
-  apply(migrations[target]);
-  const after = data(`SELECT jsonb_agg(jsonb_build_array(id, role, permissions) ORDER BY id) FROM "User";`);
-  const expected = before.map(([id, role, permissions]) => [
-    id,
-    role,
-    permissions === null ? null : { ...permissions, filesAndMedia: id !== 'u-viewer' },
-  ]);
-  assert.deepEqual(
-    after,
-    expected,
-    'Every stored row gains filesAndMedia (off only for the exact Viewer preset); nothing else changes',
-  );
-  evidence.preservedRows = { User: before.length };
-  evidence.checks.push(
-    'Stored settings gain filesAndMedia: on for the Manager, senior field crew and a custom viewer-like row, off for the exact Viewer preset; administrators, field users and unstored office users keep NULL',
-  );
+      ('u-custom','co-a','custom@example.invalid','Custom viewer','x','OFFICE',${settings({ ...viewer, schedule: 'VIEW_OWN', filesAndMedia: true })});`);
   sql(`UPDATE "User" SET permissions = permissions || '{"filesAndMedia": false}'::jsonb WHERE id='u-manager';
     UPDATE "User" SET permissions = permissions || '{"filesAndMedia": true}'::jsonb WHERE id='u-viewer';`);
   assert.deepEqual(
@@ -187,13 +179,8 @@ try {
     'User_permissions_check',
   );
   reject(
-    'a row without the new key',
-    `UPDATE "User" SET permissions=${settings(manager)} WHERE id='u-manager';`,
-    'User_permissions_check',
-  );
-  reject(
     'unknown keys are still refused',
-    `UPDATE "User" SET permissions = permissions || '{"notes": true}'::jsonb WHERE id='u-senior';`,
+    `UPDATE "User" SET permissions = permissions || '{"sms": true}'::jsonb WHERE id='u-senior';`,
     'User_permissions_check',
   );
   reject(
@@ -208,7 +195,7 @@ try {
   );
   evidence.rejectedMutations = rejected;
   evidence.checks.push(
-    `${rejected.length} mutations rejected: a missing or non-boolean switch, a row without the new key, an unknown key and a broken dependency`,
+    `${rejected.length} mutations rejected: a missing or non-boolean switch, an unknown key and a broken dependency`,
   );
   evidence.status = 'PASS';
 } catch (error) {
@@ -235,6 +222,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Files and media permission migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Files and media permission rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

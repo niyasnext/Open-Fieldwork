@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/checklist-treatment-templates.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180088_checklist_and_treatment_templates');
-assert.equal(target, 87, 'Expected migrations 001–087 before 088');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/checklist-treatment-templates.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–087; store templates of the eight kinds 087 allows; try a CHECKLIST template (refused); apply 088; store CHECKLIST and CHEMICAL_TREATMENT templates; try invalid writes',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const row = (values = {}) => {
     const item = {
       companyId: 'co-a',
@@ -100,18 +96,6 @@ try {
     ${row({ kind: 'INVOICE', subject: 'Invoice #{{document_number}}', body: 'You owe {{balance}}' })}
     ${['RECEIPT', 'QUOTE_APPROVED', 'STATEMENT', 'SIGNED_DOCUMENT', 'BOOKING_CONFIRMED', 'REQUEST_RECEIVED'].map((kind) => row({ kind, subject: `${kind} subject`, body: 'Hi {{client_name}}' })).join('\n')}
     COMMIT;`);
-  const rows = () => data(`SELECT jsonb_agg(to_jsonb(t) ORDER BY kind) FROM "EmailTemplate" t;`);
-  const before = rows();
-  assert.equal(before.length, 8);
-  const early = sql(row({ kind: 'CHECKLIST' }), database, true);
-  assert.match(early, /EmailTemplate_content_check/);
-  evidence.rejectedBeforeMigration = [
-    { label: 'a checklist template before 088', sqlState: early.match(/ERROR:\s+(\w{5}):/)?.[1] ?? null },
-  ];
-  apply(migrations[target]);
-  assert.deepEqual(rows(), before, 'Migration 088 changes no saved template');
-  evidence.preservedRows = { EmailTemplate: before.length };
-  evidence.checks.push('Before 088 a checklist template is refused; after it the eight saved templates are unchanged');
   sql(row({ kind: 'CHECKLIST', subject: '{{checklist_name}}', body: 'Your saved checklist is attached.' }));
   sql(
     row({
@@ -157,7 +141,7 @@ try {
   evidence.rejectedMutations = rejected;
   assert.equal(sql(`SELECT count(*) FROM "EmailTemplate";`), '10', 'refused writes change nothing');
   evidence.checks.push(
-    `${rejected.length} mutations rejected after 088: an unknown kind, a two-line subject, a blank and an over-long message on the new kind (the 085 rules kept), and a duplicate`,
+    `${rejected.length} mutations rejected: an unknown kind, a two-line subject, a blank and an over-long message, and a duplicate`,
   );
   evidence.status = 'PASS';
 } catch (error) {

@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/email-reply-to.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180090_email_reply_to');
-assert.equal(target, 89, 'Expected migrations 001–089 before 090');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/email-reply-to.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–089; store a company with a Quote replies go to choice and one without; apply 090; check the carried-over rows; store reply-to choices; try invalid writes',
   migrationSha256: {},
   checks: [],
 };
@@ -80,30 +76,25 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Reply-to fixture A','Asia/Kolkata'),('co-b','Reply-to fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','reply-a@example.invalid','Office A','x','OFFICE'),('u-a2','co-a','reply-a2@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','reply-b@example.invalid','Admin B','x','ADMIN');
     UPDATE "Company" SET "quoteReplyUserId" = 'u-a' WHERE id = 'co-a';
     COMMIT;`);
-  const counts = () =>
-    data(
-      `SELECT jsonb_build_object('Company', (SELECT count(*) FROM "Company"), 'User', (SELECT count(*) FROM "User"), 'quoteReplyUserId', (SELECT "quoteReplyUserId" FROM "Company" WHERE id = 'co-a'));`,
-    );
-  const before = counts();
-  apply(migrations[target]);
-  assert.deepEqual(counts(), before, 'Migration 090 keeps every row and the old setting');
-  evidence.preservedRows = before;
   const rows = () =>
     data(
       `SELECT COALESCE(jsonb_agg(jsonb_build_object('companyId', "companyId", 'itemType', "itemType", 'target', target, 'userId', "userId", 'updatedById', "updatedById") ORDER BY "companyId", "itemType"), '[]') FROM "EmailReplyTo";`,
     );
+  sql(
+    `INSERT INTO "EmailReplyTo" ("companyId","itemType",target,"userId") VALUES ('co-a','QUOTES','USER','u-a'),('co-a','REQUESTS','USER','u-a');`,
+  );
   assert.deepEqual(rows(), [
     { companyId: 'co-a', itemType: 'QUOTES', target: 'USER', userId: 'u-a', updatedById: null },
     { companyId: 'co-a', itemType: 'REQUESTS', target: 'USER', userId: 'u-a', updatedById: null },
   ]);
   evidence.checks.push(
-    'Every row kept; the Quote replies go to choice became the Quotes and Requests reply-to (its earlier reach); the company without one has no rows (replies go to the sender)',
+    'Replies about quotes and requests can go to a team member; a company without a choice has no rows',
   );
   sql(`INSERT INTO "EmailReplyTo" ("companyId","itemType",target,"updatedById") VALUES ('co-a','INVOICES','COMPANY','u-a2');
     INSERT INTO "EmailReplyTo" ("companyId","itemType",target,"userId","updatedById") VALUES ('co-a','JOBS','USER','u-a2','u-a2');
@@ -190,6 +181,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Email reply-to migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Email reply-to rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

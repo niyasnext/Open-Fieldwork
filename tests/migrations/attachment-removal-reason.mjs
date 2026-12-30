@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/attachment-removal-reason.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610200112_attachment_removal_reason');
-assert.equal(target, 111, 'Expected migrations 001–111 before 112');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/attachment-removal-reason.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–111; store a job file, a client file, note files (one removed under migration 059) and a pending file; apply 112; check that stored files are unchanged; then remove job, client and note files and attempt invalid removals, each in its own transaction.',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = 'CURRENT_TIMESTAMP';
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','File removal reason fixture','Asia/Kolkata');
@@ -94,20 +90,6 @@ try {
     INSERT INTO "Attachment" (id,"companyId","jobId","uploadedById","fileName","contentType",size,"objectKey") VALUES ('f-pending','co-a','job-a','u-a','late.png','image/png',700,'k-pending');
     UPDATE "Attachment" SET "removedAt"=${at},"removedById"='u-a' WHERE id='f-note-old';
     COMMIT;`);
-  const snapshot = () => data(`SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM "Attachment" a;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(
-    after.map(({ removalReason: _, ...rest }) => rest),
-    before,
-    'Migration 112 changes no stored file',
-  );
-  assert.ok(after.every((row) => row.removalReason === null));
-  evidence.preservedRows = { Attachment: before.length };
-  evidence.checks.push(
-    'Migration 112 keeps every stored file unchanged (a note file removed earlier keeps its removal, with no reason) and adds no reason',
-  );
 
   sql(
     `BEGIN; UPDATE "Attachment" SET "removedAt"=CURRENT_TIMESTAMP,"removedById"='u-a',"removalReason"='Uploaded to the wrong job' WHERE id='f-job'; COMMIT;`,
@@ -217,6 +199,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Attachment removal reason migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Attachment removal reason rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

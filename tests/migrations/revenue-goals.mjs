@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/revenue-goals.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160035_revenue_goals');
-assert.equal(target, 34, 'Expected migrations001–034 before 035');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/revenue-goals.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–034; populate two companies; snapshot; apply035; compare; set goals for two years and for the same year in another company; then try a second goal for a year, zero and negative amounts and an out-of-range year',
   migrationSha256: {},
   checks: [],
 };
@@ -82,19 +78,10 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(
     `INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Revenue goal fixture A','Asia/Kolkata'), ('co-b','Revenue goal fixture B','UTC');`,
   );
-  const before = data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM "Company" t;`);
-  apply(migrations[target]);
-  assert.deepEqual(
-    data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM "Company" t;`),
-    before,
-    'Migration 035 changes no companies',
-  );
-  evidence.preservedRows = { Company: before.length };
-  evidence.checks.push('Companies are unchanged; the goal table starts empty');
   sql(
     `BEGIN; ${goal('g-1', 'co-a', 2026, 50000000)} ${goal('g-2', 'co-a', 2027, 60000000)} ${goal('g-3', 'co-b', 2026, 100)} UPDATE "RevenueGoal" SET "amountCents"=55000000 WHERE id='g-1'; COMMIT;`,
   );
@@ -147,6 +134,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Revenue goal migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Revenue goal rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

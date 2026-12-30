@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/job-signatures.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610160039_job_signatures');
-assert.equal(target, 38, 'Expected migrations001–038 before 039');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/job-signatures.mjs',
-  migration: migrations[target],
-  method:
-    'Apply001–038; populate two companies with users, clients and jobs; snapshot; apply039; compare; record a PNG signature with a job snapshot; then exercise signer names, image type and size, the PNG signature bytes, the snapshot shape, company scope for the job and the recorder, the append-only rule and the job delete restriction',
   migrationSha256: {},
   checks: [],
 };
@@ -84,7 +80,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Signature fixture A','Asia/Kolkata'),('co-b','Signature fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','a@example.invalid','Office A','x','OFFICE'),('u-b','co-b','b@example.invalid','Office B','x','OFFICE');
@@ -92,20 +88,6 @@ try {
     INSERT INTO "Job" (id,"companyId",number,"clientId",title,status,"subtotalCents","taxCents","totalCents","updatedAt") VALUES
       ('job-a','co-a',1,'client-a','Job A','ACTIVE',1000,0,1000,${at}),('job-plain','co-a',2,'client-a','Job plain','ACTIVE',0,0,0,${at}),('job-b','co-b',1,'client-b','Job B','ACTIVE',1000,0,1000,${at});
     COMMIT;`);
-  const tables = ['Job', 'User'];
-  const snapshot = () =>
-    Object.fromEntries(
-      tables.map((table) => [
-        table,
-        data(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM ${identifier(table)} t;`),
-      ]),
-    );
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 039 changes no existing values');
-  evidence.preservedRows = Object.fromEntries(tables.map((table) => [table, before[table].length]));
-  evidence.checks.push('Existing jobs and users are unchanged');
   const signature = (
     id,
     {
@@ -191,6 +173,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Job signature migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Job signature rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

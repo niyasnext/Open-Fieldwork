@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/link-tracking.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180072_link_tracking');
-assert.equal(target, 71, 'Expected migrations 001–071 before 072');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,8 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/link-tracking.mjs',
-  migration: migrations[target],
-  method: 'Apply 001–071; populate clients; apply 072; compare; store tags; then try invalid tags',
   migrationSha256: {},
   checks: [],
 };
@@ -79,28 +76,13 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   const at = "'2026-10-18T07:00:00.000'";
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Link tags fixture','Asia/Kolkata');
     INSERT INTO "LeadSource" (id,"companyId",name,"normalizedName") VALUES ('ls-a','co-a','Facebook','facebook');
     INSERT INTO "Client" (id,"companyId",name,email,"leadSourceId","updatedAt") VALUES ('client-a','co-a','Client A','a@example.invalid','ls-a',${at}),('client-b','co-a','Client B',NULL,NULL,${at});
     COMMIT;`);
-  const clients = () =>
-    data(
-      `SELECT jsonb_agg(to_jsonb(t) - 'utmSource' - 'utmMedium' - 'utmCampaign' - 'utmTerm' - 'utmContent' ORDER BY id) FROM "Client" t;`,
-    );
-  const before = clients();
-  apply(migrations[target]);
-  assert.deepEqual(clients(), before, 'Migration 072 changes no client');
-  assert.equal(
-    sql(
-      `SELECT count(*) FROM "Client" WHERE num_nonnulls("utmSource","utmMedium","utmCampaign","utmTerm","utmContent") > 0;`,
-    ),
-    '0',
-  );
-  evidence.preservedRows = { Client: before.length };
-  evidence.checks.push('Clients are unchanged and start without link tags');
   sql(
     `UPDATE "Client" SET "utmSource"='facebook', "utmMedium"='paid', "utmCampaign"='summer_sale', "utmTerm"='spring cleanup', "utmContent"=${quote('x'.repeat(200))} WHERE id='client-a';`,
   );
@@ -166,6 +148,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Link tracking migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Link tracking rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

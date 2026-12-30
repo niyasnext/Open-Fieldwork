@@ -4,6 +4,8 @@ Open Fieldwork upgrades are forward-only: each release adds database migrations 
 the new API starts. Migrations are never edited after release, and none of them deletes business data without an
 explicit, documented reason in the release notes.
 
+Coming from 0.1.0? Read [From 0.1.0](#from-010) as well.
+
 ## Before you upgrade
 
 1. Read the release notes for every version between yours and the target, especially new or changed environment
@@ -35,7 +37,7 @@ docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app up -d --
 
 Always check out the same version as the images: the Compose files belong to it.
 
-Compose replaces the images, runs the one-shot `migrate` container (`prisma migrate deploy`) and only then starts the
+Compose replaces the images, runs the one-shot `migrate` container and only then starts the
 new API and web containers. If a migration fails, the API does not start, Prisma records the failed migration, and
 later migrations are not applied. Check the logs:
 
@@ -45,6 +47,38 @@ docker compose -f compose.yaml -f deploy/compose.app.yaml logs migrate
 
 The safest recovery is to restore the backup taken before the upgrade, fix the cause, and upgrade again. Do not edit
 migration files to get past an error; ask in the issue tracker if a migration fails on your data.
+
+## From 0.1.0
+
+The version after 0.1.0 replaces the 113 database migrations of 0.1.0 with a single one, the baseline. Nothing in your
+database changes, and you upgrade with the same commands as always:
+
+1. **Back up** the database and the files ([backups](backup-and-restore.md)), and keep a copy of `.env`.
+2. Upgrade as described above, or below without Docker. The `migrate` step finds the 113 migrations, records the baseline
+   as applied without running it, and says so:
+
+   ```text
+   All 113 migrations of Open Fieldwork 0.1.0 are applied; recording 202612310114_baseline without running it.
+   ```
+
+3. Sign in and check a few recent records. Running the upgrade again changes nothing.
+
+If your database has only some of the 113 migrations, for example because it comes from a copy of the code from before
+the release, or if one of them failed, the `migrate` step stops before it changes anything:
+
+```text
+This database cannot be upgraded yet. Nothing was changed.
+```
+
+Upgrade to 0.1.0 first, then to the new version. Version 0.1.0 has no published images, so build them:
+
+```bash
+git checkout v0.1.0
+docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app up -d --build --wait
+```
+
+Without Docker, check out `v0.1.0` and run `pnpm install --frozen-lockfile`, `pnpm db:generate` and `pnpm db:migrate`. If a
+migration of 0.1.0 itself fails, restore your last backup and [ask for help](../../SUPPORT.md).
 
 ## Without Docker
 

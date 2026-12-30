@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/client-hub-sign-in.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180092_client_hub_sign_in');
-assert.equal(target, 91, 'Expected migrations 001–091 before 092');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/client-hub-sign-in.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–091; store three companies; apply 092; check each got its own sign-in key; try invalid and duplicate keys',
   migrationSha256: {},
   checks: [],
 };
@@ -80,20 +76,15 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(
     `INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Hub fixture A','Asia/Kolkata'),('co-b','Hub fixture B','Asia/Kolkata'),('co-c','Hub fixture C','Asia/Kolkata');`,
   );
-  const before = sql(`SELECT count(*) FROM "Company";`);
-  apply(migrations[target]);
-  assert.equal(sql(`SELECT count(*) FROM "Company";`), before, 'Migration 092 keeps every company');
   const keys = data(`SELECT jsonb_agg("clientHubKey" ORDER BY id) FROM "Company";`);
   assert.equal(keys.length, 3);
-  assert.equal(new Set(keys).size, 3, 'each existing company gets its own key');
+  assert.equal(new Set(keys).size, 3, 'each company gets its own key');
   for (const key of keys) assert.match(key, /^[0-9a-f]{32}$/);
-  evidence.checks.push(
-    'Every company kept; the three existing companies each got a distinct 32-character hex sign-in key',
-  );
+  evidence.checks.push('Three companies each get a distinct 32-character hex sign-in key');
   sql(`INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-d','Hub fixture D','Asia/Kolkata');`);
   assert.match(sql(`SELECT "clientHubKey" FROM "Company" WHERE id = 'co-d';`), /^[0-9a-f]{32}$/);
   sql(`UPDATE "Company" SET "clientHubKey" = '0123456789abcdef0123456789abcdef' WHERE id = 'co-d';`);
@@ -168,6 +159,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Client hub sign-in migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Client hub sign-in rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

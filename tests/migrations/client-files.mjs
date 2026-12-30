@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/client-files.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610170052_client_files');
-assert.equal(target, 51, 'Expected migrations 001–051 before 052');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/client-files.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–051; populate two companies with clients, jobs and job files; snapshot; apply 052; compare; then add client files and exercise the owner rules',
   migrationSha256: {},
   checks: [],
 };
@@ -81,7 +77,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Client files fixture A','Asia/Kolkata'),('co-b','Client files fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','files-a@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','files-b@example.invalid','Admin B','x','ADMIN');
@@ -92,22 +88,6 @@ try {
       ('file-pending','co-a','job-a','u-a','plan.pdf','application/pdf',4096,'co-a/job-a/pending','PENDING',${at},NULL),
       ('file-b','co-b','job-b','u-b','other.png','image/png',1024,'co-b/job-b/other','READY',${at},${at});
     COMMIT;`);
-  const snapshot = () =>
-    data(`SELECT coalesce(jsonb_agg(to_jsonb(t) - 'clientId' ORDER BY id),'[]') FROM "Attachment" t;`);
-  const before = snapshot();
-  apply(migrations[target]);
-  const after = snapshot();
-  assert.deepEqual(after, before, 'Migration 052 changes no existing file');
-  assert.deepEqual(
-    data(`SELECT jsonb_agg(jsonb_build_array(id, "jobId", "clientId") ORDER BY id) FROM "Attachment";`),
-    [
-      ['file-b', 'job-b', null],
-      ['file-pending', 'job-a', null],
-      ['file-ready', 'job-a', null],
-    ],
-  );
-  evidence.preservedRows = { Attachment: before.length };
-  evidence.checks.push('Existing job files are unchanged and stay owned by their jobs, with no client owner');
   sql(`INSERT INTO "Attachment" (id,"companyId","clientId","uploadedById","fileName","contentType",size,"objectKey") VALUES
       ('file-client','co-a','client-a','u-a','site-survey.pdf','application/pdf',8192,'co-a/clients/client-a/survey'),
       ('file-client2','co-a','client-a2','u-a','gate.jpg','image/jpeg',512,'co-a/clients/client-a2/gate');
@@ -213,6 +193,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Client files migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Client files rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

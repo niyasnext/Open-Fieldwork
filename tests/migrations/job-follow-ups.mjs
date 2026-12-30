@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/job-follow-ups.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610180089_job_follow_ups');
-assert.equal(target, 88, 'Expected migrations 001–088 before 089');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -62,9 +61,6 @@ const data = (text) => JSON.parse(sql(text));
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/job-follow-ups.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–088; store two companies with clients, a contact, jobs, outbox events and a template; try a JOB_FOLLOW_UP template (refused); apply 089; check defaults and kept rows; store follow-ups (automatic with the survey and answered, manual without it); try invalid writes',
   migrationSha256: {},
   checks: [],
 };
@@ -80,7 +76,7 @@ try {
     sql(source);
     evidence.migrationSha256[name] = sha(source);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`BEGIN;
     INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Follow-ups fixture A','Asia/Kolkata'),('co-b','Follow-ups fixture B','Asia/Kolkata');
     INSERT INTO "User" (id,"companyId",email,name,"passwordHash",role) VALUES ('u-a','co-a','follow-ups-a@example.invalid','Admin A','x','ADMIN'),('u-b','co-b','follow-ups-b@example.invalid','Admin B','x','ADMIN');
@@ -90,23 +86,6 @@ try {
     INSERT INTO "OutboxEvent" (id,"companyId",type,payload) VALUES ('out-1','co-a','job.follow_up','{}'),('out-2','co-a','job.follow_up','{}'),('out-3','co-a','job.follow_up','{}'),('out-b','co-b','job.follow_up','{}');
     INSERT INTO "EmailTemplate" ("companyId",kind,subject,body,"updatedById") VALUES ('co-a','QUOTE','Quote #{{document_number}}','Hi {{client_name}}','u-a');
     COMMIT;`);
-  const counts = () =>
-    data(
-      `SELECT jsonb_build_object('Company', (SELECT count(*) FROM "Company"), 'User', (SELECT count(*) FROM "User"), 'Client', (SELECT count(*) FROM "Client"), 'ClientContact', (SELECT count(*) FROM "ClientContact"), 'Job', (SELECT count(*) FROM "Job"), 'OutboxEvent', (SELECT count(*) FROM "OutboxEvent"), 'EmailTemplate', (SELECT count(*) FROM "EmailTemplate"));`,
-    );
-  const before = counts();
-  const early = sql(
-    `INSERT INTO "EmailTemplate" ("companyId",kind,subject,body,"updatedById") VALUES ('co-a','JOB_FOLLOW_UP','Thanks','Hi','u-a');`,
-    database,
-    true,
-  );
-  assert.match(early, /EmailTemplate_content_check/);
-  evidence.rejectedBeforeMigration = [
-    { label: 'a job follow-up template before 089', sqlState: early.match(/ERROR:\s+(\w{5}):/)?.[1] ?? null },
-  ];
-  apply(migrations[target]);
-  assert.deepEqual(counts(), before, 'Migration 089 keeps every row');
-  evidence.preservedRows = before;
   assert.deepEqual(
     data(
       `SELECT jsonb_build_object('auto', bool_or("jobFollowUpAuto"), 'survey', bool_and("jobFollowUpSurvey"), 'question', min("jobFollowUpQuestion")) FROM "Company";`,
@@ -116,7 +95,7 @@ try {
   assert.equal(sql(`SELECT bool_and("jobFollowUpsEnabled")::text FROM "Client";`), 'true');
   assert.equal(sql(`SELECT bool_and("jobFollowUpsEnabled")::text FROM "ClientContact";`), 'true');
   evidence.checks.push(
-    'Every row kept; companies start with automatic follow-ups off, the survey on and the default question; clients and contacts start opted in; a JOB_FOLLOW_UP template was refused before 089',
+    'A company starts with automatic follow-ups off, the survey on and the default question; clients and contacts start opted in',
   );
   const hash = 'a'.repeat(64),
     renewed = 'b'.repeat(64);
@@ -239,6 +218,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Job follow-ups migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Job follow-ups rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);

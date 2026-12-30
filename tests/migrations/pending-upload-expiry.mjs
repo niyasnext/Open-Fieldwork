@@ -1,5 +1,6 @@
 // node --env-file=.env tests/migrations/pending-upload-expiry.mjs
-// A populated upgrade in one exactly named disposable local database, never the main database.
+// Checks the rules of these tables in one exactly named throwaway local database with every migration applied, never
+// the main database.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,6 @@ const dir = resolve(root, 'packages/database/prisma/migrations');
 const migrations = readdirSync(dir)
   .filter((name) => /^\d{12}_/.test(name))
   .sort();
-const target = migrations.indexOf('202610190094_pending_upload_expiry');
-assert.equal(target, 93, 'Expected migrations 001–093 before 094');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const identifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -61,9 +60,6 @@ function sql(text, db = database, failure = false) {
 const evidence = {
   checkedAt: new Date().toISOString(),
   command: 'node --env-file=.env tests/migrations/pending-upload-expiry.mjs',
-  migration: migrations[target],
-  method:
-    'Apply 001–093; store sealed and pending item images and logos (a sealed logo in use); check that 093 refuses deleting a pending upload; apply 094; delete the pending uploads and attempt forbidden deletes and changes in this disposable database.',
   migrationSha256: {},
   checks: [],
 };
@@ -83,7 +79,7 @@ try {
     sql(text);
     evidence.migrationSha256[name] = sha(text);
   };
-  migrations.slice(0, target).forEach(apply);
+  migrations.forEach(apply);
   sql(`INSERT INTO "Company" (id,name,"timeZone") VALUES ('co-a','Upload expiry fixture','Asia/Kolkata');
     ${image('img-sealed', 'READY')} ${image('img-pending', 'PENDING')} ${image('img-pending-2', 'PENDING')}
     ${logo('logo-sealed', 'READY')} ${logo('logo-old', 'READY')} ${logo('logo-pending', 'PENDING')}
@@ -103,25 +99,11 @@ try {
       reason: output.match(/ERROR:\s+\w{5}:\s+([^\n]+)/)?.[1]?.slice(0, 200) ?? null,
     });
   };
-  reject(
-    'before 094 a pending item image is never deleted',
-    `DELETE FROM "ItemImage" WHERE id = 'img-pending';`,
-    /ItemImage_append_only/,
-  );
-  reject(
-    'before 094 a pending logo is never deleted',
-    `DELETE FROM "CompanyLogo" WHERE id = 'logo-pending';`,
-    /CompanyLogo_append_only/,
-  );
-  evidence.checks.push('Before 094 the guards refuse deleting even a pending item image or logo');
   const counts = () => sql(`SELECT (SELECT count(*) FROM "ItemImage") || '/' || (SELECT count(*) FROM "CompanyLogo");`);
   assert.equal(counts(), '3/3');
-  apply(migrations[target]);
-  assert.equal(counts(), '3/3', 'Migration 094 keeps every item image and logo');
-  evidence.checks.push('Every item image and logo kept by the upgrade');
   sql(`DELETE FROM "ItemImage" WHERE id = 'img-pending'; DELETE FROM "CompanyLogo" WHERE id = 'logo-pending';`);
   assert.equal(counts(), '2/2');
-  evidence.checks.push('After 094 a pending (never completed) item image and logo can be deleted');
+  evidence.checks.push('A pending (never completed) item image and logo can be deleted');
   reject(
     'a sealed item image is never deleted',
     `DELETE FROM "ItemImage" WHERE id = 'img-sealed';`,
@@ -165,7 +147,7 @@ try {
   );
   evidence.checks.push('A pending upload still becomes ready once');
   evidence.checks.push(
-    `${rejected.length} mutations rejected: deleting a pending upload before 094; deleting a sealed image, an old logo or the logo in use, changing sealed rows and a pending upload key after it`,
+    `${rejected.length} mutations rejected: deleting a sealed image, an old logo or the logo in use, changing sealed rows and a pending upload key after it`,
   );
   evidence.status = 'PASS';
 } catch (error) {
@@ -192,6 +174,6 @@ try {
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
 }
 if (failure) {
-  console.error(`Pending upload expiry migration verification failed: ${String(failure.message).slice(0, 500)}`);
+  console.error(`Pending upload expiry rules failed: ${String(failure.message).slice(0, 500)}`);
   process.exitCode = 1;
 } else console.log(`PASS ${evidence.rejectedMutations.length} rejections ${evidence.cleanup}`);
