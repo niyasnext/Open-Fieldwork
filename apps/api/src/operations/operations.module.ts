@@ -62,6 +62,7 @@ import { removesLastAdministrator } from './user-policy';
 import { roundedLineCents } from '../common/money';
 import { quoteDisclaimerSetting } from '../work/quote-details';
 import { checkCompanySettings, companySettingsFields, companySettingsSelect } from './company-settings';
+import { invoiceAging } from '../finance/receivables-report';
 import { resolveTax } from '../finance/taxes';
 import { CustomFieldsController, takeCustomFields, writeCustomValues } from './custom-fields';
 import { ActivityFeedController } from './activity-feed';
@@ -817,7 +818,7 @@ class ReportingController {
   async reports(@Req() req: AuthRequest) {
     office(req.actor);
     const companyId = req.actor.companyId;
-    const [jobRecords, invoices, payments, generalExpenses, deposits, refunds, profitFlags, alertCompany] =
+    const [jobRecords, invoices, payments, generalExpenses, deposits, refunds, profitFlags, reportCompany] =
       await this.db.$transaction(
         [
           this.db.job.findMany({
@@ -864,7 +865,10 @@ class ReportingController {
             where: { companyId },
             select: { jobId: true, marginBps: true, thresholdBps: true },
           }),
-          this.db.company.findUniqueOrThrow({ where: { id: companyId }, select: { profitAlertBps: true } }),
+          this.db.company.findUniqueOrThrow({
+            where: { id: companyId },
+            select: { profitAlertBps: true, timeZone: true },
+          }),
         ],
         { isolationLevel: 'RepeatableRead' },
       );
@@ -920,12 +924,6 @@ class ReportingController {
           : null,
       };
     });
-    const invoiceAging = {
-      currentCents: 0,
-      days1to30Cents: 0,
-      days31to60Cents: 0,
-      days61plusCents: 0,
-    };
     // Written-off balances are closed: they leave outstanding and aging and are reported as bad debt.
     const open = invoices.filter((invoice) => invoice.status !== 'BAD_DEBT');
     const badDebt = invoices
@@ -941,14 +939,7 @@ class ReportingController {
       }))
       .sort((a, b) => (b.badDebtAt?.getTime() ?? 0) - (a.badDebtAt?.getTime() ?? 0));
     const badDebtCents = badDebt.reduce((sum, row) => sum + row.badDebtCents, 0);
-    for (const invoice of open) {
-      const balance = invoice.totalCents - invoice.paidCents;
-      const overdueDays = invoice.dueAt ? Math.ceil((Date.now() - invoice.dueAt.getTime()) / 86400000) : 0;
-      if (overdueDays <= 0) invoiceAging.currentCents += balance;
-      else if (overdueDays <= 30) invoiceAging.days1to30Cents += balance;
-      else if (overdueDays <= 60) invoiceAging.days31to60Cents += balance;
-      else invoiceAging.days61plusCents += balance;
-    }
+    const aging = invoiceAging(open, new Date(), reportCompany.timeZone);
     const expenseCents = jobs.reduce((n, j) => n + j.expenseCents, 0);
     const laborCostCents = jobs.reduce((n, j) => n + j.laborCostCents, 0);
     const materialCostCents = jobs.reduce((n, j) => n + j.materialCostCents, 0);
@@ -970,7 +961,7 @@ class ReportingController {
         clientCreditCents,
         outstandingCents: open.reduce((n, i) => n + i.totalCents - i.paidCents, 0),
         badDebtCents,
-        overdueCents: invoiceAging.days1to30Cents + invoiceAging.days31to60Cents + invoiceAging.days61plusCents,
+        overdueCents: aging.days1to30Cents + aging.days31to60Cents + aging.days61plusCents,
         expenseCents,
         generalExpenseCents: generalExpenses._sum.amountCents ?? 0,
         laborCostCents,
@@ -978,12 +969,12 @@ class ReportingController {
         profitCents: revenueCents - expenseCents - laborCostCents - materialCostCents - badDebtCents,
       },
       jobs,
-      invoiceAging,
+      invoiceAging: aging,
       badDebt,
       accountingBasis:
         'Issued invoice revenue and all-time recorded costs; company profit also subtracts written-off bad-debt balances. Recurring material costs use completed visit snapshots; this is not a rolling 30-day projection.',
     };
-    if (costing) return { ...report, profitAlertBps: alertCompany.profitAlertBps, jobCostingHidden: false };
+    if (costing) return { ...report, profitAlertBps: reportCompany.profitAlertBps, jobCostingHidden: false };
     const { laborCostCents: _labor, materialCostCents: _material, profitCents: _profit, ...totals } = report.totals;
     return { ...report, totals, jobs: [], jobCostingHidden: true };
   }

@@ -72,6 +72,32 @@ export function agedBucket(daysLate: number): (typeof AGED_BUCKETS)[number] {
   return 'OVERDUE_OVER_90';
 }
 
+/**
+ * The invoice aging of the business report: open balances by whole company-local days since the due date. An invoice due
+ * today is still current, as in the reports above.
+ */
+export function invoiceAging(
+  invoices: { dueAt: Date | null; totalCents: number; paidCents: number }[],
+  now: Date,
+  timeZone: string,
+) {
+  const aging = { currentCents: 0, days1to30Cents: 0, days31to60Cents: 0, days61plusCents: 0 };
+  const today = localDate(now, timeZone);
+  for (const invoice of invoices) {
+    const daysLate = invoice.dueAt ? daysBetween(localDate(invoice.dueAt, timeZone), today) : 0;
+    const group =
+      daysLate <= 0
+        ? 'currentCents'
+        : daysLate <= 30
+          ? 'days1to30Cents'
+          : daysLate <= 60
+            ? 'days31to60Cents'
+            : 'days61plusCents';
+    aging[group] += invoice.totalCents - invoice.paidCents;
+  }
+  return aging;
+}
+
 /** Invoices awaiting payment (issued or partly paid) with a balance; bad debt, void, paid and draft invoices owe nothing here. */
 async function openInvoices(tx: Tx, companyId: string, now: Date) {
   const company = await tx.company.findUniqueOrThrow({

@@ -18,7 +18,7 @@ Invoice projections include `badDebtAt`, `badDebtCents`, `badDebtReason` and `ca
 - Delivery groups exclude it; selecting it gives `SKIP`/`NOT_DELIVERABLE_STATUS`, and the delivery ledger accepts that skipped status.
 - The customer portal hides bad-debt invoices. The customer PDF shows status "CLOSED" and a zero balance due, without naming the write-off.
 - Payment reminders and client archiving treat it as closed.
-- `GET /reports`: billed revenue still includes the invoice, while outstanding, overdue and aging exclude written-off balances. `totals.badDebtCents` is the sum written off, and `badDebt[]` lists `{id, number, clientName, totalCents, paidCents, badDebtCents, badDebtAt}` newest first. Company `profitCents` subtracts `badDebtCents`. Job revenue keeps the billed allocation; there is no per-job write-off allocation.
+- `GET /reports`: billed revenue still includes the invoice, while outstanding, overdue and aging exclude written-off balances. `totals.badDebtCents` is the sum written off, and `badDebt[]` lists `{id, number, clientName, totalCents, paidCents, badDebtCents, badDebtAt}` newest first. Company `profitCents` subtracts `badDebtCents`. Job revenue keeps the billed allocation; there is no per-job write-off allocation. An invoice counts as overdue from the day after its due date, in the company's time zone.
 - The dashboard's outstanding balance excludes it.
 - A bad-debt invoice still counts as having billed its work.
 
