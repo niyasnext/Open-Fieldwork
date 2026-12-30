@@ -18,14 +18,16 @@ There is no separate table: the feed reads `AuditLog` rows for the request and i
 
 These entries carry no field changes, only a summary:
 
-| Action                                                                                                      | Shown as                                                                                    |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `request.portal_created`                                                                                    | Submitted the request in the client portal (type Created)                                   |
-| `assessment.portal_confirmed`                                                                               | Confirmed the assessment in the client portal                                               |
-| `appointment.reminder_sent`                                                                                 | Sent an assessment reminder                                                                 |
-| `checklist.completion_override`                                                                             | Completed the assessment without its required forms                                         |
-| `note.file_removed`, `note.files_exported`                                                                  | Removed a file from a note; Exported a note's files                                         |
-| `request.submitted_online`, `request.booked_online`, `request.booking_accepted`, `request.booking_declined` | The last part of the action's name, such as "Booked online" (any other action reads so too) |
+| Action                                                 | Shown as                                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `request.portal_created`                               | Submitted the request in the client portal (type Created)                                      |
+| `request.submitted_online`                             | Submitted the request online (type Created): a public form                                     |
+| `request.booked_online`                                | Booked online (type Created): a public form with online booking                                |
+| `assessment.portal_confirmed`                          | Confirmed the assessment in the client portal                                                  |
+| `appointment.reminder_sent`                            | Sent an assessment reminder                                                                    |
+| `checklist.completion_override`                        | Completed the assessment without its required forms                                            |
+| `note.file_removed`, `note.files_exported`             | Removed a file from a note; Exported a note's files                                            |
+| `request.booking_accepted`, `request.booking_declined` | The last part of the action's name, such as "Booking accepted" (any other action reads so too) |
 
 - **Snapshots:** values are stored as they read at the time (property label, team names), so later renames do not rewrite history.
 - **Schedules:** `{startAt, endAt}`, or `{anytime: date}`; null when unscheduled.
@@ -42,7 +44,7 @@ These entries carry no field changes, only a summary:
   - `actors` lists the team members who appear in the date range, for the Team filter;
   - each item has `{id, at, action, subject (request|assessment|note), type, summary, actor|null, by, changes, notes}`, newest first (at most 500).
 - **Labels:** `by` is the team member's name, "Client (client portal)" for a portal request, or "Open Fieldwork" for system entries.
-- **Types:** creating the request, its assessment or a note is `created`; deleting a note is `deleted`; everything else is `updated`. A request or its assessment is never deleted (archiving and cancelling are updates), so `deleted` lists deleted notes.
+- **Types:** creating the request (in the app, the client portal, a public form or an online booking), its assessment or a note is `created`; deleting a note is `deleted`; everything else is `updated`. A request or its assessment is never deleted (archiving and cancelling are updates), so `deleted` lists deleted notes.
 - **Summaries for notes:** "Added a note", "Changed a note" and "Deleted a note"; the changes read Note, Related work and Pin.
 - **Dates:** `from`/`to` are inclusive company-local dates. A backwards range, an unknown type, an invalid date or an unknown parameter returns 400.
 

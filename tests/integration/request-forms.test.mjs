@@ -339,6 +339,12 @@ test('online request forms', async (t) => {
       assert.deepEqual([audit.actorId, audit.metadata.newClient, audit.metadata.newProperty], [null, true, true]);
       const staff = await ok('GET', `/requests/${request.id}`, undefined, officeCookie);
       assert.deepEqual([staff.consentGiven, staff.answers.length], [true, 6], 'staff see the answers');
+      const history = await ok('GET', `/requests/${request.id}/activity?type=created`, undefined, officeCookie);
+      assert.deepEqual(
+        history.items.map((item) => [item.action, item.type, item.summary, item.actor]),
+        [['request.submitted_online', 'created', 'Submitted the request online', null]],
+        'the history starts with the online submission',
+      );
       // A double submit with the same key is the same request.
       assert.equal((await submit(lawn.slug, { idempotencyKey: key }, '10.0.0.2')).status, 201);
       assert.equal(await db.serviceRequest.count({ where: { companyId: company.id, formId: lawn.id } }), 1);

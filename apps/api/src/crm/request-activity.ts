@@ -42,6 +42,8 @@ export async function assigneeNames(tx: Tx, companyId: string, userIds: string[]
 const actions: Record<string, { type: ActivityType; summary: string }> = {
   'request.created': { type: 'created', summary: 'Created the request' },
   'request.portal_created': { type: 'created', summary: 'Submitted the request in the client portal' },
+  'request.submitted_online': { type: 'created', summary: 'Submitted the request online' },
+  'request.booked_online': { type: 'created', summary: 'Booked online' },
   'request.updated': { type: 'updated', summary: 'Updated the request' },
   'request.archive': { type: 'updated', summary: 'Archived the request' },
   'request.converted': { type: 'updated', summary: 'Converted the request' },

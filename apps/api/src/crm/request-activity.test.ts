@@ -31,6 +31,12 @@ test('Only changed fields are recorded, with their previous and updated values',
 test('Entries read as created or updated events; archiving and conversion are updates', () => {
   assert.deepEqual(describeAction('request.created'), { type: 'created', summary: 'Created the request' });
   assert.deepEqual(describeAction('request.portal_created').type, 'created');
+  // A request from a public form or an online booking starts with one of these two.
+  assert.deepEqual(describeAction('request.submitted_online'), {
+    type: 'created',
+    summary: 'Submitted the request online',
+  });
+  assert.deepEqual(describeAction('request.booked_online'), { type: 'created', summary: 'Booked online' });
   assert.deepEqual(describeAction('assessment.scheduled'), { type: 'created', summary: 'Created the assessment' });
   for (const action of ['request.updated', 'request.archive', 'request.converted', 'assessment.updated'])
     assert.equal(describeAction(action).type, 'updated', action);
