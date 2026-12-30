@@ -111,7 +111,7 @@ The sign-in page shows the code step, with "Use a recovery code instead" and "St
 
 ### Changing or turning it off
 
-Both need the person's password and a code from the app or a recovery code:
+Both need the person's password and a code from the app or a recovery code; five wrong passwords or five wrong codes lock them for 15 minutes:
 
 - `POST /account/mfa/recovery-codes` replaces the recovery codes; the old ones stop working (audit `auth.mfa_recovery_codes_replaced`).
 - `POST /account/mfa/disable` removes the secret, recovery codes and open challenges (audit `auth.mfa_disabled`).

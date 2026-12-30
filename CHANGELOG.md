@@ -11,6 +11,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ### Fixed
 
+- The limits on wrong passwords and codes work the same way for signing in, confirming your password, sending reset
+  links and changing two-step sign-in.
 - Several people or uploads that change the same record at the same moment no longer get "Concurrent update" so easily:
   the server waits a moment and tries again.
 - When the server is too busy it says so, instead of "Invalid record relationship".

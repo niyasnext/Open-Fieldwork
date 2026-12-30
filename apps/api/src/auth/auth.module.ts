@@ -33,12 +33,13 @@ import {
 import { requireReachableClient } from '../crm/client-scope';
 import { PrismaService, record } from '../common/prisma';
 import { clientAddress } from '../common/client-address';
-import { setBounded } from '../common/bounded-map';
+import { AttemptLimit } from '../common/attempt-limit';
 import { parse } from '../common/validation';
 import { verifyPassword } from './password';
 import { MfaModule, MfaService } from './mfa';
 import { MFA_CHALLENGE_ATTEMPTS, MFA_CHALLENGE_MINUTES } from './mfa-policy';
 const CODE_STEP_PAUSED = 'Too many incorrect codes. Wait 15 minutes, then sign in again.';
+const STEP_EXPIRED = 'This sign-in step expired. Sign in again.';
 import type { Prisma, User } from '@prisma/client';
 import { mailConfig, mailDeliveryMode } from '../communications/mail-config';
 export interface AuthRequest extends Request {
@@ -107,7 +108,7 @@ export class AuthGuard implements CanActivate {
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
-  private readonly failures = new Map<string, { count: number; until: number }>();
+  private readonly passwords = new AttemptLimit(8);
   private readonly dummyHash = `scrypt:${randomBytes(16).toString('hex')}:${randomBytes(64).toString('hex')}`;
   constructor(
     private readonly db: PrismaService,
@@ -171,26 +172,12 @@ export class AuthController {
     );
     // Behind the web proxy the peer is the proxy; the client address keeps one visitor's failures from locking out others.
     const key = `${clientAddress(req)}:${input.email}`;
-    const throttle = this.failures.get(key);
-    if (throttle && throttle.until > Date.now() && throttle.count >= 8)
-      throw new HttpException('Too many attempts; retry in 15 minutes', 429);
-    const user = await this.db.user.findUnique({
-      where: { email: input.email },
+    const user = await this.passwords.check(key, async () => {
+      const found = await this.db.user.findUnique({ where: { email: input.email } });
+      const validPassword = await verifyPassword(input.password, found?.passwordHash ?? this.dummyHash);
+      return found?.active && validPassword ? found : null;
     });
-    const validPassword = await verifyPassword(input.password, user?.passwordHash ?? this.dummyHash);
-    if (!user || !user.active || !validPassword) {
-      setBounded(
-        this.failures,
-        key,
-        {
-          count: throttle && throttle.until > Date.now() ? throttle.count + 1 : 1,
-          until: Date.now() + 15 * 60 * 1000,
-        },
-        (value) => value.until <= Date.now(),
-      );
-      throw new UnauthorizedException('Incorrect email or password');
-    }
-    this.failures.delete(key);
+    if (!user) throw new UnauthorizedException('Incorrect email or password');
     // With two-step sign-in on, the password opens only a short code step; no session yet.
     if (await this.mfa.enabled(user.id)) {
       if (await this.mfa.codeStepPaused(user.id)) throw new HttpException(CODE_STEP_PAUSED, 429);
@@ -236,22 +223,21 @@ export class AuthController {
       challenge.attempts >= MFA_CHALLENGE_ATTEMPTS ||
       !challenge.user.active
     )
-      throw new UnauthorizedException('This sign-in step expired. Sign in again.');
+      throw new UnauthorizedException(STEP_EXPIRED);
     const proof = await this.db.serial(async (tx) => {
       if (await this.mfa.codeStepPaused(challenge.userId, tx, now)) throw new HttpException(CODE_STEP_PAUSED, 429);
-      const proved = await this.mfa.useSecondFactor(tx, challenge.userId, input.code, now);
-      if (!proved) {
-        await tx.mfaChallenge.updateMany({
-          where: { id: challenge.id, usedAt: null, attempts: { lt: MFA_CHALLENGE_ATTEMPTS } },
-          data: { attempts: { increment: 1 } },
-        });
-        return null;
-      }
-      const used = await tx.mfaChallenge.updateMany({
+      // A try counts from the moment it arrives; the right code takes it back.
+      const counted = await tx.mfaChallenge.updateMany({
         where: { id: challenge.id, usedAt: null, attempts: { lt: MFA_CHALLENGE_ATTEMPTS } },
-        data: { usedAt: now },
+        data: { attempts: { increment: 1 } },
       });
-      if (!used.count) throw new UnauthorizedException('This sign-in step expired. Sign in again.');
+      if (!counted.count) throw new UnauthorizedException(STEP_EXPIRED);
+      const proved = await this.mfa.useSecondFactor(tx, challenge.userId, input.code, now);
+      if (proved)
+        await tx.mfaChallenge.update({
+          where: { id: challenge.id },
+          data: { usedAt: now, attempts: { decrement: 1 } },
+        });
       return proved;
     });
     if (!proof) {

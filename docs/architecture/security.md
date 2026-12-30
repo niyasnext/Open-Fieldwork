@@ -28,11 +28,11 @@ Routes that need no staff session are marked `@Public()`:
 - **Sessions** are opaque: 32 random bytes sent in the `open_fieldwork_session` cookie, with only the token's SHA-256 hash stored in the `Session` table. A session lasts 12 hours from sign-in and is not extended by activity. Every request reloads the user, so an inactive user is refused at once.
 - **Cookie:** `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when `NODE_ENV=production`. Production therefore needs HTTPS in front of the web app.
 - **Ending sessions:** sign-out deletes the session. Every session of a user ends when an administrator changes their role or deactivates them, when they complete a password reset, and when an administrator removes their two-step sign-in. Expired session rows are not purged.
-- **Sign-in throttle:** after 8 failed attempts for the same client address and email, each within 15 minutes of the previous one, sign-in answers 429 until 15 minutes after the last failure. The counters live in API process memory: they reset when the API restarts. Each limiter keeps at most 100,000 keys: beyond that, expired entries are dropped first and then the least recently updated ones, so a burst of new keys cannot reset limits that are still running (`common/bounded-map.ts`). The per-sender limits below are kept the same way; the per-user and per-client email limits are counted in the database.
+- **Sign-in throttle:** after 8 failed attempts for the same client address and email, each within 15 minutes of the previous one, sign-in answers 429 until 15 minutes after the last failure. An attempt counts from the moment it arrives, and a correct password clears the count (`common/attempt-limit.ts`). The counters live in API process memory: they reset when the API restarts. Each limiter keeps at most 100,000 keys: beyond that, expired entries are dropped first and then the least recently updated ones, so a burst of new keys cannot reset limits that are still running (`common/bounded-map.ts`). The per-sender limits below are kept the same way; the per-user and per-client email limits are counted in the database.
 
 ## Cross-site request protection
 
-The guard applies these checks to every `POST`, `PATCH` and `DELETE` before anything else, public routes included:
+The guard applies these checks to every request that is not a `GET`, `HEAD` or `OPTIONS` before anything else, public routes included:
 
 - The `Origin` header must be one of the comma-separated `WEB_ORIGIN` values, otherwise 403 "A trusted Origin header is required".
 - The body must be `application/json`, otherwise 403 "Use application/json". A cross-site page cannot send that content type without a CORS preflight, and CORS allows only `WEB_ORIGIN` origins (`main.ts`).
@@ -54,7 +54,7 @@ Optional for every user (`auth/mfa.ts`, `auth/mfa-policy.ts`; feature contract: 
 - The secret is encrypted with AES-256-GCM under `MFA_ENCRYPTION_KEY` (32 random bytes, base64), with the user's id as authenticated data so a sealed secret cannot be moved to another user. Unset: users cannot turn MFA on (503). Malformed: the API does not start. The key must not change while anyone uses MFA.
 - Ten single-use recovery codes, stored as SHA-256 hashes.
 - With MFA on, the password opens a five-minute code step with five attempts. Ten wrong codes across a user's code steps within 15 minutes pause the code step (429).
-- Turning MFA off or replacing recovery codes needs the user's password and a current code. Five wrong passwords lock that check for 15 minutes.
+- Turning MFA off or replacing recovery codes needs the user's password and a current code. Five wrong passwords, or five wrong codes, lock that check for 15 minutes.
 - An administrator can remove a team member's MFA for recovery, confirming with their own password. The member's sessions end and they are told by email. Administrators cannot do this for themselves or for inactive users.
 
 ## Password reset
@@ -105,7 +105,7 @@ Clients have no passwords. Access is by link (`portal/portal-links.ts`, `portal/
 
 All files live in a private bucket ([integrations](integrations.md#object-storage)); the browser never receives storage credentials.
 
-- **Uploads** are two steps. The API creates a pending record and returns a signed `PUT` URL valid for 5 minutes, signed for the declared content type and size. The browser uploads directly to storage, then asks the API to complete the upload.
+- **Uploads** are two steps. The API creates a pending record and returns a signed `PUT` URL valid for 5 minutes, signed for the declared size. The browser uploads directly to storage, then asks the API to complete the upload.
 - **Completion checks.** General attachments (files on jobs, clients and notes) are checked for the declared size and content type; allowed types are listed in `storage/file-types.ts` (images, PDF, Office documents, CSV, text, MP4 and common audio, up to 500 MB), and the file name must end in an extension of its type. Checklist images and signatures, expense receipts, item images, company logos and request form images are **sealed**: the API reads the bytes, checks them as a real PNG or JPEG (receipts may also be a restricted static PDF), and stores a separate copy that the upload URL cannot overwrite. Image decoding and PDF validation run in worker threads with memory, pixel and time limits.
 - **Downloads** go through the API, which checks the user's current access and returns a signed `GET` URL valid for 60 seconds. The URL sets `Content-Disposition`: `attachment` for documents and other files, `inline` only for viewable types (images, PDF, video, audio) that a screen opens in the browser.
 - Files are not scanned for malware. Sealing and format checks are not a substitute for antivirus scanning.

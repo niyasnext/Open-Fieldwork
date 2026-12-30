@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const require = createRequire(new URL('../../apps/api/package.json', import.meta.url));
 const { PrismaService } = require('../../apps/api/dist/common/prisma.js');
 const { hashPassword } = require('../../apps/api/dist/auth/password.js');
-const { totpCode, totpStep } = require('../../apps/api/dist/auth/mfa-policy.js');
+const { recoveryCodeHash, totpCode, totpStep } = require('../../apps/api/dist/auth/mfa-policy.js');
 const { CommunicationsService } = require('../../apps/api/dist/communications/communications.service.js');
 const connection = new URL(process.env.DATABASE_URL);
 assert.match(connection.pathname, /^\/open_fieldwork_test(_\d+)?$/);
@@ -57,6 +57,7 @@ before(async () => {
     ['office', 'OFFICE'],
     ['field', 'FIELD'],
     ['plain', 'FIELD'],
+    ['hasty', 'FIELD'],
     ['outsider', 'ADMIN', foreign.id],
   ])
     users[key] = await db.user.create({
@@ -88,7 +89,7 @@ before(async () => {
     if (!ready) await delay(250);
   }
   assert.ok(ready, `MFA API readiness failed: ${logs}`);
-  for (const key of ['admin', 'office', 'field', 'plain']) cookies[key] = (await login(users[key])).cookie;
+  for (const key of ['admin', 'office', 'field', 'plain', 'hasty']) cookies[key] = (await login(users[key])).cookie;
   worker = new CommunicationsService(db, {
     config: { enabled: true },
     deliver: async (message) => {
@@ -397,6 +398,57 @@ test('optional two-step sign-in', async (t) => {
       assert.equal(signedIn.status, 201, 'after the window the right code signs in');
     },
   );
+
+  const answers = async (count, send) =>
+    (await Promise.all(Array.from({ length: count }, send))).map((response) => response.status).sort();
+  const times = (count, status) => Array.from({ length: count }, () => status);
+
+  await t.test('wrong passwords sent at the same time count like wrong passwords one after another', async () => {
+    assert.deepEqual(await answers(2, () => login(users.hasty)), [201, 201], 'a sign-in sent twice works twice');
+    const confirm = (currentPassword) => () => api('POST', '/account/mfa/setup', { currentPassword }, cookies.hasty);
+    assert.deepEqual(await answers(2, confirm(password)), [200, 200]);
+    assert.deepEqual(await answers(8, confirm('not-my-password')), [...times(5, 403), ...times(3, 429)]);
+    assert.equal((await confirm(password)()).status, 429, 'the right password waits too');
+    assert.deepEqual(await answers(12, () => login(users.hasty, 'not-my-password')), [
+      ...times(8, 401),
+      ...times(4, 429),
+    ]);
+    assert.equal((await login(users.hasty)).status, 429);
+    assert.equal((await login(users.admin)).status, 201, 'nobody else is held up');
+  });
+
+  await t.test('five wrong codes lock changes to two-step sign-in for 15 minutes', async () => {
+    const change = (code) => () =>
+      api('POST', '/account/mfa/recovery-codes', { currentPassword: password, code }, cookies.plain);
+    assert.deepEqual(await answers(7, change('no such code')), [...times(5, 400), ...times(2, 429)]);
+    assert.equal((await change('no such code')()).status, 429);
+  });
+
+  await t.test('a code sent while the fifth wrong one is counted gets the same answer, right or wrong', async () => {
+    const unused = 'aaaaa-bbbbb';
+    await db.mfaRecoveryCode.create({ data: { userId: users.plain.id, codeHash: recoveryCodeHash(unused) } });
+    const { challenge } = (await login(users.plain)).data;
+    const where = { tokenHash: createHash('sha256').update(challenge).digest('hex') };
+    await db.mfaChallenge.update({ where, data: { attempts: 4 } });
+    const sent = await db.$transaction(
+      async (tx) => {
+        await tx.mfaChallenge.update({ where, data: { attempts: 5 } });
+        const requests = [unused, 'ccccc-ddddd'].map((code) => api('POST', '/auth/login/mfa', { challenge, code }));
+        let waiting = 0;
+        for (let attempt = 0; attempt < 100 && waiting < 2; attempt++) {
+          await delay(50);
+          [{ waiting }] = await db.$queryRaw`SELECT count(DISTINCT pid)::int AS waiting FROM pg_locks
+            WHERE NOT granted AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname = current_database())`;
+        }
+        assert.equal(waiting, 2, 'both codes wait for the count');
+        return requests;
+      },
+      { timeout: 10_000 },
+    );
+    const [right, wrong] = await Promise.all(sent);
+    assert.deepEqual([right.status, right.data.message], [401, 'This sign-in step expired. Sign in again.']);
+    assert.deepEqual([wrong.status, wrong.data.message], [right.status, right.data.message]);
+  });
 
   await t.test('no secret, code or recovery code appears in the server logs', () => {
     assert.ok(!logs.includes(secret));
