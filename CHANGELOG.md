@@ -9,10 +9,13 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
 ### Added
 
 - Each release publishes container images for amd64 and arm64, so a server no longer has to build them. See
-  [self-hosting](docs/getting-started/self-hosting.md).
+  [self-hosting](docs/getting-started/self-hosting.md). Two new optional settings choose them: `DEPLOY_IMAGE_TAG` and
+  `DEPLOY_IMAGE_PREFIX`.
 - The company settings offer a searchable list of time zones.
 - The delete log also lists deleted tasks, events and payment terms.
 - Every page has its own browser tab title.
@@ -29,6 +32,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - Grey and colored text has more contrast on every screen.
 - Table headers and the questions of public request forms are connected to their cells and fields for screen readers.
 - The history of a request from a public form says "Submitted online".
+- Images built on your own server are now named `ghcr.io/niyasnext/open-fieldwork-*:local`. After the upgrade you can
+  remove the old `open-fieldwork-*:local` images.
 - Updated dependencies, SeaweedFS and Mailpit.
 
 ### Fixed
@@ -36,6 +41,7 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - Field workers could not complete their visits on the job page, because the button was missing.
 - An action could fail with "Request failed (500)" when the web app reused a connection that the API was just closing.
 - The business report listed an invoice as overdue from the afternoon of its due day instead of the day after.
+- The text of the "Bad debt" card on the reports page touched its border.
 
 ## [0.1.0] - 2026-12-30
 
@@ -59,5 +65,6 @@ The first public release.
 - Online payments work only with the simulated gateway. No real payment provider is included.
 - See the [product overview](docs/product/overview.md#current-limitations) for the rest.
 
-[Unreleased]: https://github.com/niyasnext/Open-Fieldwork/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/niyasnext/Open-Fieldwork/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.2.0
 [0.1.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.1.0
