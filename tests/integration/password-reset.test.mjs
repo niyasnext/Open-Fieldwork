@@ -323,6 +323,14 @@ test('staff password reset', async (t) => {
     assert.ok(limited, 'the sender is slowed down');
   });
 
+  await t.test('wrong passwords sent at the same time count before a link is sent', async () => {
+    const confirm = (currentPassword) =>
+      api('POST', `/users/${users.field3.id}/password-reset`, { currentPassword }, cookies.admin);
+    const sent = await Promise.all(Array.from({ length: 8 }, () => confirm('not-my-password')));
+    assert.deepEqual(sent.map((response) => response.status).sort(), [403, 403, 403, 403, 403, 429, 429, 429]);
+    assert.equal((await confirm(password)).status, 429);
+  });
+
   await t.test('no reset token appears in the server logs', () => {
     assert.ok(tokens.length >= 3);
     for (const token of tokens) assert.ok(!logs.includes(token));

@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { AuthRequest, Public } from './auth.module';
 import { hashPassword, verifyPassword } from './password';
 import { admin } from '../common/access';
+import { AttemptLimit } from '../common/attempt-limit';
 import { setBounded } from '../common/bounded-map';
 import { enqueue, PrismaService, record } from '../common/prisma';
 import { parse } from '../common/validation';
@@ -222,7 +223,7 @@ export class PasswordResetController {
 @ApiTags('Team')
 @Controller('users')
 export class TeamPasswordResetController {
-  private readonly failures = new Map<string, { count: number; until: number }>();
+  private readonly passwords = new AttemptLimit(5);
   constructor(
     private readonly db: PrismaService,
     private readonly resets: PasswordResetService,
@@ -243,20 +244,14 @@ export class TeamPasswordResetController {
     });
     if (!target) throw new NotFoundException('Team member not found');
     const { currentPassword } = parse(adminInput, body);
-    const throttle = this.failures.get(req.actor.id);
-    if (throttle && throttle.until > Date.now() && throttle.count >= 5)
-      throw new HttpException('Too many attempts; retry in 15 minutes', 429);
-    const self = await this.db.user.findUniqueOrThrow({ where: { id: req.actor.id }, select: { passwordHash: true } });
-    if (!(await verifyPassword(currentPassword, self.passwordHash))) {
-      setBounded(
-        this.failures,
-        req.actor.id,
-        { count: throttle && throttle.until > Date.now() ? throttle.count + 1 : 1, until: Date.now() + 15 * 60_000 },
-        (value) => value.until <= Date.now(),
-      );
-      throw new ForbiddenException('Your password is not correct');
-    }
-    this.failures.delete(req.actor.id);
+    const right = await this.passwords.check(req.actor.id, async () => {
+      const self = await this.db.user.findUniqueOrThrow({
+        where: { id: req.actor.id },
+        select: { passwordHash: true },
+      });
+      return verifyPassword(currentPassword, self.passwordHash);
+    });
+    if (!right) throw new ForbiddenException('Your password is not correct');
     const problem = resetTargetProblem(req.actor, target);
     if (problem) throw new ForbiddenException(problem);
     const queued = await this.resets.open(target, req.actor);

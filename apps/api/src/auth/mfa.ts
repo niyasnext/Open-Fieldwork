@@ -7,7 +7,6 @@ import {
   Get,
   Header,
   HttpCode,
-  HttpException,
   Injectable,
   Module,
   NotFoundException,
@@ -24,7 +23,7 @@ import { verifyPassword } from './password';
 import { admin } from '../common/access';
 import { enqueue, PrismaService, record } from '../common/prisma';
 import { parse } from '../common/validation';
-import { setBounded } from '../common/bounded-map';
+import { AttemptLimit } from '../common/attempt-limit';
 import { resetTargetProblem } from './password-reset-policy';
 import {
   looksLikeRecoveryCode,
@@ -67,25 +66,33 @@ export function requireMfaKey() {
  */
 @Injectable()
 export class MfaService {
-  private readonly failures = new Map<string, { count: number; until: number }>();
+  private readonly passwords = new AttemptLimit(5);
+  private readonly codes = new AttemptLimit(5);
   constructor(private readonly db: PrismaService) {}
 
   /** Re-authentication with the person's own password: five wrong tries lock it for 15 minutes. */
   async stepUp(userId: string, password: string) {
-    const throttle = this.failures.get(userId);
-    if (throttle && throttle.until > Date.now() && throttle.count >= 5)
-      throw new HttpException('Too many attempts; retry in 15 minutes', 429);
-    const self = await this.db.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true } });
-    if (!(await verifyPassword(password, self.passwordHash))) {
-      setBounded(
-        this.failures,
-        userId,
-        { count: throttle && throttle.until > Date.now() ? throttle.count + 1 : 1, until: Date.now() + 15 * 60_000 },
-        (value) => value.until <= Date.now(),
-      );
-      throw new ForbiddenException('Your password is not correct');
-    }
-    this.failures.delete(userId);
+    const right = await this.passwords.check(userId, async () => {
+      const self = await this.db.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true } });
+      return verifyPassword(password, self.passwordHash);
+    });
+    if (!right) throw new ForbiddenException('Your password is not correct');
+  }
+
+  /** A change that needs a second factor, in one transaction: five wrong codes lock it for 15 minutes. */
+  async withSecondFactor<T extends object>(
+    userId: string,
+    code: string,
+    change: (tx: Prisma.TransactionClient, provedWith: 'totp' | 'recovery_code') => Promise<T>,
+  ): Promise<T> {
+    const result = await this.codes.check(userId, () =>
+      this.db.serial(async (tx) => {
+        const proof = await this.useSecondFactor(tx, userId, code);
+        return proof ? change(tx, proof) : null;
+      }),
+    );
+    if (!result) throw new BadRequestException('That code is not right');
+    return result;
   }
 
   async enabled(userId: string, db: Db = this.db) {
@@ -265,11 +272,9 @@ export class AccountMfaController {
     const { currentPassword, code } = parse(passwordAndCode, body);
     await this.mfa.stepUp(req.actor.id, currentPassword);
     if (!(await this.mfa.enabled(req.actor.id))) throw new ConflictException('Two-step sign-in is already off');
-    return this.db.serial(async (tx) => {
-      const proof = await this.mfa.useSecondFactor(tx, req.actor.id, code);
-      if (!proof) throw new BadRequestException('That code is not right');
+    return this.mfa.withSecondFactor(req.actor.id, code, async (tx, provedWith) => {
       await this.mfa.remove(tx, req.actor.id);
-      await record(tx, req.actor, 'auth.mfa_disabled', 'user', req.actor.id, { provedWith: proof });
+      await record(tx, req.actor, 'auth.mfa_disabled', 'user', req.actor.id, { provedWith });
       return { enabled: false };
     });
   }
@@ -282,11 +287,9 @@ export class AccountMfaController {
     const { currentPassword, code } = parse(passwordAndCode, body);
     await this.mfa.stepUp(req.actor.id, currentPassword);
     if (!(await this.mfa.enabled(req.actor.id))) throw new ConflictException('Two-step sign-in is off');
-    return this.db.serial(async (tx) => {
-      const proof = await this.mfa.useSecondFactor(tx, req.actor.id, code);
-      if (!proof) throw new BadRequestException('That code is not right');
+    return this.mfa.withSecondFactor(req.actor.id, code, async (tx, provedWith) => {
       const recoveryCodes = await this.mfa.replaceRecoveryCodes(tx, req.actor.id);
-      await record(tx, req.actor, 'auth.mfa_recovery_codes_replaced', 'user', req.actor.id, { provedWith: proof });
+      await record(tx, req.actor, 'auth.mfa_recovery_codes_replaced', 'user', req.actor.id, { provedWith });
       return { recoveryCodes };
     });
   }
