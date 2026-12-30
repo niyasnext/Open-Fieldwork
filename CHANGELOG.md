@@ -9,6 +9,27 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ## [Unreleased]
 
+### Added
+
+- Each release publishes container images for amd64 and arm64, so a server no longer has to build them. See
+  [self-hosting](docs/getting-started/self-hosting.md).
+- The company settings offer a searchable list of time zones.
+- The delete log also lists deleted tasks, events and payment terms.
+- Every page has its own browser tab title.
+
+### Changed
+
+- Grey and colored text has more contrast on every screen.
+- Table headers and the questions of public request forms are connected to their cells and fields for screen readers.
+- The history of a request from a public form says "Submitted online".
+- Updated dependencies, SeaweedFS and Mailpit.
+
+### Fixed
+
+- Field workers could not complete their visits on the job page, because the button was missing.
+- An action could fail with "Request failed (500)" when the web app reused a connection that the API was just closing.
+- The business report listed an invoice as overdue from the afternoon of its due day instead of the day after.
+
 ## [0.1.0] - 2026-12-30
 
 The first public release.
