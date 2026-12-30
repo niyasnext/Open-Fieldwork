@@ -35,7 +35,6 @@ import { EmailDeliverabilitySettings } from './email-deliverability';
 import { RevenueGoalCard } from './revenue-goal';
 import { TaxationReportCard } from './taxation-report';
 import {
-  TeamProductivityCard,
   ReengagementCard,
   DeleteLogCard,
   ContactInfoCard,
@@ -54,6 +53,7 @@ import { QuotesReportCard } from './reports/quotes';
 import { ReceivablesCard } from './reports/receivables';
 import { RecurringJobsReportCard } from './reports/recurring-jobs';
 import { RequestsReportCard } from './reports/requests';
+import { TeamProductivityCard } from './reports/team-productivity';
 import { VisitsReportCard } from './reports/visits';
 import {
   BusinessHoursFields,
