@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   clientKey,
+  clientKeys,
   importAmount,
   importBoolean,
   importInput,
@@ -163,6 +164,19 @@ test('Repeated clients match on name plus email, phone or billing address; prope
     propertyKey({ address: '18 Garden Avenue', city: 'Chennai', postalCode: '600001' }),
     propertyKey({ address: ' 18 garden  avenue', city: 'CHENNAI', postalCode: '600001' }),
   );
+});
+
+test('Without an email any phone finds the client; an email goes before the phones', () => {
+  const phones = {
+    name: 'Ben',
+    email: null,
+    phone: '123',
+    otherPhones: [{ number: '456', type: 'MOBILE', receivesMessages: false }],
+    billingAddress: 'X',
+  };
+  assert.deepEqual(clientKeys(phones), ['ben|123', 'ben|456']);
+  assert.deepEqual(clientKeys({ ...phones, email: 'ben@example.invalid' }), ['ben|ben@example.invalid']);
+  assert.deepEqual(clientKeys({ ...phones, phone: null, otherPhones: null }), ['ben|x']);
 });
 
 test('Booleans and the mapping rules', () => {

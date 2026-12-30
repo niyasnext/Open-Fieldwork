@@ -8,7 +8,7 @@ const ts = require('typescript');
 
 const lib = path.join(__dirname, '../../lib');
 // What browsers offer beyond the JavaScript language; a new context has only the language itself.
-const browser = { URL, URLSearchParams, FormData, setTimeout, clearTimeout };
+const browser = { URL, URLSearchParams, FormData, TextDecoder, setTimeout, clearTimeout };
 
 /**
  * @param {string} name File name without its extension, such as "taxes".

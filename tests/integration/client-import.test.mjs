@@ -411,9 +411,14 @@ test('client spreadsheet import', async (t) => {
         }),
       ];
       const more = (await preview({ rows: extra })).data;
-      assert.deepEqual([more.summary.newClients, more.summary.newProperties], [0, 1]);
+      assert.deepEqual(
+        [more.summary.newClients, more.summary.newProperties, more.summary.newTags],
+        [0, 1, []],
+        'a tag nobody would get is not created',
+      );
       const added = (await run({ rows: extra, previewToken: more.previewToken })).data;
-      assert.deepEqual([added.clients, added.properties], [0, 1]);
+      assert.deepEqual([added.clients, added.properties, added.tags], [0, 1, 0]);
+      assert.equal(await db.tag.count({ where: { companyId: company.id, name: `New tag ${suffix}` } }), 0);
       const meera = await db.client.findFirstOrThrow({
         where: { companyId: company.id, name: `Meera Sharma ${suffix}` },
         include: { properties: true, tagLinks: true },

@@ -346,9 +346,12 @@ test('clients: exporting the client list', async (t) => {
     'an export imports again: into the same company it matches every client, into another it recreates them',
     async () => {
       const own = await ok('POST', '/client-imports/preview', importBody(exported));
-      // A name that starts like a formula is exported with a leading apostrophe (as every Open Fieldwork CSV does), so it is left out here.
-      const mine = own.items.filter((item) => item.name?.includes(suffix) && !item.name.startsWith("'"));
-      assert.equal(mine.length, 3);
+      const mine = own.items.filter((item) => item.name?.includes(suffix));
+      assert.deepEqual(
+        mine.map((item) => item.name),
+        [bina.name, asha.name, asha.name, chen.name],
+        'without the apostrophe that the export puts before a formula',
+      );
       assert.ok(
         mine.every((item) => item.status === 'EXISTING_CLIENT'),
         JSON.stringify(mine.map((item) => [item.name, item.status, item.errors])),
@@ -360,9 +363,9 @@ test('clients: exporting the client list', async (t) => {
       // The receiving company has the same lead source; the import creates the tags and the text field.
       await ok('POST', '/lead-sources', { name: `Referral ${suffix}` }, cookies.receiver);
       const body = importBody(exported);
-      const subset = { ...body, rows: body.rows.filter((row) => row[0].includes(suffix) && !row[0].startsWith("'")) };
+      const subset = { ...body, rows: body.rows.filter((row) => row[0].includes(suffix)) };
       const preview = await ok('POST', '/client-imports/preview', subset, cookies.receiver);
-      assert.deepEqual([preview.summary.newClients, preview.summary.newProperties, preview.summary.invalid], [2, 2, 0]);
+      assert.deepEqual([preview.summary.newClients, preview.summary.newProperties, preview.summary.invalid], [3, 2, 0]);
       await ok('POST', '/client-imports', { ...subset, previewToken: preview.previewToken }, cookies.receiver);
       const again = parseCsv((await api('GET', '/client-exports/csv', undefined, cookies.receiver)).data);
       // The created date is the day each company created the client; it is left out by name.
@@ -379,4 +382,28 @@ test('clients: exporting the client list', async (t) => {
       );
     },
   );
+
+  await t.test('an exported client without an email is found again by any of its phones', async () => {
+    const dev = await ok('POST', '/clients', {
+      name: `Dev ${suffix}`,
+      phone: '+44 20 7946 0001',
+      phoneType: 'WORK',
+      otherPhones: [{ number: '+44 7700 900001', type: 'MOBILE', receivesMessages: false }],
+    });
+    const body = importBody((await api('GET', '/client-exports/csv')).data);
+    const subset = { ...body, rows: body.rows.filter((row) => row[0] === dev.name) };
+    const own = await ok('POST', '/client-imports/preview', subset);
+    assert.deepEqual(
+      own.items.map((item) => [item.name, item.status]),
+      [[dev.name, 'EXISTING_CLIENT']],
+    );
+    const theirs = await ok('POST', '/client-imports/preview', subset, cookies.receiver);
+    await ok('POST', '/client-imports', { ...subset, previewToken: theirs.previewToken }, cookies.receiver);
+    const copy = await db.client.findFirstOrThrow({ where: { companyId: other.id, name: dev.name } });
+    assert.deepEqual(
+      [copy.phone, copy.otherPhones.map((phone) => phone.number)],
+      ['+44 7700 900001', ['+44 20 7946 0001']],
+      'a spreadsheet lists the mobile phone first, and no phone keeps an apostrophe',
+    );
+  });
 });

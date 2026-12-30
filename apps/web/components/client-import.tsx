@@ -7,7 +7,7 @@ import {
   columnSamples,
   filterItems,
   propertyLabels,
-  readSpreadsheet,
+  readSpreadsheetFile,
   reviewFilters,
   sampleCsv,
   statusLabels,
@@ -43,7 +43,7 @@ export function ClientImportDialog({ onClose, onDone }: { onClose: () => void; o
   async function choose(file: File | undefined) {
     if (!file) return;
     setError('');
-    const { sheet: read, problem } = readSpreadsheet(file.name, await file.text(), file.size);
+    const { sheet: read, problem } = await readSpreadsheetFile(file);
     if (problem || !read) {
       setError(problem ?? 'The file could not be read.');
       return;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { csvCell, csvFile, csvLines } from './csv';
+import { csvCell, csvFile, csvLines, unguard } from './csv';
 
 test('Cells are quoted: commas, quotes, line breaks and empty values', () => {
   assert.equal(csvCell('Hedges, front'), '"Hedges, front"');
@@ -15,6 +15,11 @@ test('Cells that a spreadsheet would run as a formula get an apostrophe', () => 
     assert.equal(csvCell(text), `"'${text}"`, JSON.stringify(text));
   assert.equal(csvCell('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
   assert.equal(csvCell('a=b'), '"a=b"', 'only at the start');
+});
+
+test('Reading a cell back takes away only the apostrophe that writing it added', () => {
+  for (const text of ['=SUM(A1)', '+44 20', '-', ' @remote', '\r+2']) assert.equal(unguard(`'${text}`), text);
+  for (const text of ["'s-Hertogenbosch", "'", "O'Neil", '+44 20', '', "''=1"]) assert.equal(unguard(text), text);
 });
 
 test('Plain numbers stay numbers, negative ones included', () => {
