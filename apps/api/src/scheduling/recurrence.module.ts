@@ -33,6 +33,7 @@ import {
   checkPattern,
   createSeriesVisits,
   currentSeries,
+  seriesForField,
   describeStored,
   occurrenceTimes,
   removeReplacedVisits,
@@ -76,13 +77,18 @@ class RecurrenceController {
       where: { id: req.actor.companyId },
       select: { timeZone: true },
     });
-    const series = currentSeries(job.recurringRule, timeZone);
+    const series = currentSeries(job.recurringRule, timeZone),
+      field = req.actor.role === 'FIELD';
     return {
-      rule: job.recurringRule ? (JSON.parse(job.recurringRule) as unknown) : null,
+      rule: field
+        ? seriesForField(job.recurringRule)
+        : job.recurringRule
+          ? (JSON.parse(job.recurringRule) as unknown)
+          : null,
       // The series in today's terms (the change form starts from it) and its description.
-      series: series && (req.actor.role === 'FIELD' ? { ...series, assignedUserIds: undefined } : series),
+      series: series && (field ? { ...series, assignedUserIds: undefined } : series),
       description: series ? describeRepeat(series.repeat) : null,
-      visits: req.actor.role === 'FIELD' ? visits.map(fieldVisit) : visits,
+      visits: field ? visits.map(fieldVisit) : visits,
     };
   }
   @RequirePermission({ schedule: 'EDIT_ALL' }, { area: 'jobs', level: 'EDIT' })

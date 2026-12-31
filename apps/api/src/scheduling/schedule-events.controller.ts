@@ -1,8 +1,10 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Prisma } from '@prisma/client';
+import { Response } from 'express';
 import { AuthRequest } from '../auth/auth.module';
 import { PrismaService } from '../common/prisma';
-import { parse } from '../common/validation';
+import { pageHeaders, parse } from '../common/validation';
 import {
   createEvent,
   deleteEvent,
@@ -25,18 +27,25 @@ export class ScheduleEventsController {
   }
 
   /** Everyone's schedule shows every event (they are for the whole team). */
-  @Get() list(@Req() req: AuthRequest, @Query() query: unknown) {
+  @Get() async list(@Req() req: AuthRequest, @Query() query: unknown, @Res({ passthrough: true }) res: Response) {
     const input = parse(eventListQuery, query);
-    return this.db.scheduleEvent.findMany({
-      where: {
-        companyId: req.actor.companyId,
-        startAt: { lt: new Date(input.to) },
-        endAt: { gt: new Date(input.from) },
-      },
-      select: eventSelect,
-      orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
-      take: 500,
-    });
+    const where: Prisma.ScheduleEventWhereInput = {
+      companyId: req.actor.companyId,
+      startAt: { lt: new Date(input.to) },
+      endAt: { gt: new Date(input.from) },
+    };
+    const [total, events] = await Promise.all([
+      this.db.scheduleEvent.count({ where }),
+      this.db.scheduleEvent.findMany({
+        where,
+        select: eventSelect,
+        orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+        skip: input.offset,
+        take: input.limit,
+      }),
+    ]);
+    pageHeaders(res, total, input);
+    return events;
   }
   @Post() async create(@Req() req: AuthRequest, @Body() body: unknown) {
     const input = parse(eventInput, body);

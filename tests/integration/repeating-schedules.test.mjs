@@ -573,10 +573,19 @@ test('repeating schedules', async (t) => {
       '2055-05-17',
       '2055-05-31',
     ]);
-    assert.equal(
-      (await ok('GET', `/jobs/${old.id}/recurrence`, undefined, cookies.field)).series.assignedUserIds,
-      undefined,
-      'field users do not get the team list',
-    );
+    const shownToField = await ok('GET', `/jobs/${old.id}/recurrence`, undefined, cookies.field),
+      detail = await ok('GET', `/jobs/${old.id}`, undefined, cookies.field),
+      listed = (await ok('GET', '/jobs', undefined, cookies.field)).find((job) => job.id === old.id);
+    for (const series of [
+      shownToField.series,
+      shownToField.rule,
+      detail.recurrence,
+      JSON.parse(detail.recurringRule),
+      JSON.parse(listed.recurringRule),
+    ]) {
+      assert.deepEqual(series.repeat, { every: 'WEEK', interval: 2, weekdays: [1] });
+      assert.equal('assignedUserIds' in series, false, 'field users do not get the team list');
+    }
+    assert.deepEqual((await ok('GET', `/jobs/${old.id}`)).recurrence.assignedUserIds, [users.field.id]);
   });
 });

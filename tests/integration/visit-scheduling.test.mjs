@@ -310,6 +310,74 @@ test('timed, anytime and unscheduled visits, several dates and completion actors
     assert.equal((await ok('POST', `/jobs/${multi.id}/complete`, {})).status, 'COMPLETED');
   });
 
+  await t.test('the schedule lists answer in pages with the total, so nothing goes missing', async () => {
+    const start = new Date('2061-03-01T04:30:00.000Z'),
+      end = new Date('2061-03-01T05:30:00.000Z');
+    const range = 'from=2061-03-01T00:00:00.000Z&to=2061-03-02T00:00:00.000Z';
+    const busy = await ok('POST', '/clients', {
+      name: `Busy client ${suffix}`,
+      email: `busy-${suffix}@example.invalid`,
+    });
+    const { id: jobId } = await ok('POST', '/jobs', {
+      clientId: busy.id,
+      title: 'Daily rounds',
+      lineItems: [{ name: 'Service', quantity: 1, unitPriceCents: 10000 }],
+    });
+    const times = { companyId: company.id, startAt: start, endAt: end },
+      dateless = { companyId: company.id, jobId };
+    const count = 503;
+    await db.visit.createMany({ data: Array.from({ length: count }, () => ({ ...times, jobId })) });
+    await db.visit.createMany({ data: Array.from({ length: count }, () => dateless) });
+    await db.scheduleTask.createMany({
+      data: Array.from({ length: 3 }, (_, n) => ({ ...times, title: `Task ${n}`, createdById: users.admin.id })),
+    });
+    await db.scheduleEvent.createMany({
+      data: Array.from({ length: 3 }, (_, n) => ({ ...times, title: `Event ${n}`, createdById: users.admin.id })),
+    });
+    for (let n = 0; n < 3; n++)
+      await db.requestAssessment.create({
+        data: {
+          ...times,
+          requestId: (await ok('POST', '/requests', { clientId: busy.id, title: `Assess ${n}` })).id,
+        },
+      });
+    const read = async (path) => {
+      const response = await fetch(base + path, { headers: { Cookie: adminCookie } });
+      assert.equal(response.status, 200, path);
+      const header = (name) => Number(response.headers.get(name));
+      return {
+        ids: (await response.json()).map((row) => row.id),
+        page: [header('x-total-count'), header('x-result-limit'), header('x-result-offset')],
+      };
+    };
+    const first = await read(`/visits?${range}`),
+      second = await read(`/visits?${range}&offset=500`);
+    assert.deepEqual([first.ids.length, first.page], [500, [count, 500, 0]]);
+    assert.deepEqual([second.ids.length, second.page], [3, [count, 500, 500]]);
+    assert.equal(new Set([...first.ids, ...second.ids]).size, count, 'visits at the same time keep their order');
+    const waiting = await read('/visits?unscheduled=true&limit=2&offset=500');
+    assert.equal(waiting.ids.length, 2);
+    assert.ok(waiting.page[0] >= count);
+    for (const [path, limit] of [
+      ['assessments', 500],
+      ['schedule-tasks', 1000],
+      ['schedule-events', 500],
+    ]) {
+      assert.deepEqual((await read(`/${path}?${range}`)).page, [3, limit, 0], path);
+      const pages = [await read(`/${path}?${range}&limit=2`), await read(`/${path}?${range}&limit=2&offset=2`)];
+      assert.deepEqual(
+        pages.map((row) => [row.ids.length, row.page]),
+        [
+          [2, [3, 2, 0]],
+          [1, [3, 2, 2]],
+        ],
+        path,
+      );
+      assert.equal(new Set(pages.flatMap((row) => row.ids)).size, 3, path);
+      assert.equal((await api('GET', `/${path}?${range}&limit=1001`)).status, 400, path);
+    }
+  });
+
   await t.test('the portal hides placeholders and shows anytime visits by date', async () => {
     const portalJob = await newJob();
     const anyDay = await ok('POST', `/jobs/${portalJob.id}/visits`, { date: day(6) });

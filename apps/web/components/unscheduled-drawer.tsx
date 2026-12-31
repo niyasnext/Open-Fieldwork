@@ -62,7 +62,8 @@ export function UnscheduledDrawer({
       localStorage.setItem(SORT_KEY, value);
     } catch {}
   };
-  // The manual order shows the change at once and saves it for everyone; a refused save reloads the saved order.
+  // The manual order shows the change at once and saves it for everyone (its first 500 visits; the rest follow, oldest
+  // first); a refused save reloads the saved order.
   const [order, setOrder] = useState<string[] | null>(null),
     [error, setError] = useState(''),
     [dragging, setDragging] = useState<string | null>(null);
@@ -81,7 +82,7 @@ export function UnscheduledDrawer({
     setOrder(next);
     setError('');
     try {
-      await save('visits/unscheduled-order', { visitIds: next }, 'PUT');
+      await save('visits/unscheduled-order', { visitIds: next.slice(0, 500) }, 'PUT');
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Unable to save the order.');
       setOrder(null);

@@ -69,6 +69,16 @@ export async function apiCollection<T>(path: string): Promise<{ items: T[]; tota
   const result = await apiResponse<T[]>(path);
   return { items: result.data, total: result.totalCount ?? result.data.length };
 }
+/** Every row of a paged list: its first page, then the pages after it. */
+export async function apiAll<T>(path: string): Promise<T[]> {
+  const { items, total } = await apiCollection<T>(path);
+  while (items.length < total) {
+    const next = await api<T[]>(`${path}${path.includes('?') ? '&' : '?'}offset=${items.length}`);
+    if (!next.length) break;
+    items.push(...next);
+  }
+  return items;
+}
 
 export function save<T>(path: string, data?: unknown, method = 'POST'): Promise<T> {
   return api<T>(path, { method, body: data === undefined ? undefined : JSON.stringify(data) });

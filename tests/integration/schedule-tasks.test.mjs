@@ -309,6 +309,7 @@ test('schedule tasks', async (t) => {
         cookies.manager,
       );
       assert.deepEqual(moved.assignees.map((row) => row.id).sort(), [users.crew.id, users.manager.id].sort());
+      assert.equal(moved.instructions, 'Two bags of cedar', 'instructions that were not sent stay');
       const notices = await db.outboxEvent.findMany({
         where: { companyId: company.id, type: 'team.assignment_notice', payload: { path: ['id'], equals: timed.id } },
         orderBy: { createdAt: 'asc' },

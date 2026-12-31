@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { calculateMoney, type MoneyLine } from './money';
 export function parse<T extends z.ZodTypeAny>(schema: T, input: unknown): z.infer<T> {
@@ -133,3 +134,13 @@ export function money(input: {
   }
 }
 export const pageLimit = 500;
+/** The `limit` and `offset` of a list that answers an array; `pageHeaders` tells how many rows match in all. */
+export const pageFields = (max = pageLimit) => ({
+  limit: z.coerce.number().int().min(1).max(max).default(max),
+  offset: z.coerce.number().int().min(0).max(100000).default(0),
+});
+export function pageHeaders(response: Response, total: number, page: { limit: number; offset: number }) {
+  response.setHeader('X-Total-Count', total);
+  response.setHeader('X-Result-Limit', page.limit);
+  response.setHeader('X-Result-Offset', page.offset);
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Actor } from '../common/access';
 import { presets } from '../common/permissions';
-import { mayCompleteTask, mayDeleteTask, mayEditTask, taskInput } from './schedule-tasks';
+import { mayCompleteTask, mayDeleteTask, mayEditTask, taskInput, taskPatch } from './schedule-tasks';
 
 const actor = (role: string, schedule?: keyof typeof scheduleSeats) =>
   ({
@@ -64,6 +64,11 @@ test('Tasks: who adds, changes, deletes and completes a task, by schedule level'
     ],
     'the people assigned complete it, field users included',
   );
+});
+
+test('An update leaves out what was not sent; empty instructions clear them', () => {
+  assert.deepEqual(taskPatch.parse({ title: 'Order parts' }), { title: 'Order parts' });
+  assert.deepEqual(taskPatch.parse({ instructions: ' ' }), { instructions: null });
 });
 
 test("A task's input — trimmed title and instructions, a repeat of 2 to 52, each person once", () => {

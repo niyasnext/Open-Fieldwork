@@ -182,6 +182,12 @@ test('Limits, problems and descriptions', () => {
     interval: 1,
     monthDays: [15],
   });
+  const monthEnd = legacyRepeat({ ...legacy, frequency: 'MONTHLY' }, '2027-01-31');
+  assert.deepEqual(
+    seriesDates({ startDate: '2027-01-31', repeat: monthEnd, ends: { on: '2027-04-30' } }),
+    ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30'],
+    'a start on the 31st stays on the last day of each month',
+  );
 });
 
 test('As needed: no visits and no end; every other repeat needs an end', () => {

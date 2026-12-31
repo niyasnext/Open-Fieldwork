@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Actor } from '../common/access';
 import { record } from '../common/prisma';
 import { effectivePermissions, nameAndAddressOnly, ownScheduleOnly } from '../common/permissions';
-import { date, id } from '../common/validation';
+import { date, id, pageFields } from '../common/validation';
 import { localDate } from '../time/time-policy';
 import { generateOccurrences, type Frequency } from './recurrence';
 import { newlyAssigned, queueTeamNotice } from './team-notice';
@@ -25,9 +25,9 @@ const title = z.string().trim().min(1, 'Give the task a title').max(200);
 const instructions = z
   .string()
   .max(5000)
-  .optional()
   .nullable()
-  .transform((value) => (value?.trim() ? value.trim() : null));
+  .transform((value) => value?.trim() || null)
+  .optional();
 const assignees = z
   .array(id)
   .max(50)
@@ -62,7 +62,7 @@ export const taskPatch = z
   })
   .strict();
 export const taskListQuery = z
-  .object({ from: date, to: date, crewId: id.optional() })
+  .object({ from: date, to: date, crewId: id.optional(), ...pageFields(1000) })
   .strict()
   .refine((value) => new Date(value.to) > new Date(value.from), 'Invalid date range');
 export const clientTaskQuery = z.object({ status: z.enum(['open', 'all']).default('open') }).strict();
@@ -149,19 +149,26 @@ async function load(tx: Tx, actor: Actor, taskId: string) {
 }
 
 /** Tasks starting in a range (the schedule), each person's own for own-schedule and field users. */
-export async function listTasks(tx: Tx, actor: Actor, from: Date, to: Date, crew: Prisma.ScheduleTaskWhereInput = {}) {
+export async function listTasks(
+  tx: Tx,
+  actor: Actor,
+  input: z.infer<typeof taskListQuery>,
+  crew: Prisma.ScheduleTaskWhereInput = {},
+) {
+  const where: Prisma.ScheduleTaskWhereInput = {
+    companyId: actor.companyId,
+    startAt: { lt: new Date(input.to) },
+    endAt: { gt: new Date(input.from) },
+    ...(ownScheduleOnly(actor) ? { assignments: { some: { userId: actor.id } } } : crew),
+  };
   const rows = await tx.scheduleTask.findMany({
-    where: {
-      companyId: actor.companyId,
-      startAt: { lt: to },
-      endAt: { gt: from },
-      ...(ownScheduleOnly(actor) ? { assignments: { some: { userId: actor.id } } } : crew),
-    },
+    where,
     select: taskSelect,
     orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
-    take: 1000,
+    skip: input.offset,
+    take: input.limit,
   });
-  return rows.map(taskView);
+  return { total: await tx.scheduleTask.count({ where }), tasks: rows.map(taskView) };
 }
 
 export async function clientTasks(tx: Tx, actor: Actor, clientId: string, status: 'open' | 'all') {

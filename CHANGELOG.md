@@ -14,6 +14,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - **Breaking for API users:** `POST /portal/quotes/:id/approve` and `POST /portal/quotes/:id/request-changes` require
   `expectedSentAt`, the `sentAt` of the quote the client looked at. A quote that was sent again since then answers 409
   with `code: "QUOTE_UPDATED"`. A client page that was open during the upgrade needs to be reloaded once.
+- `GET /visits`, `/assessments`, `/schedule-tasks` and `/schedule-events` accept `limit` and `offset` and return the
+  number of all matching entries in `X-Total-Count`.
 
 ### Fixed
 
@@ -36,6 +38,12 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   client to look at it before they approve it or request changes.
 - Several people or uploads that change the same record at the same moment no longer get "Concurrent update" so easily:
   the server waits a moment and tries again.
+- The schedule shows every visit, assessment, task and event of a busy week or month. Before, it left out everything
+  after the first 500 visits without saying so.
+- Moving or renaming a task or event through the API keeps its instructions or details when they are not sent.
+- Changing an older monthly series that started on the 31st keeps its visits on the last day of each month instead of
+  skipping the shorter months.
+- A job's repeating schedule follows the same access rules everywhere.
 - A refund can be dated on the day of its payment, or today before noon. Refund dates now follow the company's time
   zone.
 - An automation for paid invoices emails the client once when a deposit settled the invoice. Before, it could email
