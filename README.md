@@ -59,7 +59,7 @@ If Open Fieldwork is useful to you, please give it a star. It helps other people
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/screenshots/overview.png" alt="Overview page with active jobs, scheduled visits and money awaiting payment"></td>
+    <td width="50%"><img src="docs/assets/screenshots/overview.png" alt="Home with the visits of today and the next days, open work and unpaid invoices"></td>
     <td width="50%"><img src="docs/assets/screenshots/quote.png" alt="A quote with products and services, discount, tax and the client's approval"></td>
   </tr>
   <tr>
@@ -68,9 +68,9 @@ If Open Fieldwork is useful to you, please give it a star. It helps other people
   </tr>
 </table>
 <p align="center">
-  <img src="docs/assets/screenshots/mobile-field.png" alt="A field worker's start page on a phone: active jobs and the next visits with their addresses" width="250">
+  <img src="docs/assets/screenshots/mobile-field.png" alt="A field worker's start page on a phone: today's visit and the next ones with their addresses" width="250">
   &nbsp;&nbsp;
-  <img src="docs/assets/screenshots/mobile-portal.png" alt="The client portal on a phone: one quote to review and an upcoming visit" width="250">
+  <img src="docs/assets/screenshots/mobile-portal.png" alt="The client portal on a phone: quotes, invoices and an upcoming visit to confirm" width="250">
 </p>
 
 The screenshots show the demo company that the quick start creates.
