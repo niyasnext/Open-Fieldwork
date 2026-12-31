@@ -377,6 +377,37 @@ test('schedule tasks', async (t) => {
         [timed.id],
       );
       assert.equal((await api('GET', `/clients/${client.id}/schedule-tasks`, undefined, cookies.outsider)).status, 404);
+      const regular = await ok('POST', '/clients', { name: `Task regular ${suffix}` });
+      await db.scheduleTask.createMany({
+        data: Array.from({ length: 203 }, (_, n) => ({
+          companyId: company.id,
+          clientId: regular.id,
+          title: `Round ${n}`,
+          startAt: new Date(start),
+          endAt: new Date(end),
+          createdById: users.admin.id,
+        })),
+      });
+      const pages = [];
+      for (const query of ['', '?offset=200']) {
+        const response = await fetch(`${base}/clients/${regular.id}/schedule-tasks${query}`, {
+          headers: { Cookie: cookies.admin },
+        });
+        assert.equal(response.status, 200);
+        const header = (name) => Number(response.headers.get(name));
+        pages.push({
+          ids: (await response.json()).map((row) => row.id),
+          page: [header('x-total-count'), header('x-result-limit'), header('x-result-offset')],
+        });
+      }
+      assert.deepEqual(
+        pages.map((row) => [row.ids.length, row.page]),
+        [
+          [200, [203, 200, 0]],
+          [3, [203, 200, 200]],
+        ],
+      );
+      assert.equal(new Set(pages.flatMap((row) => row.ids)).size, 203, 'no task is left out');
       const duplicate = await ok('POST', '/clients', { name: `Task duplicate ${suffix}` });
       const [dupTask] = await ok('POST', '/schedule-tasks', {
         title: 'Call back',

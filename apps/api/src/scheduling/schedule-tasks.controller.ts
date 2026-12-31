@@ -50,10 +50,13 @@ export class ScheduleTasksController {
     @Req() req: AuthRequest,
     @Param('id') clientId: string,
     @Query() query: unknown,
+    @Res({ passthrough: true }) res: Response,
   ) {
     office(req.actor);
     const input = parse(clientTaskQuery, query);
-    return this.db.serial(async (tx) => clientTasks(tx, req.actor, clientId, input.status));
+    const { total, tasks } = await this.db.serial(async (tx) => clientTasks(tx, req.actor, clientId, input));
+    pageHeaders(res, total, input);
+    return tasks;
   }
 
   @Post('schedule-tasks') async create(@Req() req: AuthRequest, @Body() body: unknown) {

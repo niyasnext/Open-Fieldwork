@@ -145,6 +145,43 @@ export function assertActivePortalAccess(
 const hiddenQuoteStatuses: QuoteStatus[] = ['DRAFT', 'ARCHIVED', 'CHANGES_REQUESTED'];
 const hiddenInvoiceStatuses: InvoiceStatus[] = ['DRAFT', 'BAD_DEBT'];
 
+/**
+ * The client's visits: the next open ones, soonest first, then the others, latest first. Unscheduled visits are
+ * internal placeholders until they get a date; anytime visits show their date only.
+ */
+async function portalVisits(tx: Prisma.TransactionClient, companyId: string, clientId: string) {
+  const dated = { companyId, job: { companyId, clientId }, startAt: { not: null } };
+  const ahead: Prisma.VisitWhereInput = {
+    status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+    endAt: { gt: new Date() },
+  };
+  const select = {
+    id: true,
+    startAt: true,
+    endAt: true,
+    anytime: true,
+    status: true,
+    completedAt: true,
+    clientConfirmedAt: true,
+    job: { select: { number: true, property: { select: propertySelect } } },
+  } as const;
+  const [next, others] = await Promise.all([
+    tx.visit.findMany({
+      where: { ...dated, ...ahead },
+      select,
+      orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+      take: 200,
+    }),
+    tx.visit.findMany({
+      where: { ...dated, NOT: ahead },
+      select,
+      orderBy: [{ startAt: 'desc' }, { id: 'asc' }],
+      take: 200,
+    }),
+  ]);
+  return [...next, ...others];
+}
+
 /** What one client's portal shows (the client's own view and the staff preview). */
 export async function portalView(
   tx: Prisma.TransactionClient,
@@ -247,22 +284,7 @@ export async function portalView(
       orderBy: { createdAt: 'desc' },
       take: 200,
     }),
-    // Unscheduled visits are internal placeholders until they get a date; anytime visits show their date only.
-    tx.visit.findMany({
-      where: { companyId: companyId, job: scope, startAt: { not: null } },
-      select: {
-        id: true,
-        startAt: true,
-        endAt: true,
-        anytime: true,
-        status: true,
-        completedAt: true,
-        clientConfirmedAt: true,
-        job: { select: { number: true, property: { select: propertySelect } } },
-      },
-      orderBy: { startAt: 'desc' },
-      take: 200,
-    }),
+    portalVisits(tx, companyId, clientId),
     tx.serviceRequest.findMany({
       where: { ...scope, fromPortal: true, status: { not: 'ARCHIVED' } },
       select: { id: true, title: true, description: true, status: true, createdAt: true },
