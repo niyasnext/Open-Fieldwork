@@ -134,3 +134,37 @@ test('in a long form on a phone the buttons and an error stay on the screen', as
     })
     .toBe(true);
 });
+
+test('a client confirms a visit and reads a quote on a phone without scrolling sideways', async ({ page, browser }) => {
+  await signIn(page, admin);
+  const client = await api(page.context(), 'POST', '/clients', { firstName: 'Mina', lastName: word() });
+  const lineItems = [{ name: 'Trim the long hedge behind the house', quantity: 12, unitPriceCents: 123450 }];
+  const work = { clientId: client.id, title: `Hedge ${word()}`, lineItems };
+  const job = await api(page.context(), 'POST', '/jobs', work);
+  await api(page.context(), 'POST', `/jobs/${job.id}/visits`, {
+    startAt: '2040-06-05T09:00:00Z',
+    endAt: '2040-06-05T11:00:00Z',
+    assignedUserIds: [],
+  });
+  const quote = await api(page.context(), 'POST', '/quotes', work);
+  await api(page.context(), 'POST', `/quotes/${quote.id}/transition`, { action: 'send' });
+  await page.goto(`/clients/${client.id}`);
+  await page.getByRole('button', { name: 'Client portal' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
+  const link = await page.getByLabel('Private portal link').inputValue();
+
+  const phone = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+  const portal = await phone.newPage();
+  await portal.goto(link);
+  const onScreen = async (part) => {
+    await expect(part).toBeVisible();
+    const box = await part.boundingBox();
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  };
+  await onScreen(portal.getByRole('button', { name: 'Confirm appointment' }));
+  await portal.getByRole('button', { name: /^Quotes/ }).click();
+  await onScreen(portal.getByRole('button', { name: 'View details' }));
+  await portal.getByRole('button', { name: 'View details' }).click();
+  await onScreen(portal.getByRole('dialog').locator('td.cell-end'));
+  expect(await portal.locator('html').evaluate((html) => html.scrollWidth)).toBe(375);
+});

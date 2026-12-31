@@ -9918,6 +9918,7 @@ td.line-image-cell .item-thumb {
   margin-bottom: 14px;
 }
 .document-flags .inline-checkbox {
+  margin: 0;
   align-items: flex-start;
 }
 .document-flags .inline-checkbox span {

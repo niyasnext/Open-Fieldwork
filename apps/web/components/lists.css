@@ -552,3 +552,57 @@
     min-height: 44px;
   }
 }
+@media (max-width: 760px) {
+  .portal-visits > div {
+    flex-wrap: wrap;
+  }
+  .portal-visits > div > div {
+    flex-basis: 170px;
+  }
+}
+@media (max-width: 760px) {
+  .document-flags {
+    gap: 0;
+  }
+  .document-flags .inline-checkbox {
+    min-height: 44px;
+    padding-top: 10px;
+  }
+}
+/* The calendar starts high on a phone: no counts, and the filters right below the view. */
+@media (max-width: 760px) {
+  .calendar-filter {
+    padding: 0 12px 10px;
+    border-top: 0;
+  }
+  .calendar-filter > span:first-child {
+    display: none;
+  }
+  .calendar-toolbar {
+    padding: 10px 12px 8px;
+    gap: 8px;
+  }
+  .calendar-actions > .segmented {
+    padding: 0 3px;
+  }
+}
+.date-arrows button {
+  align-items: center;
+  justify-content: center;
+}
+@media (min-width: 1101px) {
+  .calendar-filter > span:first-child {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .calendar-filter > span .status-dot {
+    display: inline-block;
+    margin-right: 7px;
+  }
+  .calendar-filter > :last-child {
+    flex-shrink: 0;
+  }
+}

@@ -346,8 +346,7 @@ function Login({ onLogin, error }: { onLogin: () => Promise<void>; error: string
         <div className="login-copy">
           <span className="eyebrow">GREAT SERVICE STARTS HERE</span>
           <h1>
-            Less busywork.
-            <br />
+            Less busywork. <br />
             More good work.
           </h1>
           <p>Your clients, your team, and everything in between. A clearer way to run your service business.</p>
@@ -389,9 +388,7 @@ function Login({ onLogin, error }: { onLogin: () => Promise<void>; error: string
             Your company workspace
           </span>
           <h2>{challenge ? 'Two-step sign-in' : 'Welcome back'}</h2>
-          <p>
-            {challenge ? 'One more step to keep your account safe.' : 'Sign in and make room for a better workday.'}
-          </p>
+          <p>{challenge ? 'One more step to keep your account safe.' : 'Sign in to your company’s workspace.'}</p>
           {error && !challenge && <ErrorMessage message={error} />}
           {challenge ? (
             <MfaLoginStep

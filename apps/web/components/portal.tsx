@@ -834,7 +834,7 @@ export function Portal() {
               </div>
             )}
             <div className="table-scroll">
-              <table>
+              <table className="stack">
                 <thead>
                   <tr>
                     <th scope="col">Item</th>
@@ -874,7 +874,11 @@ export function Portal() {
                       key={item.id || index}
                       className={quoteLineState(item) === 'excluded' ? 'excluded-line' : undefined}
                     >
-                      <td className={selected.kind === 'quotes' && item.imageId ? 'line-image-cell' : undefined}>
+                      <td
+                        className={
+                          selected.kind === 'quotes' && item.imageId ? 'cell-main line-image-cell' : 'cell-main'
+                        }
+                      >
                         {selected.kind === 'quotes' && item.imageId && item.id && (
                           <ItemImageThumb
                             src={preview ? itemImageSrc(item.imageId) : portalItemImageSrc(selected.record.id, item.id)}
@@ -907,20 +911,26 @@ export function Portal() {
                         )}
                       </td>
                       {clientViewOf(selected.record).showQuantities && (
-                        <td className="numeric">{Number(item.quantity)}</td>
+                        <td className="numeric" data-label="Quantity">
+                          {Number(item.quantity)}
+                        </td>
                       )}
                       {selected.record.progress ? (
                         <>
-                          <td className="numeric">{money(item.totalCents, companyCurrency)}</td>
-                          <td className="numeric">{money(item.dueCents ?? 0, companyCurrency)}</td>
+                          <td className="numeric" data-label="Item total">
+                            {money(item.totalCents, companyCurrency)}
+                          </td>
+                          <td className="numeric cell-end">{money(item.dueCents ?? 0, companyCurrency)}</td>
                         </>
                       ) : (
                         <>
                           {clientViewOf(selected.record).showUnitPrices && (
-                            <td className="numeric">{money(item.unitPriceCents, companyCurrency)}</td>
+                            <td className="numeric" data-label="Unit price">
+                              {money(item.unitPriceCents, companyCurrency)}
+                            </td>
                           )}
                           {clientViewOf(selected.record).showLineTotals && (
-                            <td className="numeric">{money(item.totalCents, companyCurrency)}</td>
+                            <td className="numeric cell-end">{money(item.totalCents, companyCurrency)}</td>
                           )}
                         </>
                       )}

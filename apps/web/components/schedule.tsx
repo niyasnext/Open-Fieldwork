@@ -580,7 +580,7 @@ export function Schedule({ refresh, notify, user }: PageProps) {
                 value={type}
                 onChange={(event) => setType(event.target.value)}
               >
-                <option value="all">All calendar items</option>
+                <option value="all">All items</option>
                 <option value="visit">Job visits</option>
                 <option value="assessment">Assessments</option>
                 <option value="task">Tasks</option>
@@ -592,7 +592,7 @@ export function Schedule({ refresh, notify, user }: PageProps) {
                 value={status}
                 onChange={(event) => setStatus(event.target.value)}
               >
-                <option value="all">All appointment statuses</option>
+                <option value="all">All statuses</option>
                 <option value="SCHEDULED">Scheduled</option>
                 <option value="IN_PROGRESS">In progress</option>
                 <option value="COMPLETED">Completed</option>
@@ -604,7 +604,7 @@ export function Schedule({ refresh, notify, user }: PageProps) {
                   value={invoicingState}
                   onChange={(event) => setInvoicingState(event.target.value)}
                 >
-                  <option value="OPEN">Open invoicing reminders</option>
+                  <option value="OPEN">Open reminders</option>
                   <option value="">All reminder states</option>
                   <option value="INVOICED">Invoice created</option>
                   <option value="DISMISSED">Dismissed</option>
