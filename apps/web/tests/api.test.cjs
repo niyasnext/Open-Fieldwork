@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const ts = require('typescript');
+const { load } = require('./helpers/load.cjs');
 
 function client(response, fetch = async () => response) {
   const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../lib/api.ts'), 'utf8'), {
@@ -105,4 +106,26 @@ test('a server that cannot be reached is explained in plain words, not as a refu
         api.outOfReach(error) &&
         !(error instanceof api.ApiError),
     );
+});
+
+test('the workspace hears that the session has ended, and whether something was being saved', async () => {
+  const { api, save, onSessionEnded } = load('api', {
+    fetch: async () =>
+      new Response(JSON.stringify({ message: 'Session expired' }), {
+        status: 401,
+        headers: { 'content-type': 'application/json' },
+      }),
+  });
+  const heard = [];
+  const stop = onSessionEnded((saving) => heard.push(saving));
+  await assert.rejects(api('clients'), { message: 'Your session has ended. Sign in again.' });
+  await assert.rejects(save('clients', {}), { message: 'Your session has ended. Sign in again, then save once more.' });
+  assert.deepEqual(heard, [false, true]);
+
+  // A wrong password is refused the same way, and says nothing about a session.
+  await assert.rejects(save('auth/login', {}), { message: 'Session expired' });
+  await assert.rejects(save('auth/login/mfa', {}), { message: 'Session expired' });
+  stop();
+  await assert.rejects(api('portal/quotes'), { message: 'Session expired' });
+  assert.deepEqual(heard, [false, true]);
 });

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AlertCircle, ArrowRight, Check, ChevronDown, Inbox, LoaderCircle, Search, X } from 'lucide-react';
 import { humanize } from '@/lib/api';
 
@@ -113,23 +113,53 @@ export function Select({ children, ...props }: React.SelectHTMLAttributes<HTMLSe
   );
 }
 
+/** What an open dialog and the controls in it share, so that closing it does not lose what somebody typed. */
+type DialogState = {
+  /** The forms with changes that are not saved yet. */
+  unsaved: Set<string>;
+  /** Closes the dialog or goes back, after asking when there are such changes. */
+  leave: (action: () => void) => void;
+};
+const DialogContext = createContext<DialogState | null>(null);
+
+/**
+ * A dialog. When something was typed into its `Form`, it asks before it closes. A dialog with fields of its own says
+ * with `changed` whether there is something to lose.
+ */
 export function Modal({
   title,
   subtitle,
   children,
   onClose,
   wide,
+  changed,
 }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   onClose: () => void;
   wide?: boolean;
+  changed?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const [unsaved] = useState(() => new Set<string>());
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const pressedOutside = useRef(false);
+  const hasChanges = () => changed ?? unsaved.size > 0;
+  const leave = (action: () => void) => {
+    if (hasChanges()) setLeaving(() => action);
+    else action();
+  };
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (changed ?? unsaved.size > 0) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [changed, unsaved]);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -158,14 +188,20 @@ export function Modal({
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        onClose();
+        leave(onClose);
       }}
       onKeyDown={(event) => {
-        if (event.key !== 'Tab' || event.defaultPrevented) return;
+        if (event.defaultPrevented) return;
         const dialog = event.currentTarget;
         const active = document.activeElement;
         const activeDialog = active?.closest('dialog');
         if (activeDialog && activeDialog !== dialog) return;
+        // Browsers close a dialog on a repeated Escape without asking the page, so the key is answered here.
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          leave(onClose);
+        }
+        if (event.key !== 'Tab') return;
         const controls = Array.from(
           dialog.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]'),
         ).filter(
@@ -191,8 +227,12 @@ export function Modal({
           first.focus();
         }
       }}
+      onMouseDown={(event) => {
+        pressedOutside.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        // Selecting text can end outside the dialog; only a click that also began there closes it.
+        if (event.target === event.currentTarget && pressedOutside.current) leave(onClose);
       }}
     >
       <div className="modal-inner">
@@ -201,12 +241,41 @@ export function Modal({
             <h2 id={titleId}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button ref={closeRef} type="button" className="icon-button" aria-label="Close dialog" onClick={onClose}>
+          <button
+            ref={closeRef}
+            type="button"
+            className="icon-button"
+            aria-label="Close dialog"
+            onClick={() => leave(onClose)}
+          >
             <X size={20} />
           </button>
         </header>
-        {children}
+        <DialogContext value={{ unsaved, leave }}>{children}</DialogContext>
       </div>
+      {leaving && (
+        <Modal
+          title="Discard changes?"
+          subtitle="What you typed here has not been saved."
+          onClose={() => setLeaving(null)}
+        >
+          <div className="form-footer">
+            <Button type="button" variant="secondary" onClick={() => setLeaving(null)}>
+              Keep editing
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => {
+                setLeaving(null);
+                leaving();
+              }}
+            >
+              Discard changes
+            </Button>
+          </div>
+        </Modal>
+      )}
     </dialog>
   );
 }
@@ -224,12 +293,21 @@ export function Form({
 }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const id = useId();
+  const unsaved = useContext(DialogContext)?.unsaved;
+  useEffect(
+    () => () => {
+      unsaved?.delete(id);
+    },
+    [unsaved, id],
+  );
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     setBusy(true);
     try {
       await onSubmit(new FormData(event.currentTarget));
+      unsaved?.delete(id);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
     } finally {
@@ -237,23 +315,40 @@ export function Form({
     }
   }
   return (
-    <form onSubmit={submit}>
+    <form
+      onSubmit={submit}
+      onChange={(event) => {
+        // Ticking "I understand" before deleting something is not work to lose.
+        if ((event.target as HTMLElement).getAttribute('name') !== 'confirm') unsaved?.add(id);
+      }}
+    >
       <fieldset disabled={busy} className="form-fields">
         {children}
       </fieldset>
       {error && <ErrorMessage message={error} />}
       <footer className="form-footer">
-        {onCancel && (
-          <Button variant="secondary" type="button" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
+        {onCancel && <CancelButton onCancel={onCancel} />}
         <Button busy={busy} type="submit">
           {submitLabel}
           <ArrowRight size={15} />
         </Button>
       </footer>
     </form>
+  );
+}
+
+/** Cancel in a dialog: asks first when something typed would be lost. */
+export function CancelButton({ onCancel, disabled }: { onCancel: () => void; disabled?: boolean }) {
+  const dialog = useContext(DialogContext);
+  return (
+    <Button
+      variant="secondary"
+      type="button"
+      disabled={disabled}
+      onClick={() => (dialog ? dialog.leave(onCancel) : onCancel())}
+    >
+      Cancel
+    </Button>
   );
 }
 

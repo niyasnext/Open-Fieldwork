@@ -265,7 +265,7 @@ type ReportsData = {
 function Reports({ refresh }: PageProps) {
   const resource = useResource<ReportsData>('reports', refresh);
   const [belowOnly, setBelowOnly] = useState(false);
-  if (resource.loading) return <Loading />;
+  if (resource.loading && !resource.data) return <Loading />;
   if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
   if (!resource.data) return <Empty />;
   const report = resource.data;

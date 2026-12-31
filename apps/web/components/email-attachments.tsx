@@ -18,7 +18,7 @@ import {
 } from '@/lib/email-attachments';
 import { NOTE_FILE_LIMIT, noteFilesProblem, noteRequest } from '@/lib/notes';
 import { NoteFilePicker, uploadNoteFiles } from './note-files';
-import { Button, ErrorMessage, Loading, Modal } from './ui';
+import { Button, CancelButton, ErrorMessage, Loading, Modal } from './ui';
 import { EmailMessageEditor, emptyMessageState, type MessageState } from './email-templates';
 import { changedMessage, messageProblem } from '@/lib/email-templates';
 import type { ReplyChoice } from '@/lib/email-reply-to';
@@ -239,6 +239,7 @@ function SendWithAttachmentsDialog({
       onClose={() => {
         if (!busy) onClose();
       }}
+      changed={!!changedMessage(message.filled, message.edited)}
       wide
     >
       <p className="confirm-copy">{copy}</p>
@@ -261,9 +262,7 @@ function SendWithAttachmentsDialog({
       <SendCopyCheckbox checked={sendCopy} onChange={setSendCopy} disabled={busy} />
       {error && <ErrorMessage message={error} />}
       <div className="form-footer">
-        <Button variant="secondary" disabled={busy} onClick={onClose}>
-          Cancel
-        </Button>
+        <CancelButton disabled={busy} onCancel={onClose} />
         <Button busy={busy} disabled={!ready || !messageReady || !!recipients.problem} onClick={() => void send()}>
           {title}
         </Button>

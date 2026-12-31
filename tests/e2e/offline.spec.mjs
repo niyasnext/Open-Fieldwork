@@ -96,3 +96,34 @@ test('an open form stays when the connection is lost before the device has a cop
   const saved = await api(check.office, 'GET', `/checklist-instances/${check.instance.id}`);
   expect(saved.answers.condition).toBe('Moss on the north side');
 });
+
+test('a session that ended while offline is renewed over the page, and what waited is sent', async ({
+  page,
+  browser,
+}) => {
+  const check = await roofCheck(page);
+  const phone = await browser.newContext(phoneSize);
+  const screen = await phone.newPage();
+  const form = await openForm(screen, check);
+  await phone.setOffline(true);
+  await form.getByLabel(/Condition/).fill('Gutter is blocked');
+  await form.getByRole('button', { name: 'Save responses' }).click();
+  await expect(form.getByText('Saved on this device.')).toBeVisible();
+  await form.getByRole('button', { name: 'Close dialog' }).click();
+
+  await phone.clearCookies();
+  await phone.setOffline(false);
+  const banner = screen.getByRole('button', { name: 'Sign in to sync 1 change kept on this device.' });
+  await expect(banner).toBeVisible();
+  const ended = screen.getByRole('dialog', { name: 'Your session has ended' });
+  // The page looks for news by itself, so it may have asked already.
+  if (!(await ended.isVisible())) await banner.click();
+  await expect(screen.getByRole('heading', { level: 1, name: 'Roof check' })).toBeVisible();
+  await ended.getByLabel('Password').fill(check.worker.password);
+  await ended.getByRole('button', { name: 'Sign in' }).click();
+  await expect(ended).toBeHidden();
+  await expect(banner).toBeHidden();
+  await expect
+    .poll(async () => (await api(check.office, 'GET', `/checklist-instances/${check.instance.id}`)).answers.condition)
+    .toBe('Gutter is blocked');
+});
