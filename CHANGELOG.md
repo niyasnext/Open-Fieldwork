@@ -37,6 +37,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ### Fixed
 
+- The self-hosting guide reserves the ports of PostgreSQL, storage and Mailpit on Linux servers. Without this, another
+  program could hold one of them by chance, and the container did not start.
 - The very first start of the database could stop with "Can't reach database server", because its container was reported as
   healthy a moment too early.
 - One reminder that cannot be prepared no longer stops the other emails. Password resets, invoices and quotes still go

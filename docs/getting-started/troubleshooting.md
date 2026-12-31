@@ -16,6 +16,8 @@ Your shell has its own `PORT` variable. It wins over the one in `.env`. Run `uns
 **A port is already in use (55432, 59000, 51025, 58025, 3100, 4100).**
 Another service uses it. Stop that service or set `POSTGRES_PORT`, `STORAGE_PORT`, `MAILPIT_SMTP_PORT` or
 `MAILPIT_WEB_PORT` in `.env` and update `DATABASE_URL`, `S3_ENDPOINT`/`S3_PUBLIC_ENDPOINT` and `SMTP_PORT` to match.
+On a Linux server the port may be taken only by chance, for a moment. Start the containers again, and
+[reserve the ports](self-hosting.md#2-get-the-images-and-start) so that it does not happen again.
 
 **`pnpm db:migrate` cannot connect to the database.**
 Check `docker compose ps` (PostgreSQL must be `healthy`) and that the password in `DATABASE_URL` matches
