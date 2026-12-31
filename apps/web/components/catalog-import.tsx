@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AlertTriangle, Download, FileUp } from 'lucide-react';
-import { save } from '@/lib/api';
+import { money, save } from '@/lib/api';
 import { readSpreadsheet, type Spreadsheet } from '@/lib/client-import';
 import {
   catalogSampleCsv,
@@ -109,8 +109,9 @@ export function CatalogImportDialog({ onClose, onDone }: { onClose: () => void; 
           <FileUp size={24} />
           <strong>{sheet ? 'Choose another file' : 'Choose a CSV file'}</strong>
           <span>
-            Up to 2.5 MB. Prices are plain numbers (no currency symbol). Taxable blank means taxable; Category blank
-            means Product. Blank online booking cells keep the item's values.
+            Up to 2.5 MB. Prices are plain numbers like 1250.50 (no currency symbol). Taxable blank means taxable;
+            Category blank means Product. Columns left out of the file and blank online booking cells keep the item's
+            values.
           </span>
           <input
             type="file"
@@ -197,6 +198,12 @@ export function CatalogImportDialog({ onClose, onDone }: { onClose: () => void; 
                       <td>{item.line}</td>
                       <td>
                         <strong>{item.name ?? '—'}</strong>
+                        {item.unitPriceCents !== null && (
+                          <small className="cell-note">
+                            {money(item.unitPriceCents)}
+                            {item.changes.includes('unitPriceCents') && ` (now ${money(item.currentUnitPriceCents)})`}
+                          </small>
+                        )}
                       </td>
                       <td>
                         <span className={`import-status ${item.status === 'INVALID' ? 'invalid' : ''}`}>

@@ -278,6 +278,38 @@ test('catalog import and export', async (t) => {
     },
   );
 
+  await t.test('a column the file does not have keeps the item’s value', async () => {
+    const name = `Pest control ${suffix}`;
+    const item = await ok('POST', '/products', {
+      name,
+      description: 'Monthly',
+      type: 'SERVICE',
+      unitPriceCents: 5000,
+      unitCostCents: 2000,
+      taxable: false,
+    });
+    await ok('PATCH', `/products/${item.id}`, { active: false });
+    const body = { headers: ['Name', 'Unit Price'], rows: [[name, '1,055.00']], updateExisting: true };
+    const checked = await ok('POST', '/products/import/preview', body);
+    const [row] = checked.items;
+    assert.deepEqual(
+      [row.status, row.changes, row.unitPriceCents, row.currentUnitPriceCents],
+      ['UPDATE', ['unitPriceCents'], 105500, 5000],
+    );
+    await ok('POST', '/products/import', { ...body, previewToken: checked.previewToken });
+    const kept = await db.product.findUniqueOrThrow({ where: { id: item.id } });
+    assert.deepEqual(
+      [kept.description, kept.type, kept.unitPriceCents, kept.unitCostCents, kept.taxable, kept.active],
+      ['Monthly', 'SERVICE', 105500, 2000, false, false],
+    );
+    const blank = await ok('POST', '/products/import/preview', {
+      ...body,
+      headers: ['Name', 'Unit Price', 'Description'],
+      rows: [[name, '1055', '']],
+    });
+    assert.deepEqual(blank.items[0].changes, ['description'], 'a blank cell still clears the description');
+  });
+
   await t.test('ambiguous names and missing columns are refused; access follows the catalog rules', async () => {
     await ok('POST', '/products', { name: `Twin ${suffix}`, unitPriceCents: 100 });
     await ok('POST', '/products', { name: `twin ${suffix}`, unitPriceCents: 200 });

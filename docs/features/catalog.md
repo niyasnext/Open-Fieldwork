@@ -31,6 +31,7 @@ Implemented in `apps/api/src/operations/catalog-transfer.ts`.
   - **Headings:** matched case-insensitively; "Price", "Cost" and "Type" are accepted too. Name and Unit Price columns are required. Unknown columns are listed as not imported.
   - **Rows:**
     - Unit Price is required and is a plain number with at most two decimals ("$" is refused); Unit Cost is the same but optional.
+    - The decimal mark is a point. Thousands may be grouped by commas or spaces ("1250.50", "1,250.50", "1 250.50", "1,25,000.50"). Any other form, such as "12,50", is an error in that row, never a different price.
     - Taxable blank means taxable; Category blank means Product; Active blank means available.
     - Category and the TRUE/FALSE columns accept any case.
     - Blank rows are skipped but keep their row numbers.
@@ -38,12 +39,13 @@ Implemented in `apps/api/src/operations/catalog-transfer.ts`.
     - **Repeats:** a name repeated in the file is an error.
     - **Ambiguous names:** several existing items with one name must be renamed first.
     - **Existing items:** an existing item with different values is "Exists; not updated" unless Update existing items is ticked, then "Updates the existing item" with the changed fields (price, cost, description, category, taxable status, availability). Same values read "Already the same".
+    - **Missing columns:** a column the file does not have keeps the item's value, so a file with only Name and Unit Price changes prices alone. A blank cell in a column the file does have follows the rules above: a blank description clears the description.
     - **Blank Unit Cost:** keeps the item's cost.
     - **Name case:** an item's name keeps its case.
   - **Refusals:** any invalid row blocks the import, and so does a file with nothing new or changed.
   - **Audit:** `catalog_import.completed` with the counts, and `product.updated` (before/after, `source: "import"`) for each update.
 - **Web:** Products & services shows **Export CSV** (Show pricing) and **Import** (catalog editors).
-  - **Import dialog:** the format notes, **Update existing items**, a sample file, counts, rows with results and changes, and an import button that names what it does. With problems it reads "Fix the invalid rows first" or "Nothing to import".
+  - **Import dialog:** the format notes, **Update existing items**, a sample file, counts, rows with their price as read (and the item's price now, when it changes), results and changes, and an import button that names what it does. With problems it reads "Fix the invalid rows first" or "Nothing to import".
 
 ## Item images
 
