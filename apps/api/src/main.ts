@@ -11,6 +11,7 @@ import { NextFunction, Request, Response } from 'express';
 import { AuthModule, Public } from './auth/auth.module';
 import { DatabaseModule, PrismaService } from './common/prisma';
 import { ApiExceptionFilter } from './common/errors';
+import { stopInTime } from './common/shutdown';
 import { CrmModule } from './crm/crm.module';
 import { WorkModule } from './work/work.module';
 import { SchedulingModule } from './scheduling/scheduling.module';
@@ -142,6 +143,7 @@ async function bootstrap() {
     rawBody: true,
     logger: new StartupLogger(),
   });
+  app.use(stopInTime(app.getHttpServer()));
   app.use(helmet());
   app.use(cookieParser());
   app.useBodyParser('json', { limit: '5mb' });
