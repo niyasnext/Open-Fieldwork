@@ -15,12 +15,23 @@ export class ApiError extends Error {
     super(message);
   }
 }
+/** The request got no answer at all. */
+export class ConnectionError extends Error {
+  constructor() {
+    super('No connection to the server. Check your internet connection and try again.');
+  }
+}
+/** Whether a request failed because of the connection or a server that is restarting, not because of what it asked. */
+export const outOfReach = (error: unknown) =>
+  error instanceof ConnectionError || (error instanceof ApiError && [502, 503, 504].includes(error.status));
 
 async function apiResponse<T>(path: string, options?: RequestInit): Promise<{ data: T; totalCount: number | null }> {
   const response = await fetch(`/api/v1/${path.replace(/^\//, '')}`, {
     credentials: 'include',
     ...options,
     headers: { 'Content-Type': 'application/json', ...options?.headers },
+  }).catch(() => {
+    throw new ConnectionError();
   });
   const body = (await response.json().catch(() => null)) as {
     message?: string | string[];

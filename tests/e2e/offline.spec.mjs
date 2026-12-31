@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { addFieldWorker, admin, api, signIn } from './helpers/app.mjs';
 
-test('answers saved offline can still be saved after someone else changed the checklist', async ({ page, browser }) => {
+const phoneSize = { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true };
+
+/** A field worker's visit tomorrow with a checklist to fill in. */
+async function roofCheck(page) {
   await signIn(page, admin);
   const office = page.context();
   const worker = await addFieldWorker(office, 'Robin Hill');
@@ -33,13 +36,21 @@ test('answers saved offline can still be saved after someone else changed the ch
   });
   await api(office, 'POST', `/visits/${visit.id}/checklists`, { templateId: template.id });
   const [instance] = await api(office, 'GET', `/visits/${visit.id}/checklists`);
-
-  const phone = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
-  const screen = await phone.newPage();
+  return { office, worker, job, template, instance };
+}
+async function openForm(screen, { worker, job, template }) {
   await signIn(screen, worker);
   await screen.goto(`/jobs/${job.id}`);
   await screen.getByRole('button', { name: 'Open form' }).click();
-  const form = screen.getByRole('dialog', { name: template.name });
+  return screen.getByRole('dialog', { name: template.name });
+}
+
+test('answers saved offline can still be saved after someone else changed the checklist', async ({ page, browser }) => {
+  const check = await roofCheck(page);
+  const { office, instance } = check;
+  const phone = await browser.newContext(phoneSize);
+  const screen = await phone.newPage();
+  const form = await openForm(screen, check);
   const condition = form.getByLabel(/Condition/);
   await phone.setOffline(true);
   await condition.fill('Two tiles are loose');
@@ -60,4 +71,28 @@ test('answers saved offline can still be saved after someone else changed the ch
   await expect(form.getByText('Responses saved.')).toBeVisible();
   const saved = await api(office, 'GET', `/checklist-instances/${instance.id}`);
   expect(saved.answers.condition).toBe('Two tiles are loose');
+});
+
+// The first page somebody opens has no copy on the device yet, so nothing answers when it loads again offline.
+test('an open form stays when the connection is lost before the device has a copy of the page', async ({
+  page,
+  browser,
+}) => {
+  const check = await roofCheck(page);
+  const phone = await browser.newContext({ ...phoneSize, serviceWorkers: 'block' });
+  const screen = await phone.newPage();
+  const form = await openForm(screen, check);
+  await phone.setOffline(true);
+  await form.getByLabel(/Condition/).fill('Moss on the north side');
+  const refresh = screen.waitForEvent('requestfailed', (request) => request.url().endsWith(`/jobs/${check.job.id}`));
+  await form.getByRole('button', { name: 'Save responses' }).click();
+  await refresh;
+  await expect(form.getByText('Saved on this device.')).toBeVisible();
+  await expect(screen.getByText('1 change waiting to sync')).toBeVisible();
+
+  await phone.setOffline(false);
+  await expect(form.getByText('1 of 1 required answers saved')).toBeVisible();
+  await expect(form.getByLabel(/Condition/)).toHaveValue('Moss on the north side');
+  const saved = await api(check.office, 'GET', `/checklist-instances/${check.instance.id}`);
+  expect(saved.answers.condition).toBe('Moss on the north side');
 });

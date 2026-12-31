@@ -9,7 +9,18 @@ function client(response) {
   const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../lib/api.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const context = { exports: {}, Intl, Date, Map, Set, Error, fetch: async () => response };
+  const context = {
+    exports: {},
+    Intl,
+    Date,
+    Map,
+    Set,
+    Error,
+    fetch: async () => {
+      if (response instanceof Error) throw response;
+      return response;
+    },
+  };
   vm.runInNewContext(compiled, context);
   return context.exports;
 }
@@ -55,4 +66,18 @@ test('unauthorized calls remain errors instead of appearing as an empty director
     }),
   );
   await assert.rejects(api.apiCollection('clients'), (error) => error.status === 401);
+});
+
+test('a lost connection and a restarting server are told apart from a refusal', async () => {
+  const failure = async (response) => {
+    const api = client(response);
+    const error = await api.api('jobs/job-id').catch((error) => error);
+    return { message: error.message, outOfReach: api.outOfReach(error) };
+  };
+  const offline = await failure(new TypeError('Failed to fetch'));
+  assert.equal(offline.outOfReach, true);
+  assert.match(offline.message, /^No connection to the server/);
+  assert.equal((await failure(new Response('Bad gateway', { status: 502 }))).outOfReach, true);
+  assert.equal((await failure(new Response('{"message":"Job not found"}', { status: 404 }))).outOfReach, false);
+  assert.equal((await failure(new Response('{"message":"Unexpected"}', { status: 500 }))).outOfReach, false);
 });
