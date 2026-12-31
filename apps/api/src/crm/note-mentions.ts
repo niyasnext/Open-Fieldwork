@@ -4,9 +4,10 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AuthRequest } from '../auth/auth.module';
 import type { Actor } from '../common/access';
-import { mayReadNotes } from '../common/permissions';
+import { clientListOff, mayReadNotes } from '../common/permissions';
 import { PrismaService } from '../common/prisma';
 import { id, parse } from '../common/validation';
+import { assignedClients } from './client-scope';
 import type { NoteTarget } from './record-notes';
 
 type Tx = Prisma.TransactionClient;
@@ -42,11 +43,22 @@ export async function readers(tx: Tx, companyId: string, owners: Owner[]) {
       })
     : [];
   const assigned = new Set(assignments.map((row) => `${row.visit.jobId}:${row.userId}`));
+  // Office users without the client list read the notes of the clients they reach.
+  const clientIds = owners.filter((owner) => owner.kind === 'CLIENT').map((owner) => owner.id);
+  const reached = new Set<string>();
+  for (const user of clientIds.length ? users.filter(clientListOff) : [])
+    for (const client of await tx.client.findMany({
+      where: { companyId, id: { in: clientIds }, ...assignedClients(user.id) },
+      select: { id: true },
+    }))
+      reached.add(`${client.id}:${user.id}`);
   return (owner: Owner) =>
     users.filter(
       (user) =>
         user.role === 'ADMIN' ||
-        (user.role === 'OFFICE' && mayReadNotes(user, owner.kind)) ||
+        (user.role === 'OFFICE' &&
+          mayReadNotes(user, owner.kind) &&
+          (owner.kind !== 'CLIENT' || !clientListOff(user) || reached.has(`${owner.id}:${user.id}`))) ||
         (user.role === 'FIELD' && owner.kind === 'JOB' && assigned.has(`${owner.id}:${user.id}`)),
     );
 }

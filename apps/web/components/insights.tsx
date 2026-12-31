@@ -357,7 +357,7 @@ function CashflowSection({ refresh }: { refresh: number }) {
               <strong>{money(data.receivables.totalCents)}</strong>
               <span>{plural(data.receivables.clients, 'client')} owing</span>
             </div>
-            {data.receivables.top.length ? (
+            {!data.receivables.top ? null : data.receivables.top.length ? (
               <ul className="insight-list">
                 {data.receivables.top.map((row) => (
                   <li key={row.clientId}>
@@ -372,10 +372,12 @@ function CashflowSection({ refresh }: { refresh: number }) {
             ) : (
               <p className="muted">No client owes anything.</p>
             )}
-            <Link className="text-link" href="/reports">
-              View client balance summary
-              <ArrowRight size={15} />
-            </Link>
+            {data.receivables.top && (
+              <Link className="text-link" href="/reports">
+                View client balance summary
+                <ArrowRight size={15} />
+              </Link>
+            )}
           </>
         )}
       </Widget>

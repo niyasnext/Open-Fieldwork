@@ -34,7 +34,7 @@ Unknown variables, variables of the other kind and stray braces are refused when
 
 - `GET /email-templates` (office users and administrators): all templates, with `custom`, the defaults and the variables.
 - `PUT /email-templates/{kind}` (administrators) saves `{subject, body}`; `DELETE` (administrators, `{}`) returns to the built-in template. Both are recorded (`email_template.updated`, `email_template.reset`).
-- `POST /email-templates/preview` (office users with View on quotes or invoices): `{kind, documentId?, subject?, body?}` returns `{subject, body}` filled for that record, or with sample values, from the saved template or from unsaved text.
+- `POST /email-templates/preview` (office users with View on quotes or invoices): `{kind, documentId?, subject?, body?}` returns `{subject, body}` filled for that record, or with sample values, from the saved template or from unsaved text. Filling it from a quote or invoice also needs Show pricing.
 - **Sending:** quote `send` and `request_reapproval` transitions, `POST /invoices/:id/issue` and email deliveries of one invoice take an optional `message: {subject, body}`: plain text, a one-line subject of 1-200 characters and a message of 1-5000, sent as written (no variables). It goes with the email's outbox event and is noted as `messageEdited` in the activity log. Without it, the template is filled when the email is sent. A changed message on a delivery of several invoices is refused.
 
 ## Web

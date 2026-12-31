@@ -27,7 +27,6 @@ import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { takeCustomFields, writeCustomValues } from '../operations/custom-fields';
 import { deleteProperty, propertyDeletionImpact } from './property-deletion';
 import {
-  clientCommunicationsSql,
   COMMUNICATION_PAGE,
   communicationsSql,
   presentCommunication,
@@ -816,16 +815,14 @@ export class ClientsController {
     if (!client) throw new NotFoundException('Client not found');
     const [rows, sent] = await Promise.all([
       this.db.$queryRaw<CommunicationRow[]>(
-        clientCommunicationsSql(req.actor.companyId, clientId, { limit: COMMUNICATION_PAGE + 1 }),
+        communicationsSql(req.actor, { clientId }, { limit: COMMUNICATION_PAGE + 1 }),
       ),
-      this.db.$queryRaw<CommunicationRow[]>(
-        clientCommunicationsSql(req.actor.companyId, clientId, { limit: 1, sentOnly: true }),
-      ),
+      this.db.$queryRaw<CommunicationRow[]>(communicationsSql(req.actor, { clientId }, { limit: 1, sentOnly: true })),
     ]);
     return {
-      items: rows.slice(0, COMMUNICATION_PAGE).map(presentCommunication),
+      items: rows.slice(0, COMMUNICATION_PAGE).map((row) => presentCommunication(req.actor, row)),
       hasMore: rows.length > COMMUNICATION_PAGE,
-      lastSent: sent[0] ? presentCommunication(sent[0]) : null,
+      lastSent: sent[0] ? presentCommunication(req.actor, sent[0]) : null,
     };
   }
 
@@ -841,11 +838,12 @@ export class ClientsController {
     const client = await this.db.client.findFirst({ where: { id: clientId, companyId }, select: { id: true } });
     if (!client) throw new NotFoundException('Client not found');
     const [row] = await this.db.$queryRaw<CommunicationRow[]>(
-      communicationsSql(companyId, { clientId, eventId }, { limit: 1 }),
+      communicationsSql(req.actor, { clientId, eventId }, { limit: 1 }),
     );
     if (!row) throw new NotFoundException('Email not found');
-    const copy = await this.db.sentEmail.findFirst({ where: { outboxId: eventId, companyId } });
-    return { ...presentCommunication(row), email: copy ? presentCopy(copy) : null };
+    const shown = presentCommunication(req.actor, row);
+    const copy = shown.hasCopy ? await this.db.sentEmail.findFirst({ where: { outboxId: eventId, companyId } }) : null;
+    return { ...shown, email: copy ? presentCopy(copy) : null };
   }
 
   /**
@@ -859,7 +857,7 @@ export class ClientsController {
     const companyId = req.actor.companyId;
     const client = await this.db.client.findFirst({ where: { id: clientId, companyId }, select: { id: true } });
     if (!client) throw new NotFoundException('Client not found');
-    const rows = await this.db.$queryRaw<ClientFileRow[]>(clientFilesSql(companyId, clientId, FILE_PAGE + 1));
+    const rows = await this.db.$queryRaw<ClientFileRow[]>(clientFilesSql(req.actor, clientId, FILE_PAGE + 1));
     const page = rows.slice(0, FILE_PAGE);
     const [people, places] = await Promise.all([
       this.db.user.findMany({

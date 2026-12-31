@@ -94,7 +94,7 @@ import {
   quoteLineState,
 } from '@/lib/quote-options';
 import { InvoiceDeliveryDialog, InvoiceEmailDialog } from './invoicing/delivery';
-import { can, canCreate, type Area, type Requirement } from '@/lib/permissions';
+import { can, canCreate, seesClientHub, type Area, type Requirement } from '@/lib/permissions';
 import {
   archiveQuoteCopy,
   archivedQuoteNote,
@@ -918,6 +918,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
   const edits = may({ area, level: 'EDIT' });
   const deletes = may({ area, level: 'DELETE' });
   const pricing = may({ switch: 'showPricing' });
+  const seesInvoices = may({ area: 'invoices', level: 'VIEW' });
   const quoteMay = quoteActions(status, {
     edit: edits,
     archive: deletes,
@@ -999,7 +1000,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
               {(kind === 'quotes' || kind === 'invoices') && pricing && (
                 <PdfDownload kind={kind} id={record.id} number={record.number} />
               )}
-              {(kind === 'quotes' || kind === 'invoices') && pricing && record.client?.id && (
+              {(kind === 'quotes' || kind === 'invoices') && record.client?.id && seesClientHub(user) && (
                 <Link className="button secondary" href={previewHref(record.client.id, { id: record.id, kind })}>
                   <Eye size={15} />
                   Preview as client
@@ -1137,24 +1138,30 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                     </Button>
                   )}
                   {record.recurrence ? (
-                    pricing && (
+                    pricing &&
+                    seesInvoices && (
                       <a className="button secondary" href="#recurring-billing">
                         Review billing
                         <ArrowRight size={16} />
                       </a>
                     )
                   ) : record.paymentSchedule ? (
-                    pricing && (
+                    pricing &&
+                    seesInvoices && (
                       <a className="button primary" href="#payment-schedule">
                         {record.paymentSchedule.remaining ? 'Invoice installments' : 'View installments'}
                         <ArrowRight size={16} />
                       </a>
                     )
                   ) : record.invoice ? (
-                    <Link className="button primary" href={`/invoices/${record.invoice.id}`}>
-                      View invoice
-                      <ArrowRight size={16} />
-                    </Link>
+                    <>
+                      {seesInvoices && (
+                        <Link className="button primary" href={`/invoices/${record.invoice.id}`}>
+                          View invoice
+                          <ArrowRight size={16} />
+                        </Link>
+                      )}
+                    </>
                   ) : (
                     may({ area: 'invoices', level: 'EDIT' }) && (
                       <Button onClick={() => confirm(`jobs/${id}/invoice`, 'Create invoice', {}, 'invoices')}>
@@ -1573,10 +1580,10 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
           {kind === 'jobs' && user.role !== 'FIELD' && (
             <JobInvoicingPlan job={record} refresh={refresh} notify={notify} />
           )}
-          {kind === 'jobs' && record.recurrence && user.role !== 'FIELD' && (
+          {kind === 'jobs' && record.recurrence && seesInvoices && (
             <RecurringBilling job={record} refresh={refresh} notify={notify} />
           )}
-          {kind === 'jobs' && !record.recurrence && user.role !== 'FIELD' && pricing && (
+          {kind === 'jobs' && !record.recurrence && seesInvoices && pricing && (
             <PaymentScheduleCard
               job={record}
               refresh={refresh}

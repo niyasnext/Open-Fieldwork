@@ -3,6 +3,7 @@ import { addMentions, mentionInput } from '../crm/note-mentions';
 import { JobCostingController } from './job-costing.controller';
 import { InsightsController } from './insights.controller';
 import { clientHubSettingsFields, clientHubSettingsSelect } from './client-hub-settings';
+import { hiddenActivity } from './recent-activity';
 import { signInUrl } from '../portal/client-hub-sign-in';
 import { localDate } from '../time/time-policy';
 import { currencyOf } from './countries';
@@ -732,12 +733,8 @@ class ReportingController {
         // Part of a deposit returned to the client lowers money received in the month it was returned.
         select: { amountCents: true, receivedAt: true, refunds: { select: { amountCents: true, refundedAt: true } } },
       }),
-      // Profit alert notices carry margins, so only staff with Job costing see them.
       this.db.auditLog.findMany({
-        where: {
-          companyId,
-          ...(effectivePermissions(req.actor).jobCosting ? {} : { action: { not: 'job.profit_alert' } }),
-        },
+        where: { companyId, NOT: hiddenActivity(req.actor) },
         orderBy: { createdAt: 'desc' },
         take: 8,
         include: { actor: { select: { name: true } } },
@@ -755,22 +752,6 @@ class ReportingController {
       jobs: viewsArea(req.actor, 'jobs'),
       invoices: viewsArea(req.actor, 'invoices'),
     };
-    const entityArea: Record<string, keyof typeof sees> = {
-      request: 'requests',
-      assessment: 'requests',
-      quote: 'quotes',
-      deposit: 'quotes',
-      job: 'jobs',
-      visit: 'jobs',
-      invoice: 'invoices',
-      payment: 'invoices',
-      refund: 'invoices',
-      invoicingReminder: 'invoices',
-    };
-    const visibleActivity = recentActivity.filter((entry) => {
-      const area = entityArea[entry.entityType];
-      return !area || sees[area];
-    });
     // A refund lowers money received in the month it was returned.
     const returned = [...refunds, ...deposits.flatMap((row) => row.refunds)];
     const refundedCents = returned.reduce((n, x) => n + x.amountCents, 0);
@@ -807,7 +788,10 @@ class ReportingController {
           : {}),
       },
       upcomingVisits,
-      recentActivity: visibleActivity,
+      // What happened, who did it and when; only a profit alert says more.
+      recentActivity: recentActivity.map(({ metadata, ...entry }) =>
+        entry.action === 'job.profit_alert' ? { ...entry, metadata } : entry,
+      ),
       revenueByMonth: sees.invoices
         ? [...months]
             .sort(([a], [b]) => a.localeCompare(b))

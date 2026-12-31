@@ -313,6 +313,11 @@ export function can(user: Person, requirement: Requirement) {
 export const canCreate = (user: Person, area: Exclude<Area, 'clients'>) =>
   can(user, { area, level: 'EDIT' }) && (area === 'requests' || can(user, { switch: 'showPricing' }));
 
+/** "View as client" shows everything the client sees: prices, and records of every area. */
+export const seesClientHub = (user: Person) =>
+  can(user, { switch: 'showPricing' }) &&
+  (['requests', 'quotes', 'jobs', 'invoices'] as const).every((area) => can(user, { area, level: 'VIEW' }));
+
 /** Field users and office users limited to their own schedule see and act on their assigned work only. */
 export function ownSchedule(user: Person) {
   if (!user) return false;

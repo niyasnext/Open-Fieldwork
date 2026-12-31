@@ -39,7 +39,8 @@ export type Cashflow = {
   receivables: {
     clients: number;
     totalCents: number;
-    top: { clientId: string; name: string; balanceCents: number; lateCents: number }[];
+    /** The clients who owe most; null when the user may not view client balances. */
+    top: { clientId: string; name: string; balanceCents: number; lateCents: number }[] | null;
   };
   projectedIncome: { from: string; to: string; invoices: number; balanceCents: number };
   paymentTime: PaymentTime & { residential: PaymentTime; commercial: PaymentTime };

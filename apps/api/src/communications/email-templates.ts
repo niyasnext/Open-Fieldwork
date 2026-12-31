@@ -256,6 +256,9 @@ export class EmailTemplatesController {
     // A checklist of one record follows that form's own access (its job or request); otherwise the kind's area.
     if (input.kind === 'CHECKLIST' && input.documentId) await accessibleInstance(this.db, req.actor, input.documentId);
     else requirePermission(req.actor, { area, level: 'VIEW' });
+    // The message of a quote or invoice states its total.
+    if (input.documentId && (input.kind === 'QUOTE' || input.kind === 'INVOICE'))
+      requirePermission(req.actor, { switch: 'showPricing' });
     const template =
       input.subject !== undefined
         ? parse(emailTemplateInput(input.kind), { subject: input.subject, body: input.body })

@@ -49,6 +49,7 @@ import {
 } from './file-types';
 import { createBucketInput, managesBucket, uploadCorsRules } from './bucket-setup';
 import { applyKeyPrefix, storageConfig, type StorageConfig } from './storage-config';
+import { requireReachableClient } from '../crm/client-scope';
 import { NOTE_FILE_LIMIT, noteFileAccess } from '../crm/record-notes';
 import { clientFilesSql, FILE_PAGE, type ClientFileRow } from '../crm/client-files';
 import { localDate } from '../time/time-policy';
@@ -199,7 +200,7 @@ export class StorageService {
 }
 /**
  * Who may reach a file: a job file follows the job's access; a client file is for office users and
- * administrators, and changing one needs client editing; a note's file follows its note.
+ * administrators who can reach the client, and changing one needs client editing; a note's file follows its note.
  */
 async function fileAccess(
   db: PrismaService,
@@ -221,6 +222,7 @@ async function fileAccess(
   // "Files and media": client files live in the client's Files and media.
   requirePermission(actor, { switch: 'filesAndMedia' });
   if (edit) requirePermission(actor, { area: 'clients', level: 'EDIT' });
+  await requireReachableClient(db, actor, item.clientId, 'Attachment not found');
 }
 const clientUploadSchema = uploadFields.omit({ idempotencyKey: true }).refine(nameMatches, nameProblem);
 
@@ -562,7 +564,7 @@ class StorageController {
       select: { id: true, name: true, company: { select: { timeZone: true } } },
     });
     if (!client) throw new NotFoundException('Client not found');
-    const gallery = await this.db.$queryRaw<ClientFileRow[]>(clientFilesSql(companyId, clientId, FILE_PAGE + 1));
+    const gallery = await this.db.$queryRaw<ClientFileRow[]>(clientFilesSql(req.actor, clientId, FILE_PAGE + 1));
     const chosen = input.files.map((file) => gallery.find((row) => row.kind === file.kind && row.id === file.id));
     if (chosen.some((row) => !row)) throw new NotFoundException("A file is not among this client's files");
     const rows = chosen as ClientFileRow[];

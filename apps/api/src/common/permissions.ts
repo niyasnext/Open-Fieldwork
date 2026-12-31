@@ -553,7 +553,7 @@ export function mayDeleteNote(
 }
 
 /**
- * The routes that show an area's records, by path (after /api/v1), first match wins. Office users need at least
+ * The routes that show an area's records, as declared (`routeOf`), first match wins. Office users need at least
  * viewing every area listed; administrators and field users are not affected (field users keep their own scope).
  * Routes that show records of several areas inside others (a client's page, schedule and billing, the dashboard, a
  * checklist, a job's files) filter or check in their handlers.
@@ -561,12 +561,12 @@ export function mayDeleteNote(
 export const areaRoutes: [RegExp, RecordArea[]][] = [
   [/^\/reports\/requests(\/|$)/, ['requests']],
   [/^\/reports\/(quotes|salesperson-performance)(\/|$)/, ['quotes']],
-  [/^\/reports\/(visits|one-off-jobs|recurring-jobs|team-productivity)(\/|$)/, ['jobs']],
+  [/^\/reports\/(visits|one-off-jobs|recurring-jobs|team-productivity|job-follow-ups)(\/|$)/, ['jobs']],
   [
     /^\/reports\/(taxation|invoices|client-balances|aged-receivables|receivables|projected-income|transactions)(\/|$)/,
     ['invoices'],
   ],
-  [/^\/reports\/clients(\/|$)/, ['quotes', 'jobs', 'invoices']],
+  [/^\/reports\/(clients|products-services)(\/|$)/, ['quotes', 'jobs', 'invoices']],
   [/^\/reports\/lead-sources(\/|$)/, ['requests', 'quotes', 'jobs', 'invoices']],
   [/^\/reports$/, ['jobs', 'invoices']],
   [/^\/(requests|assessments)(\/|$)/, ['requests']],
@@ -574,7 +574,7 @@ export const areaRoutes: [RegExp, RecordArea[]][] = [
   [/^\/pipeline\/quotes(\/|$)/, ['quotes']],
   [/^\/(pipeline|opportunity-tasks)(\/|$)/, ['requests', 'quotes']],
   [/^\/(quotes|quote-templates|deposits)(\/|$)/, ['quotes']],
-  [/^\/jobs\/[^/]+\/payment-schedule$/, ['jobs', 'invoices']],
+  [/^\/jobs\/[^/]+\/(payment-schedule|billing)$/, ['jobs', 'invoices']],
   [/^\/(jobs|visits|chemical-treatments|checklist-reports|schedule)(\/|$)/, ['jobs']],
   // invoicing-options: the job search for new invoices, which names jobs and clients.
   [
@@ -582,7 +582,10 @@ export const areaRoutes: [RegExp, RecordArea[]][] = [
     ['invoices'],
   ],
   [/^\/clients\/[^/]+\/(billing|statement|payments)(\/|$)/, ['invoices']],
+  // Everything the client sees in the client hub.
+  [/^\/clients\/[^/]+\/portal-preview$/, ['requests', 'quotes', 'jobs', 'invoices']],
 ];
+/** The areas a route shows, by its declared path (or its path in the API description, with or without /api/v1). */
 export function areasForPath(path: string): RecordArea[] {
   const route = path.split('?')[0].replace(/^\/api\/v1/, '') || '/';
   return areaRoutes.find(([pattern]) => pattern.test(route))?.[1] ?? [];

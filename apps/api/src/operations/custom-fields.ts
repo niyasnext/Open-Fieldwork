@@ -21,6 +21,7 @@ import { admin, office, type Actor } from '../common/access';
 import { requirePermission } from '../common/permissions';
 import { PrismaService, record } from '../common/prisma';
 import { id, parse, safeRecord } from '../common/validation';
+import { requireReachableClient, requireReachableProperty } from '../crm/client-scope';
 
 type Tx = Prisma.TransactionClient;
 
@@ -123,8 +124,8 @@ const areaFor = (entity: Exclude<CustomFieldTarget, 'TEAM'>) =>
 const recordAccess = (actor: Actor, entity: CustomFieldTarget, level: 'VIEW' | 'EDIT') =>
   entity === 'TEAM' ? admin(actor) : requirePermission(actor, { area: areaFor(entity), level });
 
-async function entityExists(tx: Tx, companyId: string, entity: CustomFieldTarget, entityId: string) {
-  const where = { id: entityId, companyId };
+async function entityExists(tx: Tx, actor: Actor, entity: CustomFieldTarget, entityId: string) {
+  const where = { id: entityId, companyId: actor.companyId };
   const found =
     entity === 'CLIENT'
       ? await tx.client.findFirst({ where, select: { id: true } })
@@ -138,6 +139,8 @@ async function entityExists(tx: Tx, companyId: string, entity: CustomFieldTarget
               ? await tx.user.findFirst({ where, select: { id: true } })
               : await tx.invoice.findFirst({ where, select: { id: true } });
   if (!found) throw new NotFoundException('Record not found');
+  if (entity === 'CLIENT') await requireReachableClient(tx, actor, entityId, 'Record not found');
+  if (entity === 'PROPERTY') await requireReachableProperty(tx, actor, entityId, 'Record not found');
 }
 
 /** The fields shown on one record, with its stored value or the field's default. */
@@ -458,7 +461,7 @@ export class CustomFieldsController {
     const input = parse(z.object({ entityType: z.enum(customFieldTargets), entityId: id }).strict(), query);
     recordAccess(req.actor, input.entityType, 'VIEW');
     return this.db.serial(async (tx) => {
-      await entityExists(tx, req.actor.companyId, input.entityType, input.entityId);
+      await entityExists(tx, req.actor, input.entityType, input.entityId);
       return { items: await recordCustomFields(tx, req.actor.companyId, input.entityType, input.entityId) };
     });
   }
@@ -469,7 +472,7 @@ export class CustomFieldsController {
     const input = parse(valuesInput, body);
     recordAccess(req.actor, input.entityType, 'EDIT');
     return this.db.serial(async (tx) => {
-      await entityExists(tx, req.actor.companyId, input.entityType, input.entityId);
+      await entityExists(tx, req.actor, input.entityType, input.entityId);
       await writeCustomValues(tx, req.actor, input.entityType, input.entityId, input.values);
       return { items: await recordCustomFields(tx, req.actor.companyId, input.entityType, input.entityId) };
     });

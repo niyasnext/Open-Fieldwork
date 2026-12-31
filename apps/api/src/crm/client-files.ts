@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { mayReadNotes, viewsArea, type NoteKind } from '../common/permissions';
 
 /**
  * Every file that belongs to a client in one read-only gallery. Open Fieldwork has files on the client itself, files
@@ -27,7 +28,21 @@ export type ClientFileRow = {
   noteId: string | null;
 };
 
-export function clientFilesSql(companyId: string, clientId: string, limit: number) {
+type Actor = { role: string; companyId: string; permissions?: unknown };
+/** The records whose own files, and whose notes' files, this person may open (as GET /attachments/:id/download decides). */
+function openFiles(actor: Actor) {
+  const jobs = viewsArea(actor, 'jobs');
+  const own = ['CLIENT', ...(jobs ? ['JOB'] : []), ...(viewsArea(actor, 'requests') ? ['REQUEST'] : [])];
+  const notes = (['CLIENT', 'REQUEST', 'QUOTE', 'JOB', 'INVOICE'] satisfies NoteKind[]).filter(
+    (kind) => mayReadNotes(actor, kind) && (kind !== 'JOB' || jobs),
+  );
+  return { own, notes };
+}
+
+/** The client's files the person may open, newest first. */
+export function clientFilesSql(actor: Actor, clientId: string, limit: number) {
+  const companyId = actor.companyId,
+    { own, notes } = openFiles(actor);
   return Prisma.sql`
     SELECT f.* FROM (
       SELECT 'ATTACHMENT'::text AS kind, a.id, a."fileName", a."contentType", a.size, COALESCE(a."completedAt", a."createdAt") AS "addedAt", a."uploadedById" AS "addedById",
@@ -60,6 +75,7 @@ export function clientFilesSql(companyId: string, clientId: string, limit: numbe
       WHERE a."companyId" = ${companyId} AND n."companyId" = ${companyId} AND a.status = 'READY' AND a."removedAt" IS NULL AND n."deletedAt" IS NULL
         AND COALESCE(n."clientId", r."clientId", q."clientId", j."clientId", i."clientId") = ${clientId}
     ) f
+    WHERE f."sourceKind" = ANY(CASE WHEN f."noteId" IS NULL THEN ${own}::text[] ELSE ${notes}::text[] END)
     ORDER BY f."addedAt" DESC, f.id DESC
     LIMIT ${limit}`;
 }

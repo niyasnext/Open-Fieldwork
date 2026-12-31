@@ -6,7 +6,7 @@ Sections: Overview, Revenue (revenue, revenue by lead source, revenue heatmap), 
 
 ## Who
 
-Office users with the **Reports** switch, and administrators. The page is in the side navigation as **Insights** next to Reports for the same people. Field users, viewers and anyone without Reports get 403; signed-out callers get 401. Every figure is for the caller's company only. Each widget reads one snapshot (`RepeatableRead`).
+Office users with the **Reports** switch, and administrators. The clients who owe most (Cashflow) and Profit and loss need more, as described below. The page is in the side navigation as **Insights** next to Reports for the same people. Field users, viewers and anyone without Reports get 403; signed-out callers get 401. Every figure is for the caller's company only. Each widget reads one snapshot (`RepeatableRead`).
 
 ## Rules
 
@@ -28,7 +28,7 @@ All days are company-local, and "the last 30 days" and "the last 90 days" includ
 - **Revenue by lead source** (`GET /insights/revenue-by-lead-source`). This is the lead source report ([lead source report](reports/lead-sources.md)) for leads created in the last 90 days: each lead's first sent invoice, by source. The amount is that report's invoice value, which is the invoice total, so the widget matches the report it opens.
   - Sources without invoice value are left out. "No lead source" comes last.
 - **Cashflow** (`GET /insights/cashflow`; the period applies to payment methods only, last 30 days by default).
-  - **Receivables:** the client balance summary over all time gives the clients owing and their total. It also lists the three clients who owe most, with the balance of their past-due invoices.
+  - **Receivables:** the client balance summary over all time gives the clients owing and their total. It also lists the three clients who owe most, with the balance of their past-due invoices; this list (`receivables.top`) is null for users who may not view invoices or have clients off the menu ([permissions.md](permissions.md#clients-of-assigned-work)).
   - **Projected income:** the projected income report's "due within 7 days" (today and the next six days).
   - **Invoice payment time:** the average whole days from sent to paid in full, for invoices fully paid in the last 30 days, against the 30 days before. Paid in full means the latest payment or applied deposit of a paid invoice, as in the invoices report.
     - **Residential and commercial:** `paymentTime.residential` and `paymentTime.commercial` split the same figures. Commercial clients have the company name as their primary name.

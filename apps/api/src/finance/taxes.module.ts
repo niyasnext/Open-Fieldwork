@@ -737,7 +737,7 @@ class ClientCommunicationsReportController {
   @Get()
   report(@Req() req: AuthRequest, @Query() query: unknown) {
     office(req.actor);
-    return this.db.$transaction((tx) => communicationsReport(tx, req.actor.companyId, query), {
+    return this.db.$transaction((tx) => communicationsReport(tx, req.actor, query), {
       isolationLevel: 'RepeatableRead',
     });
   }
@@ -748,7 +748,7 @@ class ClientCommunicationsReportController {
   @Header('Content-Disposition', 'attachment; filename="client-communications-report.csv"')
   csv(@Req() req: AuthRequest, @Query() query: unknown) {
     office(req.actor);
-    return this.db.$transaction((tx) => communicationsCsv(tx, req.actor.companyId, query), {
+    return this.db.$transaction((tx) => communicationsCsv(tx, req.actor, query), {
       isolationLevel: 'RepeatableRead',
     });
   }

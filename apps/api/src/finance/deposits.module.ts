@@ -15,8 +15,9 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Prisma } from '@prisma/client';
 import { AuthRequest } from '../auth/auth.module';
-import { office } from '../common/access';
+import { office, type Actor } from '../common/access';
 import { enqueue, PrismaService, record } from '../common/prisma';
 import { parse } from '../common/validation';
 import { invoiceDocumentInclude, invoiceProjection } from './billing-ledger';
@@ -32,7 +33,7 @@ import {
   removeDeposit,
 } from './deposits';
 import { refundInput } from './refunds';
-import { RequirePermission } from '../common/permissions';
+import { RequirePermission, viewsArea } from '../common/permissions';
 import { recordClientPayment } from './client-payments';
 import { initialBalanceInput, removeInitialBalance, setInitialBalance } from './initial-balances';
 import { paymentLedger } from './payment-ledger';
@@ -61,6 +62,11 @@ class DepositsController {
     office(req.actor);
     await this.client(req.actor.companyId, clientId);
     return this.db.serial((tx) => clientBilling(tx, req.actor.companyId, clientId));
+  }
+
+  /** The billing card after a change, for those who may see it. */
+  private async billingFor(tx: Prisma.TransactionClient, actor: Actor, clientId: string) {
+    return viewsArea(actor, 'invoices') ? { billing: await clientBilling(tx, actor.companyId, clientId) } : {};
   }
 
   // The client's account statement for its lifetime, since the last zero balance, or from a date.
@@ -153,7 +159,7 @@ class DepositsController {
       )
         throw new NotFoundException('Client not found');
       const initialBalance = await setInitialBalance(tx, req.actor, clientId, parse(initialBalanceInput, body));
-      return { initialBalance, billing: await clientBilling(tx, req.actor.companyId, clientId) };
+      return { initialBalance, ...(await this.billingFor(tx, req.actor, clientId)) };
     });
   }
 
@@ -163,7 +169,7 @@ class DepositsController {
     office(req.actor);
     return this.db.serial(async (tx) => {
       const initialBalance = await removeInitialBalance(tx, req.actor, clientId, balanceId);
-      return { initialBalance, billing: await clientBilling(tx, req.actor.companyId, clientId) };
+      return { initialBalance, ...(await this.billingFor(tx, req.actor, clientId)) };
     });
   }
 

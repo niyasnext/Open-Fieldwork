@@ -341,7 +341,7 @@ export class TimeService {
       !timersOnly &&
       !entry.deletedAt &&
       entry.status !== 'PAID' &&
-      (actor.role !== 'FIELD' || entry.status === 'UNAPPROVED');
+      (!ownOnly(actor) || entry.status === 'UNAPPROVED');
     const { hourlyCostCents, ...rest } = entry;
     return {
       ...rest,

@@ -1,12 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import type { Actor } from '../common/access';
 import { csvFile } from '../common/csv';
 import { parse } from '../common/validation';
 import { MAX_REPORT_INVOICES } from '../finance/invoices-report';
 import { calendarDate } from '../time/time-input';
 import { addDays, localDate, localMidnight } from '../time/time-policy';
-import { communicationsSql, recipientEmails, type CommunicationRow } from './client-communications';
+import { communicationsSql, readsText, recipientEmails, type CommunicationRow } from './client-communications';
 import { isDelivered } from '../communications/delivery-status';
 
 type Tx = Prisma.TransactionClient;
@@ -67,18 +68,18 @@ export const communicationTypes: Record<string, string> = {
   'checklist.email_requested': 'Form report',
 };
 
-export async function communicationsReport(tx: Tx, companyId: string, query: unknown) {
+export async function communicationsReport(tx: Tx, actor: Actor, query: unknown) {
   const input = parse(communicationsReportQuery, query);
   if (!!input.from !== !!input.to) throw new BadRequestException('Choose both dates, or neither for all time');
   if (input.from && input.to && input.from > input.to)
     throw new BadRequestException('The start date must not be after the end date');
-  const company = await tx.company.findUniqueOrThrow({ where: { id: companyId }, select: { timeZone: true } });
+  const company = await tx.company.findUniqueOrThrow({ where: { id: actor.companyId }, select: { timeZone: true } });
   const window =
     input.from && input.to
       ? { gte: localMidnight(input.from, company.timeZone), lt: localMidnight(addDays(input.to, 1), company.timeZone) }
       : undefined;
   const found = await tx.$queryRaw<CommunicationRow[]>(
-    communicationsSql(companyId, { window }, { limit: MAX_REPORT_INVOICES + 1 }),
+    communicationsSql(actor, { window }, { limit: MAX_REPORT_INVOICES + 1 }),
   );
   const truncated = found.length > MAX_REPORT_INVOICES;
   const rows = found.slice(0, MAX_REPORT_INVOICES).map((row) => ({
@@ -93,7 +94,7 @@ export async function communicationsReport(tx: Tx, companyId: string, query: unk
     sentAt: isDelivered(row.status) && row.processedAt ? row.processedAt.toISOString() : null,
     sentDate: isDelivered(row.status) && row.processedAt ? localDate(row.processedAt, company.timeZone) : null,
     to: recipientEmails(row.recipients),
-    subject: row.subject,
+    subject: readsText(actor, row) ? row.subject : null,
     reference: { kind: row.kind, id: row.entityId, number: row.number, title: row.title },
   }));
   const count = (status: string) => rows.filter((row) => row.status === status).length;
@@ -120,9 +121,9 @@ export function communicationCell(row: Row, key: string): string | null {
   return (row as unknown as Record<string, string | null>)[key] ?? null;
 }
 
-export async function communicationsCsv(tx: Tx, companyId: string, query: unknown) {
+export async function communicationsCsv(tx: Tx, actor: Actor, query: unknown) {
   const { columns, ...rest } = parse(communicationsCsvQuery, query);
-  const report = await communicationsReport(tx, companyId, rest);
+  const report = await communicationsReport(tx, actor, rest);
   const known = new Map<string, string>(report.columns.map((column) => [column.key, column.label]));
   const keys =
     columns === undefined

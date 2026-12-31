@@ -30,8 +30,9 @@ import {
   requirePermission,
   type PermissionRequirement,
 } from '../common/permissions';
-import { requireReachableClient } from '../crm/client-scope';
+import { requireClientRoute } from '../crm/client-scope';
 import { PrismaService, record } from '../common/prisma';
+import { recordIdOf, routeOf } from '../common/route';
 import { clientAddress } from '../common/client-address';
 import { AttemptLimit } from '../common/attempt-limit';
 import { parse } from '../common/validation';
@@ -99,9 +100,10 @@ export class AuthGuard implements CanActivate {
     ]);
     if (requirements?.length) requirePermission(req.actor, ...requirements);
     // Office users with an area off cannot reach its routes, whatever the method.
-    requireAreaAccess(req.actor, req.originalUrl ?? req.url, req.method);
+    const route = routeOf(req);
+    requireAreaAccess(req.actor, route, req.method);
     // Without the client list, only the clients of their assigned work.
-    await requireReachableClient(this.db, req.actor, req.method, req.originalUrl ?? req.url);
+    await requireClientRoute(this.db, req.actor, req.method, route, recordIdOf(req));
     return true;
   }
 }

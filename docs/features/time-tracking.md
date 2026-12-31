@@ -64,7 +64,7 @@ A break cannot be entered by hand; it is recorded with a timer. Existing stopped
 **Changing entries:**
 
 - An edit keeps the entry's hourly wage. Changing the employee takes that employee's current wage.
-- Field users cannot edit approved entries. Office users can: the entry stays approved, its version goes up, and the history keeps the values before and after.
+- Editing or deleting an approved entry needs everyone's timesheets: field users, and office users with only their own time, cannot. After an edit the entry stays approved, its version goes up, and the history keeps the values before and after.
 - Paid entries cannot be edited. Only an administrator can delete one to correct it, and then add a replacement. A paid entry cannot be marked unpaid.
 - Deleted entries keep their history but leave the day and week totals and job costing. Job labour also excludes running timers and unpaid breaks. General and assessment time is not counted on any job.
 
@@ -74,7 +74,7 @@ A break cannot be entered by hand; it is recorded with a timer. Existing stopped
 - Confirming payroll records that the time was paid elsewhere, and approves it if needed.
 - Every edit, approval, payroll confirmation and deletion raises the version and is recorded in the audit log with the actor, time, and values before and after.
 
-Edits and reviews run as serializable transactions and edits name the version they change, so a worker's edit that races an approval either lands first (the approval then approves the edited entry and its audit entry shows it) or is refused (409 stale version, or 403 once approved). This is checked in `tests/integration/time-tracking.test.mjs` ("a worker's edit racing an approval"). Custom permissions are checked in `tests/integration/permissions.test.mjs`: approving needs everyone's timesheets, and own-timer users cannot enter or change time.
+Edits and reviews run as serializable transactions and edits name the version they change, so a worker's edit that races an approval either lands first (the approval then approves the edited entry and its audit entry shows it) or is refused (409 stale version, or 403 once approved). This is checked in `tests/integration/time-tracking.test.mjs` ("a worker's edit racing an approval"). Custom permissions are checked in `tests/integration/permissions.test.mjs`: approving needs everyone's timesheets, and own-timer users cannot enter or change time. `tests/integration/access-rules.test.mjs` checks who may change approved entries.
 
 ## Calendar totals
 

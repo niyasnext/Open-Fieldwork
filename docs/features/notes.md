@@ -71,7 +71,7 @@ These routes are for office users and administrators. Field users add notes with
   - **Own notes:** up to 100, pinned first (newest pin first), then newest first, without deleted ones.
   - **Linked notes:** each also has `source: {kind, id, number, title}`.
   - **Each note:** `{id, body, linked, pinnedAt, editedAt, editedBy, author, createdAt, ...}`.
-  - **Access:** viewing the record is enough, plus a notes level that reads the record's notes (see [permissions.md](permissions.md)); "jobs and visits only" is 403 outside jobs and leaves non-job linked notes out. An unknown or another company's record is 404, an unknown type 400, field users 403.
+  - **Access:** viewing the record is enough, plus a notes level that reads the record's notes (see [permissions.md](permissions.md)); "jobs and visits only" is 403 outside jobs and leaves non-job linked notes out. An unknown or another company's record is 404, an unknown type 400, field users 403. Without the client list, notes on a client outside one's assigned work are 404 on every route here.
 - **Add:** `POST /notes` takes `{entityType, entityId, body, linked?}`. It needs editing on the record's area (clients, requests, quotes, jobs or invoices), or "view and edit all" notes on a record whose notes the user reads. Audited as `note.created`.
 - **Change:** `PATCH /notes/:id` takes any of `{body, linked, pinned}` (empty is 400).
   - **Editing the text** records `editedAt` and `editedBy`; changing only the link or pin does not.
@@ -95,7 +95,7 @@ These routes are for office users and administrators. Field users add notes with
 
 **Data:** `NoteMention` (`companyId`, `noteId`, `userId`, `viaAdmins`, `mentionedById`, `createdAt`, `readAt`), one row per note and person (`@@unique([noteId, userId])`). Its note, the person and the one who mentioned them must be the same company's (company-scoped foreign keys to `Note`, through the unique `Note_companyId_id_key`, and to `User`); deleting the note removes its mentions. `readAt` cannot be more than a minute before `createdAt` (`NoteMention_read_check`).
 
-**Who can be mentioned:** the teammates who can read the record's notes: administrators, office users whose notes level reads that record kind ("jobs and visits only" reaches job notes only), and, on a job note, field users assigned to one of its visits. Deactivated users are left out.
+**Who can be mentioned:** the teammates who can read the record's notes: administrators, office users whose notes level reads that record kind ("jobs and visits only" reaches job notes only) and who can reach the client on a client note, and, on a job note, field users assigned to one of its visits. Deactivated users are left out.
 
 - `GET /notes/mentionable?entityType=&entityId=` lists them as `{id, name, role}`, leaving out the person asking (mentioning yourself never notifies anyone). Office users need to read the record's notes. Field users may ask only about their own jobs (another kind is 403, someone else's job 404).
 

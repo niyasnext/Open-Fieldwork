@@ -27,3 +27,28 @@ test('money values are removed from nested plain objects and arrays; other value
   assert.deepEqual(redactMoney([{ amountCents: 1, label: 'x' }]), [{ label: 'x' }]);
   assert.equal(redactMoney('text'), 'text');
 });
+
+test('a fixed deposit or installment is money; a percentage is not', () => {
+  assert.deepEqual(redactMoney({ depositKind: 'FIXED', depositValue: 5000, depositCents: 5000 }), {
+    depositKind: 'FIXED',
+  });
+  assert.deepEqual(redactMoney({ depositKind: 'PERCENT', depositValue: 2500, depositCents: 5000 }), {
+    depositKind: 'PERCENT',
+    depositValue: 2500,
+  });
+  assert.deepEqual(
+    redactMoney({
+      installments: [
+        { kind: 'FIXED', value: 5000, description: 'Start' },
+        { kind: 'PERCENT', value: 5000, description: 'End' },
+      ],
+    }),
+    {
+      installments: [
+        { kind: 'FIXED', description: 'Start' },
+        { kind: 'PERCENT', value: 5000, description: 'End' },
+      ],
+    },
+  );
+  assert.deepEqual(redactMoney({ kind: 'QUOTE', value: 'kept' }), { kind: 'QUOTE', value: 'kept' });
+});

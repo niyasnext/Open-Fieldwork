@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { accessibleJob, Actor, admin } from '../common/access';
 import { csvFile } from '../common/csv';
-import { nameAndAddressOnly } from '../common/permissions';
+import { viewsArea } from '../common/permissions';
 import { PrismaService, record } from '../common/prisma';
 import { id, parse } from '../common/validation';
 import { localDate, localMidnight } from '../time/time-policy';
@@ -489,12 +489,12 @@ export class ExpensesService {
       status: true,
       client: { select: { name: true } },
     } as const;
-    // A user with client access at NAME_ADDRESS records their own general expenses; no job is offered.
+    // With jobs off, expenses are general ones; no job is offered.
     const where: Prisma.JobWhereInput = {
       companyId: actor.companyId,
       status: 'ACTIVE',
       ...(actor.role === 'FIELD' ? { visits: { some: { assignments: { some: { userId: actor.id } } } } } : {}),
-      ...(nameAndAddressOnly(actor) ? { id: { in: [] } } : {}),
+      ...(viewsArea(actor, 'jobs') ? {} : { id: { in: [] } }),
       ...(input.q
         ? {
             OR: [

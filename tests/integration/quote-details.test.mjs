@@ -431,6 +431,17 @@ test('quote salesperson, client message, disclaimer and client view', async (t) 
         [approved.data.status, approved.data.totalCents, approved.data.clientView.showTotals],
         ['APPROVED', null, false],
       );
+      const changed = await newQuote({ ...shown, showTotals: false });
+      await ok('POST', `/quotes/${changed.id}/transition`, { action: 'send' });
+      const requested = await portal('POST', `/portal/quotes/${changed.id}/request-changes`, {
+        message: 'Smaller',
+        expectedSentAt: (await ok('GET', `/quotes/${changed.id}`)).sentAt,
+      });
+      assert.equal(requested.status, 201);
+      assert.deepEqual(
+        [requested.data.status, requested.data.totalCents, requested.data.clientView.showTotals],
+        ['CHANGES_REQUESTED', null, false],
+      );
       const full = await api('GET', `/quotes/${open.id}/pdf`),
         trimmed = await api('GET', `/quotes/${hidden.id}/pdf`);
       assert.deepEqual(
