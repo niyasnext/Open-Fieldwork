@@ -51,7 +51,7 @@ export const areas: { key: Area; label: string; note?: string }[] = [
   },
   { key: 'requests', label: 'Requests', note: 'Delete covers archiving requests.' },
   { key: 'quotes', label: 'Quotes', note: 'Delete covers archiving quotes.' },
-  { key: 'jobs', label: 'Jobs', note: 'Jobs have no separate delete action yet.' },
+  { key: 'jobs', label: 'Jobs', note: 'Delete covers deleting jobs that have no records yet.' },
   { key: 'invoices', label: 'Invoices', note: 'Delete covers voiding and closing as bad debt.' },
 ];
 export const levelLabels: Record<Level, string> = {
@@ -308,6 +308,10 @@ export function can(user: Person, requirement: Requirement) {
   if ('expenses' in requirement) return requirement.expenses === 'ALL' ? p.expenses === 'ALL' : p.expenses !== 'NONE';
   return p.timesheets === 'ALL';
 }
+
+/** Creating a request, quote, job or invoice: editing its area, and seeing prices for the ones that carry them. */
+export const canCreate = (user: Person, area: Exclude<Area, 'clients'>) =>
+  can(user, { area, level: 'EDIT' }) && (area === 'requests' || can(user, { switch: 'showPricing' }));
 
 /** Field users and office users limited to their own schedule see and act on their assigned work only. */
 export function ownSchedule(user: Person) {

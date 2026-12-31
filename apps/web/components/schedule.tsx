@@ -602,7 +602,7 @@ export function Schedule({ refresh, notify, user }: PageProps) {
                   <option value="">All reminder states</option>
                   <option value="INVOICED">Invoice created</option>
                   <option value="DISMISSED">Dismissed</option>
-                  <option value="CANCELED">Canceled</option>
+                  <option value="CANCELED">Cancelled</option>
                 </Select>
               )}
             </div>

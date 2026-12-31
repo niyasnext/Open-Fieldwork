@@ -1387,6 +1387,14 @@ fieldset.form-fields {
   align-items: center;
   gap: 18px;
 }
+/* A name or title without spaces breaks instead of widening the page; the minimum keeps ordinary words whole. */
+.detail-heading > :first-child {
+  min-width: min(200px, 100%);
+}
+.detail-heading > :first-child,
+.detail-identity > div:last-child {
+  overflow-wrap: anywhere;
+}
 .detail-subtitle {
   display: flex;
   align-items: center;
@@ -1414,6 +1422,9 @@ fieldset.form-fields {
   gap: 23px;
   min-width: 0;
 }
+.detail-sidebar {
+  overflow-wrap: break-word;
+}
 .contact-list {
   display: flex;
   flex-direction: column;
@@ -1424,6 +1435,10 @@ fieldset.form-fields {
   display: flex;
   gap: 11px;
   color: var(--muted);
+}
+.contact-list > div > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .contact-list small {
   font-size: 9px;
@@ -2065,6 +2080,11 @@ fieldset.form-fields {
   max-width: 240px;
   white-space: normal;
 }
+/* The invoices a payment was applied to can be a long list. */
+.payments-card td:nth-child(3) {
+  min-width: 170px;
+  white-space: normal;
+}
 .settings-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
@@ -2518,7 +2538,7 @@ fieldset.form-fields {
   }
   .detail-sidebar {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .detail-heading {
     flex-wrap: wrap;
@@ -2876,7 +2896,7 @@ fieldset.form-fields {
     gap: 18px;
   }
   .detail-sidebar {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .detail-identity {
     gap: 13px;
@@ -6546,7 +6566,7 @@ tr.excluded-line td strong {
 /* Assessment and visit reminders. */
 .appointment-rule-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 18px;
 }
 .appointment-rule-grid h3 {
@@ -6555,6 +6575,7 @@ tr.excluded-line td strong {
   margin: 4px 0 10px;
 }
 .appointment-rule {
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 12px 14px;
@@ -6631,9 +6652,6 @@ tr.excluded-line td strong {
   margin-bottom: 6px;
 }
 @media (max-width: 760px) {
-  .appointment-rule-grid {
-    grid-template-columns: 1fr;
-  }
   .appointment-plan li {
     grid-template-columns: 1fr;
   }
@@ -7381,6 +7399,8 @@ dialog.modal {
   color: var(--muted);
 }
 .custom-values dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-weight: 600;
   text-align: right;
@@ -8504,6 +8524,9 @@ dialog.modal {
   white-space: normal;
   min-width: 150px;
   max-width: 220px;
+}
+.info-note + .chemical-list {
+  margin-top: 16px;
 }
 .chemical-list td.wrap-cell,
 .card td.wrap-cell {

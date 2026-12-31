@@ -441,7 +441,7 @@ export class BatchService {
           if (!selected.length) throw new Error('Select at least one unbilled visit');
           if (selected.length > 52) throw new Error('Select at most 52 visits per job');
           if (selected.some((v) => v.status === 'CANCELLED' || v.invoiceVisit))
-            throw new Error('Canceled or already reserved visits cannot be invoiced');
+            throw new Error('Cancelled or already reserved visits cannot be invoiced');
           const rates = [...new Set(selected.map((v) => v.taxBps))].sort((a, b) => a - b);
           for (const rate of rates) {
             const subset = selected.filter((v) => v.taxBps === rate);

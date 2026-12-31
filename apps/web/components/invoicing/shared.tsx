@@ -9,8 +9,8 @@ export function InternalInvoicingNotice() {
     <p className="invoicing-notice">
       <ClipboardList size={17} />
       <span>
-        Internal reminders help your team prepare invoices. They do not send customer messages, issue invoices, or
-        collect payments.
+        Internal reminders help your team prepare invoices. They do not send client messages, issue invoices, or collect
+        payments.
       </span>
     </p>
   );
@@ -23,7 +23,7 @@ export function InvoicingStatus({ reminder }: { reminder: InvoicingReminder }) {
     OVERDUE: 'Overdue',
     INVOICED: 'Invoice created',
     DISMISSED: 'Dismissed',
-    CANCELED: 'Canceled',
+    CANCELED: 'Cancelled',
     OPEN: 'Open',
   };
   return (

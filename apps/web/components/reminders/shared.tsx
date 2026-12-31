@@ -21,7 +21,7 @@ export function LocalCaptureNotice({
           ? 'Email is not set up yet. Messages wait until it is.'
           : relay
             ? 'Messages are sent to clients through the company email relay.'
-            : 'Messages are captured in the local test mailbox only. They are not delivered to customers.'}
+            : 'Messages are captured in the local test mailbox only. They are not delivered to clients.'}
       </span>
     </p>
   );

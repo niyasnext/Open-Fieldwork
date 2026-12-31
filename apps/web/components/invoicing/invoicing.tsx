@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, Plus, RefreshCw, Settings2 } from 'lucide-react';
 import { useDebouncedValue, useResource } from '@/lib/hooks';
+import { can } from '@/lib/permissions';
 import { dateLabel } from '@/lib/time-presentation';
 import { invoicingCoverage } from '@/lib/invoicing-presentation';
 import type { InvoicingPage, InvoicingReminder, InvoicingSettings } from '@/lib/invoicing-types';
@@ -103,10 +104,12 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
               Default assignee
             </Button>
           )}
-          <Button type="button" onClick={() => setDialog('new')}>
-            <Plus size={15} />
-            Add reminder
-          </Button>
+          {can(user, { area: 'jobs', level: 'EDIT' }) && (
+            <Button type="button" onClick={() => setDialog('new')}>
+              <Plus size={15} />
+              Add reminder
+            </Button>
+          )}
         </div>
       </div>
       <InternalInvoicingNotice />
@@ -160,7 +163,7 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
               <option value="OPEN">Open</option>
               <option value="INVOICED">Invoice created</option>
               <option value="DISMISSED">Dismissed</option>
-              <option value="CANCELED">Canceled</option>
+              <option value="CANCELED">Cancelled</option>
             </Select>
             <Select
               aria-label="Reminder due status"

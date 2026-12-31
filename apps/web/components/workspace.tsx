@@ -44,7 +44,7 @@ import {
 import { regionalFormat } from '@/lib/company-settings';
 import { storedToast, toastKey, toastRecord } from '@/lib/toast';
 import { can, nameAndAddressOnly, onMenu } from '@/lib/permissions';
-import { Button, ErrorMessage, Field, Form, Loading, Modal, Toast, value } from './ui';
+import { Button, Empty, ErrorMessage, Field, Form, Loading, Modal, Toast, value } from './ui';
 import {
   clearOfflineData,
   ConnectionLabel,
@@ -458,6 +458,19 @@ export function Workspace() {
               <PipelinePage {...props} />
             ) : page === 'account' ? (
               <AccountSecurity {...props} />
+            ) : ['pipeline', 'chemicals'].includes(page) ||
+              (['team', 'settings', 'audit'].includes(page) && user.role !== 'ADMIN') ? (
+              <section className="card">
+                <Empty
+                  title="You do not have access to this page"
+                  text="Ask an administrator of your company if you need it."
+                  action={
+                    <Link href="/" className="button primary">
+                      Back to overview
+                    </Link>
+                  }
+                />
+              </section>
             ) : meta ? (
               <Administration {...props} page={page} />
             ) : (

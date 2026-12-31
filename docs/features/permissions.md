@@ -124,6 +124,7 @@ The auth guard reads the user row on every request. Route requirements (`@Requir
   - **Deleting:** "view, edit and delete all"; "as their record permissions" where the record can be edited; otherwise authors on their own notes where they may change them.
   - **Refusal:** 403 "Notes permission required".
 - **Menu (web):** areas switched off leave the side navigation; their pages stay reachable from links and records (the menu is not a permission). For clients the menu is the client list; see "Clients of assigned work".
+- **Buttons (web):** adding and editing is offered only where the user's level allows it: new requests, quotes, jobs and invoices (`canCreate` in `lib/permissions.ts`; the last three also need Show pricing), clients, properties, contacts and invoicing reminders. Team, Settings and Activity log opened by address say that the user has no access to the page.
 
 ## Areas that are off
 

@@ -359,7 +359,7 @@ function ReminderActionDialog({
       <p className="reminder-notice">
         {action.type === 'pause'
           ? resume
-            ? 'Resume future eligible reminders for this send. Past times, individually canceled reminders, and previously captured reminders will not be replayed.'
+            ? 'Resume future eligible reminders for this send. Past times, individually cancelled reminders, and previously captured reminders will not be replayed.'
             : `Pause unsent reminders for this send. An attempt already authorized for ${mailCapture()} may still finish.`
           : action.type === 'cancel'
             ? 'Cancel this reminder permanently for this send. Changing company rules or resuming reminders will not restore it. An authorized attempt cannot be recalled.'
@@ -391,7 +391,7 @@ function ReminderActionDialog({
                 version: action.occurrence.version,
                 reason: value(data, 'reason'),
               });
-              onSaved('This reminder was canceled.');
+              onSaved('This reminder was cancelled.');
             } else if (action.type === 'send') {
               await save(`reminders/${action.occurrence.id}/send`, {
                 version: action.occurrence.version,

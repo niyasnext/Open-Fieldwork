@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   CalendarDays,
@@ -436,6 +436,36 @@ function OpportunityPanel({
     }
   };
   const data = brief.data;
+  const panel = useRef<HTMLElement>(null),
+    closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    closeButton.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    };
+  }, []);
+  // The keys of a modal dialog: Tab stays in the panel, and Escape closes it unless the field in use holds text.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (event.defaultPrevented || !panel.current || target.closest('dialog')) return;
+      if (event.key === 'Escape') {
+        const typing = target.matches('textarea, input:not([type="checkbox"])') && (target as HTMLInputElement).value;
+        if (!typing) onClose();
+      }
+      if (event.key !== 'Tab') return;
+      const controls = [
+        ...panel.current.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea'),
+      ].filter((control) => !control.matches(':disabled') && control.getClientRects().length > 0);
+      const [leaving, entering] = event.shiftKey ? [controls[0], controls.at(-1)] : [controls.at(-1), controls[0]];
+      if (target !== leaving && panel.current.contains(target)) return;
+      event.preventDefault();
+      entering?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  });
   return (
     <div
       className="side-panel-backdrop"
@@ -443,7 +473,13 @@ function OpportunityPanel({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <aside className="side-panel" role="dialog" aria-modal="true" aria-label={`Opportunity: ${card.title}`}>
+      <aside
+        ref={panel}
+        className="side-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Opportunity: ${card.title}`}
+      >
         <header>
           <div>
             <small>
@@ -451,7 +487,13 @@ function OpportunityPanel({
             </small>
             <h2>{card.title}</h2>
           </div>
-          <button type="button" className="icon-button" aria-label="Close opportunity" onClick={onClose}>
+          <button
+            ref={closeButton}
+            type="button"
+            className="icon-button"
+            aria-label="Close opportunity"
+            onClick={onClose}
+          >
             <X size={18} />
           </button>
         </header>

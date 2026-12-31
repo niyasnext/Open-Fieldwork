@@ -370,7 +370,7 @@ export function BatchReviewDialog({
                       <h3>Visits for job #{jobNumbers.get(selection.jobId)}</h3>
                       <p className="invoicing-help">
                         Select completed visits to include. Selecting an unfinished visit explicitly completes and bills
-                        it only if the entire batch succeeds. Reserved or canceled visits cannot be selected.
+                        it only if the entire batch succeeds. Reserved or cancelled visits cannot be selected.
                       </p>
                       {visits.length ? (
                         visits.map((visit) => {
@@ -402,7 +402,7 @@ export function BatchReviewDialog({
                                     {visit.reserved
                                       ? 'Already reserved by an invoice'
                                       : visit.status === 'CANCELLED'
-                                        ? 'Canceled visit'
+                                        ? 'Cancelled visit'
                                         : `${time(visit.startAt)} – ${time(visit.endAt)}`}
                                   </small>
                                 </span>

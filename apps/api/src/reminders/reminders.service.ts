@@ -463,7 +463,7 @@ export class RemindersService {
       });
       if (!row) throw new NotFoundException('Reminder not found');
       if (row.version !== input.version || row.userCanceled)
-        throw new ConflictException('Reminder changed or already canceled');
+        throw new ConflictException('Reminder changed or already cancelled');
       if (!(await cancelReminderOccurrence(tx, row, 'USER_CANCELED', now, true)))
         throw new ConflictException('Authorized in-flight or captured message cannot be recalled');
       await record(tx, actor, 'reminder.canceled', 'reminderOccurrence', row.id, { reason: input.reason });

@@ -40,6 +40,7 @@ test('archive copy explains the consequences and what happens to deposits', () =
 test('quote actions confirm with specific messages; other actions keep the generic one', () => {
   assert.equal(states.quoteActionNotice('Archive quote'), 'Quote archived.');
   assert.equal(states.quoteActionNotice('Mark as sent'), 'Quote marked as sent.');
+  assert.equal(states.quoteActionNotice('Convert to job'), 'Job created.');
   assert.equal(states.quoteActionNotice('Complete job'), null);
 });
 

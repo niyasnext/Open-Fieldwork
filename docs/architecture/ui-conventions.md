@@ -55,6 +55,15 @@ Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dat
 
 - Every control has a label, icon-only buttons have an `aria-label`, and everything works with the keyboard.
 - State is never shown by color alone; badges also carry a word.
+- A side panel over the page works like a dialog: it takes the focus, Tab stays in it, Escape closes it, and the focus
+  goes back to what opened it.
+
+## Permissions and words
+
+- Offer a button only when `can()` or `canCreate()` in `lib/permissions.ts` allows it. The API decides in any case; a
+  person should not fill in a form that will be refused.
+- Write "client" for the people the company works for, and "cancelled" in texts people read.
+- Say what happened after an action ("Draft invoice created."), not that it "completed".
 
 ## Structure
 

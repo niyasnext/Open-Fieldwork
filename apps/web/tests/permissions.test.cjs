@@ -429,3 +429,14 @@ test('"client name and address only" turns the rest off, and the dialog cannot t
     [true, false, false, false, false, 'Client name and address only'],
   );
 });
+
+test('new records are offered to people who may edit their area, and see prices where the record has them', () => {
+  const office = (permissions) => ({ role: 'OFFICE', permissions });
+  const offered = (user) =>
+    ['requests', 'quotes', 'jobs', 'invoices'].filter((area) => permissions.canCreate(user, area));
+  assert.deepEqual(offered({ role: 'ADMIN' }), ['requests', 'quotes', 'jobs', 'invoices']);
+  assert.deepEqual(offered(office({ ...viewer, quotes: 'EDIT' })), ['quotes']);
+  assert.deepEqual(offered(office({ ...manager, showPricing: false })), ['requests']);
+  assert.deepEqual(offered(office(viewer)), []);
+  assert.deepEqual(offered({ role: 'FIELD' }), []);
+});
