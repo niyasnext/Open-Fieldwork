@@ -13,7 +13,8 @@ import {
   type QuoteTemplate,
   type TemplateLine,
 } from '@/lib/quote-templates';
-import { Button, Empty, ErrorMessage, Field, Form, Loading, Modal, Select, value } from './ui';
+import { lineCents } from '@/lib/quote-options';
+import { Button, Empty, ErrorMessage, Field, Form, Loading, Modal, NumberInput, Select, value } from './ui';
 
 /** The templates drawer on the quotes list. Administrators create, edit and delete; others look. */
 export function QuoteTemplatesDialog({
@@ -205,24 +206,22 @@ function TemplateEditor({
                   onChange={(event) => update(index, { name: event.target.value })}
                   placeholder="Service or product name"
                 />
-                <input
+                <NumberInput
                   aria-label={`Template line ${index + 1} quantity`}
-                  type="number"
                   min="0.001"
                   step="0.001"
                   required
                   value={line.quantity}
-                  onChange={(event) => update(index, { quantity: Number(event.target.value) })}
+                  onChange={(number) => update(index, { quantity: number })}
                 />
-                <input
+                <NumberInput
                   aria-label={`Template line ${index + 1} unit price`}
-                  type="number"
                   step="0.01"
                   required
                   value={line.unitPriceCents / 100}
-                  onChange={(event) => update(index, { unitPriceCents: Math.round(Number(event.target.value) * 100) })}
+                  onChange={(number) => update(index, { unitPriceCents: Math.round(number * 100) })}
                 />
-                <strong>{money(Math.round(line.quantity * line.unitPriceCents))}</strong>
+                <strong>{money(lineCents(line.quantity, line.unitPriceCents))}</strong>
                 <button
                   type="button"
                   className="icon-button"

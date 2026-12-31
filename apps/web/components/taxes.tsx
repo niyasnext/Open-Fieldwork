@@ -4,7 +4,20 @@ import { Archive, Plus, Star } from 'lucide-react';
 import { save } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { CUSTOM, percent, taxLabel, type Tax } from '@/lib/taxes';
-import { Badge, Button, Empty, ErrorMessage, Field, Form, Loading, Modal, SectionTitle, Select, value } from './ui';
+import {
+  Badge,
+  Button,
+  Empty,
+  ErrorMessage,
+  Field,
+  Form,
+  Loading,
+  Modal,
+  NumberInput,
+  SectionTitle,
+  Select,
+  value,
+} from './ui';
 
 type TaxList = { defaultTaxId: string | null; companyRateBps: number; items: Tax[] };
 
@@ -49,14 +62,13 @@ export function TaxField({
           <option value={CUSTOM}>Custom rate…</option>
         </Select>
         {choice === CUSTOM && (
-          <input
+          <NumberInput
             aria-label="Custom tax rate (%)"
-            type="number"
             min="0"
             max="100"
             step="0.01"
             value={customPercent}
-            onChange={(event) => onCustomPercent(Number(event.target.value))}
+            onChange={onCustomPercent}
           />
         )}
       </div>

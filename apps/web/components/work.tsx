@@ -47,6 +47,7 @@ import {
   Form,
   Loading,
   Modal,
+  NumberInput,
   SearchField,
   SectionTitle,
   Select,
@@ -86,6 +87,7 @@ import {
   discountLineNote,
   hasOptionalItems,
   includedPreviewCents,
+  lineCents,
   optionalSummary,
   quoteLineLabel,
   quoteLinePayload,
@@ -687,27 +689,23 @@ export function WorkCreator({
                         value={item.name}
                         onChange={(event) => updateItem(index, { name: event.target.value })}
                       />
-                      <input
+                      <NumberInput
                         aria-label={`Line ${index + 1} quantity`}
-                        type="number"
-                        min="0.01"
-                        step="0.01"
+                        min="0.001"
+                        step="0.001"
                         required
                         value={item.quantity}
-                        onChange={(event) => updateItem(index, { quantity: Number(event.target.value) })}
+                        onChange={(number) => updateItem(index, { quantity: number })}
                       />
-                      <input
+                      <NumberInput
                         aria-label={`Line ${index + 1} unit price`}
-                        type="number"
                         step="0.01"
                         required
                         value={item.unitPriceCents / 100}
-                        onChange={(event) =>
-                          updateItem(index, { unitPriceCents: Math.round(Number(event.target.value) * 100) })
-                        }
+                        onChange={(number) => updateItem(index, { unitPriceCents: Math.round(number * 100) })}
                       />
                       <strong className={quoteLineState(item) === 'excluded' ? 'excluded' : undefined}>
-                        {money(Math.round(item.quantity * item.unitPriceCents))}
+                        {money(lineCents(item.quantity, item.unitPriceCents))}
                       </strong>
                       <button
                         type="button"
@@ -812,14 +810,13 @@ export function WorkCreator({
                   }
                 >
                   <div className="discount-input">
-                    <input
-                      type="number"
+                    <NumberInput
                       aria-label="Discount"
                       value={discount}
                       min="0"
                       max={discountKind === 'PERCENT' ? 100 : subtotal / 100}
                       step="0.01"
-                      onChange={(event) => setDiscount(Number(event.target.value))}
+                      onChange={setDiscount}
                     />
                     <Select
                       aria-label="Discount type"

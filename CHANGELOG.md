@@ -53,6 +53,11 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   the server waits a moment and tries again.
 - The schedule shows every visit, assessment, task and event of a busy week or month. Before, it left out everything
   after the first 500 visits without saying so.
+- Prices, quantities, discounts and tax rates in quotes, jobs, invoices, templates and visit prices keep exactly what
+  you type, so a discount line such as -20.05 can be typed key by key and not only pasted.
+- Quantities in quotes, jobs and invoices take three decimals (such as 1.125) everywhere, as templates and visit
+  prices already did, so a document with such a quantity can be edited again.
+- A price or quantity you clear is asked for before saving; it no longer turns into 0 unnoticed.
 - Moving or renaming a task or event through the API keeps its instructions or details when they are not sent.
 - Changing an older monthly series that started on the 31st keeps its visits on the last day of each month instead of
   skipping the shorter months.
