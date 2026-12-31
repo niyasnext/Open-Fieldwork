@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, CloudOff, History, Mail, Save } from 'lucide-react';
-import { date, save, time, type User } from '@/lib/api';
+import { api, date, save, time, type User } from '@/lib/api';
 import { checklistDraft, checklistVersion } from '@/lib/sync-queue';
 import { useSync } from '../sync-queue';
 import { useResource } from '@/lib/hooks';
@@ -121,6 +121,8 @@ function ChecklistResponseForm({
     () =>
       (checklistDraft(sync.queue, initial.id)?.answers as ChecklistInstance['answers'] | undefined) ?? initial.answers,
   );
+  // Whether the form holds answers saved on this device, rather than the saved response of the server.
+  const [ownAnswers, setOwnAnswers] = useState(() => !!checklistDraft(sync.queue, initial.id));
   const waiting = sync.queue.filter(
     (item) => item.kind === 'checklist.save' && item.instanceId === initial.id && item.state !== 'failed',
   ).length;
@@ -142,18 +144,30 @@ function ChecklistResponseForm({
   useEffect(() => {
     onSaving(busy);
   }, [busy, onSaving]);
-  // Once this device's saves have synced, the latest saved response (and its version) is loaded, unless there are edits.
+  // Once this device's saves have synced or were refused, the latest saved response (and its version) is loaded, unless
+  // there are edits.
   const hadWaiting = useRef(waiting);
   useEffect(() => {
-    if (hadWaiting.current && !waiting && !failed && !dirty) onReload();
+    if (hadWaiting.current && !waiting && !dirty) onReload();
     hadWaiting.current = waiting;
-  }, [waiting, failed, dirty, onReload]);
-  function review() {
+  }, [waiting, dirty, onReload]);
+  /** Puts this person's answers in the form, on top of the latest saved version so that they can be saved. */
+  async function review() {
     if (!failed) return;
-    setAnswers(failed.answers as ChecklistInstance['answers']);
+    setBusy(true);
+    setError('');
+    try {
+      setInstance(await api<ChecklistInstance>(`checklist-instances/${encodeURIComponent(instance.id)}`));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Cannot load the latest saved responses.');
+      return;
+    } finally {
+      setBusy(false);
+    }
+    if (!ownAnswers) setAnswers(failed.answers as ChecklistInstance['answers']);
+    setOwnAnswers(true);
     setDirty(true);
     setSavedMessage('');
-    setError('');
     for (const item of sync.queue.filter(
       (row) => row.kind === 'checklist.save' && row.instanceId === instance.id && row.state === 'failed',
     ))
@@ -192,10 +206,14 @@ function ChecklistResponseForm({
         <div className="checklist-notice failed" role="alert">
           <p>
             {failed.item.error?.startsWith('Checklist changed')
-              ? 'Answers you saved on this device could not sync because someone else saved this checklist meanwhile. Their answers are shown below; Review my answers puts yours back in the form so you can combine them before saving.'
+              ? `Answers you saved on this device could not sync because someone else saved this checklist meanwhile. ${
+                  ownAnswers
+                    ? 'Yours are still in the form; Review my answers lets you save them. Theirs stay in Saved history.'
+                    : 'Their answers are shown below; Review my answers puts yours back in the form so you can combine them before saving.'
+                }`
               : `Answers you saved on this device could not sync: ${failed.item.error || 'the server refused them'}.`}
           </p>
-          <Button type="button" variant="secondary" onClick={review}>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => void review()}>
             Review my answers
           </Button>
         </div>
@@ -229,6 +247,7 @@ function ChecklistResponseForm({
             });
             if (result.queued) {
               setDirty(false);
+              setOwnAnswers(true);
               setSavedMessage('Saved on this device. Your answers sync when you are back online.');
               onSaved('Checklist answers saved on this device. They will sync when you are back online.');
             } else {

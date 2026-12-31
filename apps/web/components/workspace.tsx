@@ -161,7 +161,8 @@ export function Workspace() {
   const [drawer, setDrawer] = useState(false);
   const [toast, setToast] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [signingOut, setSigningOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false),
+    [signOutError, setSignOutError] = useState('');
   const path = pathname.split('/').filter(Boolean);
   const page = path[0] || '';
   const id = path[1];
@@ -187,6 +188,7 @@ export function Workspace() {
     } catch {}
   }, []);
   const closeDrawer = useCallback(() => setDrawer(false), []);
+  const askToSignIn = useCallback(() => setUser(null), []);
   const loadUser = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -269,23 +271,33 @@ export function Workspace() {
   const props = { refresh, notify, user };
   // Signing out discards changes that have not synced, so it asks first; offline data leaves the device.
   async function logout(discard = false) {
+    setSignOutError('');
     if (!discard && unsyncedCount(user!.id)) {
       setSigningOut(true);
       return;
     }
     try {
       await save('auth/logout');
-      await discardUnsynced(user!.id);
-      await clearOfflineData();
-      setSigningOut(false);
-      setUser(null);
-      router.push('/');
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Unable to sign out.');
+      // A session that has already ended leaves only this device to clear.
+      if (!(error instanceof ApiError && error.status === 401)) {
+        const message =
+          error instanceof ApiError
+            ? error.message
+            : 'You are still signed in: signing out needs a connection. Try again when you are back online.';
+        if (discard) setSignOutError(message);
+        else setToast(message);
+        return;
+      }
     }
+    await discardUnsynced(user!.id);
+    await clearOfflineData();
+    setSigningOut(false);
+    setUser(null);
+    router.push('/');
   }
   return (
-    <SyncProvider userId={user.id} onSynced={notify}>
+    <SyncProvider userId={user.id} onSynced={notify} onSignIn={askToSignIn}>
       <div className="app-shell">
         <a className="skip-link" href="#main-content">
           Skip to content
@@ -474,6 +486,7 @@ export function Workspace() {
               {unsyncedCount(user.id) === 1 ? '1 change that has' : `${unsyncedCount(user.id)} changes that have`} not
               synced. Stay signed in until you are back online to keep them.
             </p>
+            {signOutError && <ErrorMessage message={signOutError} />}
             <footer className="form-footer">
               <Button variant="secondary" onClick={() => setSigningOut(false)}>
                 Stay signed in

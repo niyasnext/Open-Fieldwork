@@ -1,5 +1,5 @@
 // (Location timers and notes created while offline): changes made without a connection wait on this device in order and sync when it returns.
-// Pure helpers; the browser storage and network live in components/sync-queue.tsx.
+// Pure helpers; the browser storage and network live in lib/sync-store.ts.
 
 export type SyncKind =
   'timer.start' | 'timer.stop' | 'note.create' | 'file.upload' | 'checklist.asset' | 'checklist.save';

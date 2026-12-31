@@ -49,8 +49,3 @@ export async function dropFile(key: string) {
     await run('readwrite', (store) => store.delete(key));
   } catch {}
 }
-export async function clearFiles() {
-  try {
-    await run('readwrite', (store) => store.clear());
-  } catch {}
-}

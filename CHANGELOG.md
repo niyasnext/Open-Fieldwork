@@ -30,6 +30,17 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - When two people edit the same client, property, request, quote, job or draft invoice, the second one is told that the
   record changed, instead of undoing the first person's work without a word. Company settings save only what you changed.
 - The company's email, phone and address can be cleared in the settings.
+- A note, photo or answer saved while an earlier change is still being sent is no longer lost when you move to another
+  page.
+- When your session ends, changes made on your device stay in order and wait. The app asks you to sign in and then
+  sends them, instead of marking each one as "Unauthorized".
+- Changes that wait on a shared device are only sent when the person who made them is signed in.
+- Signing out on a shared device keeps the photos and files that other people still have waiting there.
+- Signing out works when your session has already ended, and says so when it needs a connection.
+- A checklist that someone else changed while you were offline can be saved after you review your answers.
+- The app keeps working online when the browser's storage is full, and says when a change cannot be kept on the
+  device.
+- When the server is away for a moment, for example during an upgrade, pages you opened before still open.
 
 ## [0.2.0] - 2026-12-31
 

@@ -58,6 +58,14 @@ const unreachable = (response) =>
   [502, 503, 504].includes(response.status) ||
   (response.status === 500 && !(response.headers.get('content-type') || '').includes('application/json'));
 
+// A browser without room for the copy must still get the server's answer.
+async function keep(name, response, ...addresses) {
+  try {
+    const cache = await caches.open(name);
+    for (const address of addresses) await cache.put(address, response.clone());
+  } catch {}
+}
+
 async function networkFirst(request, name) {
   let response;
   try {
@@ -72,27 +80,22 @@ async function networkFirst(request, name) {
     void report('offline');
     return (await caches.match(request)) || response;
   }
-  if (response.ok) {
-    const cache = await caches.open(name);
-    await cache.put(request, response.clone());
-  }
+  if (response.ok) await keep(name, response, request);
   void report('online');
   return response;
 }
 
 // Every page is the same app, so any kept page can open any address while offline.
 async function page(request) {
+  let response;
   try {
-    const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(SHELL);
-      await cache.put(request, response.clone());
-      await cache.put('/__app', response.clone());
-    }
+    response = await fetch(request);
+  } catch {}
+  if (response && ![502, 503, 504].includes(response.status)) {
+    if (response.ok) await keep(SHELL, response, request, '/__app');
     void report('online');
     return response;
-  } catch (error) {
-    void report('offline');
-    return (await caches.match(request)) || (await caches.match('/__app')) || Response.error();
   }
+  void report('offline');
+  return (await caches.match(request)) || (await caches.match('/__app')) || response || Response.error();
 }
