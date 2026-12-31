@@ -236,6 +236,8 @@ export function greeting(now = new Date()) {
   const hour = Number(companyDateTimeInput(now).slice(11, 13));
   return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 }
+/** An amount as the start value of a field: "180", but "194.40" and never "194.4". */
+export const amountField = (cents: number) => (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100));
 export const money = (cents: number | undefined | null, currency = activeCurrency) =>
   !pricingVisible && (cents === undefined || cents === null || Number.isNaN(cents))
     ? '—'

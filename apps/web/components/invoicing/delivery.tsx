@@ -363,7 +363,7 @@ function DeliveryReview({
   return (
     <Modal
       title={title || (input.method === 'EMAIL' ? 'Review email delivery' : 'Review print delivery')}
-      subtitle="Every outcome below is calculated by the server for this exact selection."
+      subtitle="What will happen to each of the invoices you chose."
       onClose={() => {
         if (!saving) onClose();
       }}

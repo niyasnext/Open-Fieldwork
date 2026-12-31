@@ -34,7 +34,7 @@ export function ManualInvoicingDialog({
   return (
     <Modal
       title="Add internal invoicing reminder"
-      subtitle="A staff prompt with explicit service coverage."
+      subtitle="Reminds your team to prepare an invoice for work you choose."
       onClose={onClose}
     >
       <InternalInvoicingNotice />

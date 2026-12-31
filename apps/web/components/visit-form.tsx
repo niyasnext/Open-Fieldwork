@@ -127,11 +127,7 @@ export function VisitForm({
   const jobs = useResource<Work[]>(jobId ? null : 'jobs');
   const multiple = !recurring && kind !== 'UNSCHEDULED';
   return (
-    <Modal
-      title="Schedule a visit"
-      subtitle={`Make a plan. All dates and times are in ${getTimeZone()}.`}
-      onClose={onClose}
-    >
+    <Modal title="Schedule a visit" subtitle={`All dates and times are in ${getTimeZone()}.`} onClose={onClose}>
       <Form
         submitLabel={
           recurring

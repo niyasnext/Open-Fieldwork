@@ -122,11 +122,11 @@ export function ExpenseEditor({
           </div>
           <p className="expense-notice">
             {expense?.costBasis === 'UNKNOWN'
-              ? 'Historical cost basis is unknown and remains unchanged. The amount is not reinterpreted as a tax-inclusive or tax-exclusive total.'
-              : 'Cost recorded as entered. The complete amount is included. Tax inclusion or exclusion is not inferred.'}
+              ? 'It is not known whether this older amount includes tax. That stays as it is.'
+              : 'The whole amount counts as cost.'}
           </p>
           <div className="expense-job-choice">
-            <Field label="Search eligible jobs">
+            <Field label="Find a job">
               <input
                 value={jobSearch}
                 onChange={(event) => setJobSearch(event.target.value)}

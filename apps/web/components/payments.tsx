@@ -121,7 +121,9 @@ export function Payments({ refresh }: PageProps) {
           {ledger.totals.voidedCents ? ` · ${money(ledger.totals.voidedCents)} voided` : ''}
           {ledger.totals.refundedCents ? ` · ${money(ledger.totals.refundedCents)} refunded` : ''}
           {ledger.totals.pendingCents ? ` · ${money(ledger.totals.pendingCents)} pending online` : ''}
-          {ledger.totals.reviewCents ? ` · ${money(ledger.totals.reviewCents)} taken online, waiting for review` : ''}.
+          {ledger.totals.reviewCents
+            ? ` · ${money(ledger.totals.reviewCents)} taken online, waiting for review`
+            : ''}.{' '}
           <span className="muted" title={`Dates are in ${ledger.timeZone}.`}>
             Online payments count once the payment provider confirms them.
           </span>

@@ -1,7 +1,7 @@
 // The screens of daily work: lists on a phone, filters, the actions of a record, Reports and Home.
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { admin, api, signIn } from './helpers/app.mjs';
+import { addFieldWorker, admin, api, signIn } from './helpers/app.mjs';
 
 const word = () => randomUUID().slice(0, 8);
 
@@ -101,4 +101,36 @@ test('Home starts with the visits of today and says what happened in plain words
   await expect(page.getByText('Signed in')).toHaveCount(0);
   await page.goto('/audit');
   await expect(page.getByText('Signed in').first()).toBeVisible();
+});
+
+test('in a long form on a phone the buttons and an error stay on the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page, admin);
+  const worker = await addFieldWorker(page.context(), `Robin ${word()}`);
+  const client = await api(page.context(), 'POST', '/clients', { firstName: 'Mina', lastName: word() });
+  const job = await api(page.context(), 'POST', '/jobs', {
+    clientId: client.id,
+    title: `Hedge ${word()}`,
+    lineItems: [{ name: 'Trimming', quantity: 1, unitPriceCents: 9000 }],
+  });
+  const times = { startAt: '2040-06-04T09:00:00Z', endAt: '2040-06-04T11:00:00Z' };
+  await api(page.context(), 'POST', `/jobs/${job.id}/visits`, { ...times, assignedUserIds: [worker.id] });
+  await page.goto(`/jobs/${job.id}`);
+  await page.getByRole('button', { name: 'Schedule visit' }).first().click();
+  const form = page.getByRole('dialog');
+  const save = form.getByRole('button', { name: 'Schedule visit' });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await form.getByLabel('Start *').fill('2040-06-04T09:00');
+  await form.getByLabel('End *').fill('2040-06-04T11:00');
+  await form.getByRole('checkbox', { name: new RegExp(`^${worker.name}`) }).check();
+  await save.click();
+  const problem = form.getByRole('alert').filter({ hasText: 'already scheduled at this time' });
+  await expect(problem).toBeVisible();
+  // Not behind the buttons, also after the note about working hours has loaded above it.
+  await expect
+    .poll(async () => {
+      const [text, button] = await Promise.all([problem.boundingBox(), save.boundingBox()]);
+      return text.y > 0 && text.y + text.height <= button.y;
+    })
+    .toBe(true);
 });

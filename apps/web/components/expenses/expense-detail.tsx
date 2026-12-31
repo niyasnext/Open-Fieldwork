@@ -36,9 +36,9 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
     <div className="expense-workspace">
       <div className="detail-heading">
         <div>
-          <div className="eyebrow">{expense.source === 'ADJUSTMENT' ? 'LINKED ADJUSTMENT' : 'EXPENSE RECORD'}</div>
           <h1>{expense.name || 'Historical expense'}</h1>
           <div className="detail-subtitle">
+            <span>{expense.source === 'ADJUSTMENT' ? 'Adjustment' : 'Expense'}</span>
             <ExpenseStatus expense={expense} />
             <span>{dateLabel(expense.expenseDate, { year: 'numeric' })}</span>
           </div>
@@ -76,8 +76,8 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
       )}
       {expense.reimbursementStatus === 'PAID' && (
         <p className="expense-notice">
-          This expense was marked reimbursed on {date(expense.paidAt)}. Its fields and receipts are immutable. An
-          administrator can add a separate adjustment without changing the payment record.
+          This expense was marked reimbursed on {date(expense.paidAt)}. It can no longer be changed; an administrator
+          can add an adjustment.
         </p>
       )}
       {expense.originalExpenseId && (
@@ -100,7 +100,7 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
             <p className="expense-help">
               {expense.costBasis === 'UNKNOWN'
                 ? 'This historical amount has no documented tax basis. It has not been reinterpreted.'
-                : 'The complete entered amount is recorded as cost. Tax inclusion or exclusion is not assumed.'}
+                : 'The whole amount counts as cost. Whether it includes tax is not recorded.'}
             </p>
             <dl className="expense-facts">
               <div>
@@ -181,7 +181,6 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
               <Wallet size={24} />
             </span>
             <h2>Employee reimbursement</h2>
-            <ExpenseStatus expense={expense} />
             {expense.reimbursableTo ? (
               <>
                 <strong>{expense.reimbursableTo.name}</strong>
@@ -190,9 +189,7 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
             ) : (
               <p>No employee reimbursement is attached to this expense.</p>
             )}
-            <p>
-              Reimbursement records payment made outside Open Fieldwork. It adds no extra cost and transfers no funds.
-            </p>
+            <p>You pay the person yourself and record it here. It adds no extra cost.</p>
             {user.role === 'ADMIN' && expense.reimbursementStatus === 'PENDING' && !expense.deletedAt && (
               <Button disabled={uploading} onClick={() => setDialog('payroll')}>
                 Record reimbursement

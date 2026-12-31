@@ -610,8 +610,13 @@ export function CancelButton({ onCancel, disabled }: { onCancel: () => void; dis
 }
 
 export function ErrorMessage({ message, retry }: { message: string; retry?: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  // The buttons of a long dialog stay in view, so its error may be far from what the person sees.
+  useEffect(() => {
+    if (box.current?.closest('dialog')) box.current.scrollIntoView({ block: 'nearest' });
+  }, [message]);
   return (
-    <div className="error-box" role="alert">
+    <div className="error-box" role="alert" ref={box}>
       <AlertCircle size={18} />
       <div>
         {message}

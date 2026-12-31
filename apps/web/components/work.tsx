@@ -22,6 +22,7 @@ import {
 import {
   date,
   humanize,
+  amountField,
   money,
   save,
   localInputToIso,
@@ -395,7 +396,8 @@ export function WorkTable({
                 <Link className="record-link" href={`/${kind}/${record.id}`}>
                   <strong>{record.title}</strong>
                   <small>
-                    {humanize(singular[kind])} #{record.number || record.id.slice(0, 7)}
+                    {humanize(singular[kind])}
+                    {record.number ? ` #${record.number}` : ''}
                   </small>
                 </Link>
               </td>
@@ -492,12 +494,7 @@ export function WorkCreator({
     setItems((previous) => previous.map((item, i) => (i === index ? { ...item, ...next } : item)));
   }
   return (
-    <Modal
-      title={`New ${singular[kind]}`}
-      subtitle="A few details now. A smoother workday ahead."
-      onClose={onClose}
-      wide={kind !== 'requests'}
-    >
+    <Modal title={`New ${singular[kind]}`} onClose={onClose} wide={kind !== 'requests'}>
       {clients.loading ? (
         <Loading />
       ) : clients.error ? (
@@ -844,6 +841,13 @@ export function WorkCreator({
   );
 }
 
+/** What happens after the button, for actions that need no further detail. */
+const actionCopy: Record<string, string> = {
+  'Convert to job': 'This creates a job with the same client, property and details. You can schedule its visits next.',
+  'Convert to quote': 'This creates a draft quote for this request. Nothing is sent to the client yet.',
+  'Create invoice': 'This creates a draft invoice for this job. You can check it before you send it.',
+  'Request changes': 'The quote goes back to your team as “changes requested”. Edit it and send it again.',
+};
 export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { kind: WorkKind; id: string }) {
   const resource = useResource<Work>(`${kind}/${id}`, refresh);
   const router = useRouter();
@@ -918,7 +922,8 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
           <h1>{record.title}</h1>
           <div className="detail-subtitle">
             <span>
-              {humanize(singular[kind])} #{record.number || record.id.slice(0, 7)}
+              {humanize(singular[kind])}
+              {record.number ? ` #${record.number}` : ''}
             </span>
             <Badge status={requestBadge(record)} />
             {kind === 'jobs' && status === 'ACTIVE' && record.invoicing?.requiresInvoicing && (
@@ -1388,7 +1393,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                 </div>
                 {record.lineItems?.length ? (
                   <div className="table-scroll">
-                    <table>
+                    <table className="stack line-items">
                       <thead>
                         <tr>
                           <th scope="col">Description</th>
@@ -1422,7 +1427,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                             key={item.id || index}
                             className={quoteLineState(item) === 'excluded' ? 'excluded-line' : undefined}
                           >
-                            <td className={item.imageId ? 'line-image-cell' : undefined}>
+                            <td className={item.imageId ? 'cell-main line-image-cell' : 'cell-main'}>
                               {item.imageId && <ItemImageThumb src={itemImageSrc(item.imageId)} alt={item.name} />}
                               <strong>{item.name}</strong>
                               {item.optional && <small className="cell-note">{quoteLineLabel(item)}</small>}
@@ -1435,16 +1440,22 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                                 <small className="cell-note">Service date: {date(item.serviceDate)}</small>
                               )}
                             </td>
-                            <td className="numeric">{Number(item.quantity)}</td>
+                            <td className="numeric" data-label="Quantity">
+                              {Number(item.quantity)}
+                            </td>
                             {record.pricingMode === 'PROGRESS' ? (
                               <>
-                                <td className="numeric">{money(item.totalCents)}</td>
-                                <td className="numeric strong">{money(item.dueCents ?? 0)}</td>
+                                <td className="numeric" data-label="Item total">
+                                  {money(item.totalCents)}
+                                </td>
+                                <td className="numeric strong cell-end">{money(item.dueCents ?? 0)}</td>
                               </>
                             ) : (
                               <>
-                                <td className="numeric">{money(item.unitPriceCents)}</td>
-                                <td className="numeric strong">
+                                <td className="numeric" data-label="Unit price">
+                                  {money(item.unitPriceCents)}
+                                </td>
+                                <td className="numeric strong cell-end">
                                   {money(item.totalCents ?? Math.round(Number(item.quantity) * item.unitPriceCents))}
                                 </td>
                               </>
@@ -1676,7 +1687,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
       {modal === 'payment' && (
         <Modal
           title="Record a payment"
-          subtitle="Record money you have already received from your client."
+          subtitle="Money you have already received. Nothing is charged."
           onClose={() => setModal(null)}
         >
           <Form
@@ -1702,7 +1713,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                 min="0.01"
                 step="0.01"
                 max={((record.totalCents || 0) - (record.paidCents || 0)) / 100}
-                defaultValue={((record.totalCents || 0) - (record.paidCents || 0)) / 100}
+                defaultValue={amountField((record.totalCents || 0) - (record.paidCents || 0))}
               />
             </Field>
             <Field label="Payment method" required>
@@ -1837,18 +1848,18 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                   : action.label === 'Convert to job' && kind === 'quotes' && hasOptionalItems(record.lineItems)
                     ? 'Create a job from this approved quote. Selected optional items become regular job items; items marked Not included are not carried over.'
                     : action.label === 'Mark as sent'
-                      ? `Mark this quote as awaiting a client response and queue its original message ${mailFor()}.${mailNotDelivered()} The original recipient record is used for any enabled follow-ups.`
+                      ? `The quote then waits for the client’s answer, and its email is queued ${mailFor()}.${mailNotDelivered()} Follow-ups go to the same people.`
                       : action.label === 'Reopen invoice'
                         ? 'Unmark this bad debt and reopen the invoice so a payment can be recorded. Its balance returns to outstanding. Cancelled payment reminders are not restored; email the invoice again if needed.'
                         : action.label === 'Mark invoice as sent'
                           ? 'Record this invoice as sent without emailing anyone, for example when it was handed over or posted. It becomes awaiting payment, or past due once its due date passes. No message is queued, and payment reminders start only after the invoice is first emailed.'
                           : action.label === 'Issue invoice'
-                            ? `Issue this invoice and queue its original message ${mailFor()}.${mailNotDelivered()} Enabled payment reminders use this original recipient record.`
+                            ? `The invoice is then open for payment, and its email is queued ${mailFor()}.${mailNotDelivered()} Payment reminders go to the same people.`
                             : action.label === 'Reopen job'
                               ? 'Reopen this closed job so more visits can be scheduled. Its visits, invoices and history stay as they are.'
                               : action.label === 'Archive quote'
                                 ? archiveQuoteCopy(record.deposits?.filter((deposit) => !deposit.voidedAt).length || 0)
-                                : `Confirm ${action.label.toLowerCase()} for “${record.title}”.`}
+                                : (actionCopy[action.label] ?? `${action.label}: “${record.title}”.`)}
           </p>
           {error && <ErrorMessage message={error} />}
           <div className="form-footer">

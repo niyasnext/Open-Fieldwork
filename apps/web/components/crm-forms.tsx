@@ -280,11 +280,7 @@ export function ClientForm({
   const tags = useResource<Classification[]>('tags?status=all');
   const sources = useResource<Classification[]>('lead-sources?status=all');
   return (
-    <Modal
-      title={client ? 'Edit client' : 'A new relationship starts here'}
-      subtitle="Keep the details that help you deliver great service."
-      onClose={onClose}
-    >
+    <Modal title={client ? 'Edit client' : 'New client'} onClose={onClose}>
       <Form
         onCancel={onClose}
         submitLabel={client ? 'Save client' : 'Create client'}

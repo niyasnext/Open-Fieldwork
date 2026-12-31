@@ -475,7 +475,6 @@ export function Portal() {
                 <>
                   <div className="page-heading">
                     <div>
-                      <span className="eyebrow">GOOD SERVICE, ALL IN ONE PLACE</span>
                       <h1>Welcome, {data.client.name.split(' ')[0]}.</h1>
                       <p>View your {word.many}, invoices, and upcoming service visits.</p>
                     </div>
@@ -679,7 +678,7 @@ export function Portal() {
                       </div>
                       {data[tab as 'quotes' | 'invoices'].length ? (
                         <div className="table-scroll">
-                          <table>
+                          <table className="stack">
                             <thead>
                               <tr>
                                 <th scope="col">{tab === 'quotes' ? word.One : 'Invoice'}</th>
@@ -698,7 +697,7 @@ export function Portal() {
                             <tbody>
                               {data[tab as 'quotes' | 'invoices'].map((record) => (
                                 <tr key={record.id}>
-                                  <td>
+                                  <td className="cell-main">
                                     <strong>
                                       {tab === 'quotes' ? word.One : 'Invoice'} #{record.number}
                                     </strong>
@@ -706,15 +705,15 @@ export function Portal() {
                                   <td>
                                     <Badge status={record.status} />
                                   </td>
-                                  <td className="numeric">
+                                  <td className="numeric cell-end">
                                     {record.totalCents == null ? '—' : money(record.totalCents, companyCurrency)}
                                   </td>
                                   {tab === 'invoices' && (
-                                    <td className="numeric">
+                                    <td className="numeric" data-label="Balance">
                                       {money((record.totalCents || 0) - (record.paidCents || 0), companyCurrency)}
                                     </td>
                                   )}
-                                  <td>
+                                  <td className="cell-actions">
                                     <Button
                                       variant="secondary"
                                       onClick={() => setSelected({ kind: tab as 'quotes' | 'invoices', record })}

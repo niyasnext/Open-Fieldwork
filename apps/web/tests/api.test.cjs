@@ -129,3 +129,8 @@ test('the workspace hears that the session has ended, and whether something was 
   await assert.rejects(api('portal/quotes'), { message: 'Session expired' });
   assert.deepEqual(heard, [false, true]);
 });
+
+test('an amount in a field has two decimals when it has any', () => {
+  const { amountField } = client();
+  assert.deepEqual([18000, 19440, 5, 0, -5050].map(amountField), ['180', '194.40', '0.05', '0', '-50.50']);
+});

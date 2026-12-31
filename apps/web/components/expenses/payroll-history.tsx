@@ -18,7 +18,7 @@ export function PayrollHistoryDialog({ users, onClose }: { users: ExpensePerson[
   return (
     <Modal
       title="Payment history"
-      subtitle="Immutable records of payroll and reimbursement confirmed outside Open Fieldwork."
+      subtitle="Payroll and reimbursements that were paid outside Open Fieldwork. These records cannot be changed."
       onClose={onClose}
       wide
     >

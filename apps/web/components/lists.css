@@ -429,3 +429,126 @@
     min-height: 44px;
   }
 }
+
+/* Checkboxes that belong together stand in one row. */
+.note-links .note-link-places .inline-checkbox {
+  flex: none;
+  align-items: center;
+}
+/* A box beside a wide one keeps its place on tablets. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  .table-scroll > table.stack :is(th, td) {
+    padding-inline: 8px;
+  }
+  .detail-sidebar .contact-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .detail-sidebar > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .version-list > div {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .version-list > div > div {
+    flex-basis: 180px;
+  }
+  .home-visit {
+    row-gap: 1px;
+  }
+  .date-arrows button {
+    width: 44px;
+    height: 44px;
+  }
+  .pipeline-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .pipeline-outcome {
+    min-width: 0;
+    padding: 10px 12px;
+  }
+  .pipeline-report-link {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 44px;
+  }
+  .pipeline-toolbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px;
+  }
+  .pipeline-toolbar > .search-field {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .pipeline-toolbar > .toolbar-select {
+    min-width: 0;
+  }
+  .pipeline-toolbar select {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+  }
+  /* The last of an odd number of figures takes the whole row. */
+  .insight-metrics > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+.date-arrows {
+  align-items: center;
+}
+@media (max-width: 760px) {
+  .detail-main .deposit-summary {
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 6px;
+  }
+  .detail-main .deposit-summary > div {
+    padding: 8px 10px;
+  }
+  .detail-main .deposit-summary small {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+/* The buttons of a long form stay in view. */
+.modal {
+  scroll-padding-bottom: 84px;
+}
+.modal-inner .form-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 5px -20px -20px;
+  padding: 12px 20px;
+  background: #fff;
+}
+.modal-inner .form-footer ~ * {
+  margin-top: 30px;
+}
+@media (max-width: 760px) {
+  .modal-inner .form-footer {
+    margin: 5px -16px -16px;
+    padding: 10px 16px;
+  }
+}
+/* An error stays above the buttons, also when the form grows after it appeared. */
+.modal-inner .error-box:has(+ .form-footer) {
+  position: sticky;
+  bottom: 62px;
+  z-index: 3;
+}
+@media (max-width: 760px) {
+  .modal-inner .error-box:has(+ .form-footer) {
+    bottom: 66px;
+  }
+  .modal :is(.text-button, .text-link, .method-add) {
+    min-height: 44px;
+  }
+}

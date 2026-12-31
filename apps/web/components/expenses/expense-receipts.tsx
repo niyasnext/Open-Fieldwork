@@ -90,8 +90,8 @@ export function ExpenseReceipts({
   return (
     <section className="card expense-receipts">
       <SectionTitle
-        title="Private receipts"
-        description={`${current.length} of 10 receipt slots · PNG, JPEG or PDF · up to 20 MiB each`}
+        title="Receipts"
+        description={`${current.length} of 10 · PNG, JPEG or PDF, up to 20 MB each`}
         action={
           expense.permissions.canManageReceipts && (
             <label

@@ -493,9 +493,6 @@
 .legend-invoicing {
   background: #d9b96f;
 }
-.calendar-filters {
-  flex-wrap: wrap;
-}
 .batch-selected {
   margin: 14px 0;
 }
@@ -857,10 +854,6 @@
   }
   .batch-results article > .button {
     width: 100%;
-  }
-  .calendar-filters .select-wrap {
-    flex: 1 1 140px;
-    min-width: 0;
   }
   .invoicing-toolbar {
     align-items: flex-start;
