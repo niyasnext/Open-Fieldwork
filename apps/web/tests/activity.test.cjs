@@ -8,6 +8,8 @@ test('the activity log says in plain words what happened', () => {
     ['auth.login', 'Signed in'],
     ['settings.updated', 'Company settings changed'],
     ['client.created', 'Client created'],
+    ['quote.send', 'Quote sent'],
+    ['quote.approve', 'Approval of a quote recorded'],
     ['custom_field.values_updated', 'Custom field values changed'],
     ['time.category.created', 'Time category created'],
     ['someThing.new-kind', 'Some thing new kind'],
