@@ -33,8 +33,24 @@ test('CSV cells may be quoted with delimiters, line breaks and doubled quotes; b
   ]);
 });
 
-test('The file type picks the delimiter; a .txt file is sniffed', () => {
-  assert.equal(imports.delimiterFor('clients.CSV', 'a\tb'), ',');
+test('A file is read as UTF-8, or as Windows-1252 when it is not valid UTF-8', async () => {
+  const file = (name, bytes) => ({ name, size: bytes.length, arrayBuffer: async () => Uint8Array.from(bytes).buffer });
+  const text = '\uFEFFName;City\nZoë Łuć;Köln\n';
+  const utf8 = await imports.readSpreadsheetFile(file('a.csv', Buffer.from(text, 'utf8')));
+  assert.deepEqual(plain(utf8.sheet), { headers: ['Name', 'City'], rows: [['Zoë Łuć', 'Köln']] });
+  // é, ü and the euro sign as one byte each.
+  const bytes = [...Buffer.from('Name;City\nJos'), 0xe9, ...Buffer.from(';Z'), 0xfc, ...Buffer.from('rich '), 0x80];
+  const windows = await imports.readSpreadsheetFile(file('a.csv', bytes));
+  assert.deepEqual(plain(windows.sheet), { headers: ['Name', 'City'], rows: [['José', 'Zürich €']] });
+});
+
+test('The file type picks the delimiter; the headings of a .csv or .txt file decide between several', () => {
+  assert.equal(imports.delimiterFor('clients.CSV', 'Name,Email\na;b;c;d,x'), ',', 'only the headings count');
+  assert.equal(imports.delimiterFor('clients.csv', 'Name;Email\nA;a@example.invalid'), ';');
+  assert.equal(imports.delimiterFor('clients.csv', 'Name\tEmail'), '\t');
+  assert.equal(imports.delimiterFor('clients.csv', 'Name'), ',');
+  assert.equal(imports.delimiterFor('clients.csv', '"Name; first; last",Email'), ',', 'not inside quotes');
+  assert.equal(imports.delimiterFor('clients.csv', '"Client\nname";Email'), ';', 'a heading of two lines');
   assert.equal(imports.delimiterFor('clients.tsv', 'a,b'), '\t');
   assert.equal(imports.delimiterFor('clients.psv', 'a,b'), '|');
   assert.equal(imports.delimiterFor('clients.txt', 'Name\tEmail\tPhone'), '\t');

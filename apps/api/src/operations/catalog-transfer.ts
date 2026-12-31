@@ -8,7 +8,7 @@ import { office } from '../common/access';
 import { RequirePermission } from '../common/permissions';
 import { PrismaService, record } from '../common/prisma';
 import { parse } from '../common/validation';
-import { csvLines } from '../common/csv';
+import { csvLines, unguard } from '../common/csv';
 import { bookingDefaults, catalogEditor, noBooking, type BookingDefaults } from './catalog-policy';
 
 type Tx = Prisma.TransactionClient;
@@ -70,9 +70,6 @@ const bookingHeadingFields: Record<string, Field> = {
 export const maxCatalogRows = 5000;
 const heading = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
 export const catalogKey = (name: string) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
-
-/** Undoes the export's spreadsheet-formula guard (a leading apostrophe before = + - @). */
-const unguard = (value: string) => (/^'[\s]*[=+@-]/.test(value) ? value.slice(1) : value);
 
 /** Which column holds each field, the columns that are not imported, and problems with the headings. */
 export function catalogColumns(headers: string[]) {

@@ -18,6 +18,8 @@ function cell(value: unknown, keepNumbers: boolean) {
  * formula gets an apostrophe in front, so that opening the file never runs what somebody typed into a name or a note.
  */
 export const csvCell = (value: unknown) => cell(value, true);
+/** A cell read back from such a file, without the apostrophe that kept it from being a formula. */
+export const unguard = (value: string) => (value[0] === "'" && formula.test(value.slice(1)) ? value.slice(1) : value);
 
 /** Rows as CSV lines without the byte order mark, as the products and services export has always been. */
 export function csvLines(rows: Rows, keepNumbers = true): string {

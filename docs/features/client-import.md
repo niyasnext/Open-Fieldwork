@@ -4,8 +4,10 @@ Administrators bring clients and their properties into Open Fieldwork from a spr
 
 ## Flow
 
-1. **Upload (browser):** an administrator chooses a CSV, TSV or PSV file on the client list (Import clients).
-   - **Reading:** `apps/web/lib/client-import.ts` reads it with RFC 4180 quoting (delimiters, line breaks and doubled quotes inside quotes; a byte-order mark is ignored).
+1. **Upload (browser):** an administrator chooses a CSV, TSV, PSV or TXT file on the client list (Import clients). An Excel workbook (.xlsx) is not read; save it as CSV first.
+   - **Delimiter:** a `.csv` file may use commas, semicolons (as Excel writes where the comma is the decimal sign) or tabs; a `.tsv` file uses tabs, a `.psv` file vertical bars, and a `.txt` file any of the four. Between several, the one that makes the most headings is used.
+   - **Characters:** UTF-8, with or without a byte-order mark. A file that is not valid UTF-8 is read as Windows-1252, which is what Excel's plain "CSV" is on Windows in Western Europe and America.
+   - **Reading:** `apps/web/lib/client-import.ts` reads it with RFC 4180 quoting (delimiters, line breaks and doubled quotes inside quotes).
    - **Limits:** up to 2.5 MB, 5,000 rows and 100 columns.
    - **Blank rows:** they keep their place so row numbers match the spreadsheet; trailing blank rows are dropped.
 2. **Match columns (browser):** headings are matched to fields automatically (synonyms, plus "anything beginning with Address" for the street). Each field is used once. Each column can be changed, ignored, or added as a client text field.
@@ -25,6 +27,7 @@ Both endpoints are for administrators only.
 
 Code: `apps/api/src/crm/client-import.ts`.
 
+- **Apostrophe before a formula:** a heading or cell that starts with `'` and then `=`, `+`, `-` or `@` is read without the apostrophe, which the app's own exports put there.
 - **Name:** the full name, else first plus last name, else the company name. "Is Company?" TRUE uses the company name. A row without any name is invalid.
   - **Name parts:** the first, last and company names are kept as the client's name parts when there is no full name or it is the name they make, as in Open Fieldwork's own export. "Is Company?" TRUE with a company name makes the company the primary name (commercial).
   - **Different full name:** a full name that differs is kept as a single name.
@@ -40,13 +43,13 @@ Code: `apps/api/src/crm/client-import.ts`.
   - **City:** city, state and country are joined in the city line.
   - **No street:** no property is created, with a warning.
 - **Flags:** archived and the four communication settings (quote follow-ups, invoice reminders, visit and assessment reminders, and **Job follow-ups** with target `jobFollowUps`) take TRUE/FALSE, yes/no, y/n or 1/0; anything else is invalid. An empty cell keeps the default (on).
-- **Tags:** comma-separated, kept once as first written. New tags are created; an inactive tag is an error.
+- **Tags:** comma-separated, kept once as first written. A new tag is created if a new client gets it, so not for a tag that stands only on a client's later rows or on an existing client. An inactive tag is an error.
 - **Lead source:** must name an existing, active lead source.
 - **Custom field columns:** values (up to 2,000 characters) go into a client text field of that name. An existing field is reused if it is text and active; a drop-down or other type is a column error (text fields only).
 
 ## Repeated and existing clients
 
-- **Same client:** rows are the same client when the name plus the first of email, phone or billing address match, ignoring case, width and extra spaces.
+- **Same client:** rows are the same client when the name plus the first of email, phone or billing address match, ignoring case, width and extra spaces. For a client without an email any of the phones may match, because the phone columns do not say which one is the client's first.
   - **First row's details:** the first row's details are used; a later row with different details gets a warning.
   - **Properties:** each new address becomes a property; a repeated address (street, city and postal code) is reported and not added again.
 - **Existing clients:** a client already in the company with the same key is matched. Only new properties are added to it; its details, tags and custom fields are not changed.
@@ -91,7 +94,7 @@ Administrators export the client list as CSV or vCard, all of it or only clients
 
 - **Routes** (administrators): `GET /client-exports/csv?tagIds=` and `GET /client-exports/vcard?tagIds=`. `tagIds` is comma-separated; another company's tag or any other query is 400. At most 10,000 clients; more is 400 asking for tags. Each download is audited as `client_export.downloaded` (format, tags, clients, rows).
 - **Which clients:** every client of the company, archived ones included and marked, by name.
-- **CSV** (`clients.csv`, UTF-8 with a byte-order mark, CRLF): the headings are ones this import matches to the same fields: Full name, Title, First name, Last name, Company name, Is company? (the name parts, empty for a client with a single name), Email (every address, comma-separated), Main phone, Mobile phone, Home phone, Work phone, Fax, Other phone (each with that type's numbers, "; " between two), Billing street (the whole billing address), Notes, Tags (sorted, comma-separated), Lead source, Archived, Quote follow-ups, Invoice reminders, Visit and assessment reminders, Job follow-ups (TRUE/FALSE), Created date (company day; the import reads it but does not import it), Property name, Street, City, Postal code and Access notes, then one column per active client custom field (as client documents print it). One row per service property, client columns repeated (a client without a property has one row), so an export imports again: into the same company every client already exists with no new property, and into another company it recreates the clients, properties, tags and text fields. Cells that could start a formula are prefixed with `'`, as in every CSV the app produces, so such a name comes back with the apostrophe.
+- **CSV** (`clients.csv`, UTF-8 with a byte-order mark, CRLF): the headings are ones this import matches to the same fields: Full name, Title, First name, Last name, Company name, Is company? (the name parts, empty for a client with a single name), Email (every address, comma-separated), Main phone, Mobile phone, Home phone, Work phone, Fax, Other phone (each with that type's numbers, "; " between two), Billing street (the whole billing address), Notes, Tags (sorted, comma-separated), Lead source, Archived, Quote follow-ups, Invoice reminders, Visit and assessment reminders, Job follow-ups (TRUE/FALSE), Created date (company day; the import reads it but does not import it), Property name, Street, City, Postal code and Access notes, then one column per active client custom field (as client documents print it). One row per service property, client columns repeated (a client without a property has one row), so an export imports again: into the same company every client already exists with no new property, and into another company it recreates the clients, properties, tags and text fields. Cells that could start a formula are prefixed with `'`, as in every CSV the app produces; the import takes it away again.
 - **vCard** (`clients.vcf`, vCard 3.0): one card per client with FN, N (the last and first name and title from the name parts, or the last word of a single name as the family name), ORG (the company name), an EMAIL and TEL line for every email and phone with its vCard type (CELL, HOME, WORK, FAX, VOICE; email WORK or HOME), the billing address (ADR;TYPE=POSTAL) and each property address (ADR), CATEGORIES for tags and NOTE; text is escaped and lines are folded at 75 octets.
 - **Web:** Clients → **Export clients** (administrators): optional tags ("Only clients with every tag chosen"), **Download CSV** and **Download vCard**.
 - **Not supported:** emailed export files (one file downloads at once), additional contacts, and property custom fields. Reports have their own CSVs.

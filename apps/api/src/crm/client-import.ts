@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AuthRequest } from '../auth/auth.module';
 import { admin } from '../common/access';
+import { unguard } from '../common/csv';
 import { PrismaService, record } from '../common/prisma';
 import { parse } from '../common/validation';
 import { normalizeLabel } from './contact-policy';
@@ -101,9 +102,9 @@ export function importAmount(raw: string): number | null {
 
 export const importInput = z
   .object({
-    headers: z.array(z.string().max(200)).min(1).max(maxImportColumns),
+    headers: z.array(z.string().overwrite(unguard).max(200)).min(1).max(maxImportColumns),
     rows: z
-      .array(z.array(z.string().max(5000)).max(maxImportColumns))
+      .array(z.array(z.string().overwrite(unguard).max(5000)).max(maxImportColumns))
       .min(1)
       .max(maxImportRows),
     mapping: z.array(z.enum(importTargets)),
@@ -163,7 +164,7 @@ export type ParsedRow = {
   errors: ImportIssue[];
   warnings: string[];
   client: ClientData | null;
-  key: string;
+  keys: string[];
   property: PropertyData | null;
   tags: string[];
   leadSource: string | null;
@@ -174,13 +175,23 @@ export type ParsedRow = {
 /** Compares names, emails and addresses ignoring case, width and repeated spaces. */
 export const matchKey = (value: string | null | undefined) =>
   (value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
-/** The same client: name plus the first of email, phone or billing address that is present. */
-export const clientKey = (client: {
+type Matchable = {
   name: string;
   email: string | null;
   phone: string | null;
+  otherPhones?: unknown;
   billingAddress: string | null;
-}) => `${matchKey(client.name)}|${matchKey(client.email || client.phone || client.billingAddress)}`;
+};
+/**
+ * The same client: name plus the first of email, phone or billing address that is present. Any of the phones counts,
+ * because a spreadsheet orders them by type and not as the client has them; so there is a key for each.
+ */
+export const clientKeys = (client: Matchable) => {
+  const others = ((client.otherPhones as OtherPhone[] | null | undefined) ?? []).map((phone) => phone.number);
+  const values = client.email ? [client.email] : client.phone ? [client.phone, ...others] : [client.billingAddress];
+  return values.map((value) => `${matchKey(client.name)}|${matchKey(value)}`);
+};
+export const clientKey = (client: Matchable) => clientKeys(client)[0];
 export const propertyKey = (property: { address: string; city: string | null; postalCode: string | null }) =>
   `${matchKey(property.address)}|${matchKey(property.city)}|${matchKey(property.postalCode)}`;
 
@@ -374,7 +385,7 @@ export function readRow(headers: string[], mapping: ImportTarget[], cells: strin
     errors,
     warnings,
     client: name ? client : null,
-    key: name ? clientKey(client) : '',
+    keys: name ? clientKeys(client) : [],
     property,
     tags,
     leadSource: get('leadSource') || null,
@@ -408,6 +419,7 @@ export async function importPlan(tx: Tx, companyId: string, input: ImportInput) 
         name: true,
         email: true,
         phone: true,
+        otherPhones: true,
         billingAddress: true,
         archived: true,
         properties: { select: { address: true, city: true, postalCode: true } },
@@ -435,7 +447,6 @@ export async function importPlan(tx: Tx, companyId: string, input: ImportInput) 
   }
   const sourceByName = new Map(sources.map((source) => [source.normalizedName, source]));
   const tagByName = new Map(tags.map((tag) => [tag.normalizedName, tag]));
-  const newTags = new Map<string, string>();
   for (const row of rows) {
     if (row.leadSource) {
       const source = sourceByName.get(normalizeLabel(row.leadSource));
@@ -457,14 +468,16 @@ export async function importPlan(tx: Tx, companyId: string, input: ImportInput) 
           column: input.headers[input.mapping.indexOf('tags')]?.trim() || null,
           message: `The tag “${existing.name}” is inactive.`,
         });
-      if (!existing && !newTags.has(normalizeLabel(tag))) newTags.set(normalizeLabel(tag), tag);
     }
   }
   if (columnErrors.length)
     for (const row of rows) for (const error of columnErrors) if (row.custom[error.column!]) row.errors.push(error);
 
   const existingByKey = new Map<string, (typeof clients)[number]>();
-  for (const client of clients) if (!existingByKey.has(clientKey(client))) existingByKey.set(clientKey(client), client);
+  // A client's own first key goes before another client's further phone.
+  for (const keysOf of [(client: Matchable) => [clientKey(client)], clientKeys])
+    for (const client of clients)
+      for (const key of keysOf(client)) if (!existingByKey.has(key)) existingByKey.set(key, client);
   type Group = {
     key: string;
     first: ParsedRow;
@@ -473,23 +486,23 @@ export async function importPlan(tx: Tx, companyId: string, input: ImportInput) 
     properties: PropertyData[];
     seen: Map<string, number>;
   };
+  // Each group is found by every key of its client.
   const groups = new Map<string, Group>();
   const outcomes = rows.map((row) => {
     if (row.errors.length || !row.client)
       return { row, status: 'INVALID' as RowStatus, property: 'NONE' as PropertyStatus };
-    let group = groups.get(row.key),
+    let group = row.keys.map((key) => groups.get(key)).find((found) => found),
       status: RowStatus;
     if (!group) {
-      const existing = existingByKey.get(row.key) ?? null;
+      const existing = row.keys.map((key) => existingByKey.get(key)).find((found) => found) ?? null;
       group = {
-        key: row.key,
+        key: row.keys[0],
         first: row,
         existing,
         rows: [],
         properties: [],
         seen: new Map(existing?.properties.map((property) => [propertyKey(property), -1]) ?? []),
       };
-      groups.set(row.key, group);
       status = existing ? 'EXISTING_CLIENT' : 'NEW_CLIENT';
       if (existing) {
         row.warnings.push(
@@ -509,6 +522,8 @@ export async function importPlan(tx: Tx, companyId: string, input: ImportInput) 
       if (!group.existing && row.balanceCents !== group.first.balanceCents)
         row.warnings.push(`The account balance differs from row ${group.first.index + 2}; that row's balance is used.`);
     }
+    for (const key of [...row.keys, ...(group.existing ? clientKeys(group.existing) : [])])
+      if (!groups.has(key)) groups.set(key, group);
     group.rows.push(row);
     if (!row.property) return { row, status, property: 'NONE' as PropertyStatus };
     const at = group.seen.get(propertyKey(row.property));
@@ -520,7 +535,14 @@ export async function importPlan(tx: Tx, companyId: string, input: ImportInput) 
     group.properties.push(row.property);
     return { row, status, property: 'NEW' as PropertyStatus };
   });
-  const list = [...groups.values()];
+  const list = [...new Set(groups.values())];
+  // Only a new client's first row gives it tags, so only those are created.
+  const newTags = new Map<string, string>();
+  for (const group of list)
+    for (const tag of group.existing ? [] : group.first.tags) {
+      const name = normalizeLabel(tag);
+      if (!tagByName.has(name) && !newTags.has(name)) newTags.set(name, tag);
+    }
   const summary = {
     rows: rows.length,
     valid: outcomes.filter((outcome) => outcome.status !== 'INVALID').length,

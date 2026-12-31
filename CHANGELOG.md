@@ -56,6 +56,11 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   ("Bank transfer").
 - Visit and assessment reminder texts with a mistyped variable, such as `{{Client_Name}}`, are refused when you save
   them. Before, clients received the text as typed.
+- The client import and the products and services import read CSV files that use semicolons or tabs, and files that
+  Excel on Windows saves as plain "CSV". Names such as José and Zürich keep their letters.
+- Importing an exported client list no longer creates duplicates of clients without an email, and names and phone
+  numbers that start with +, -, = or @ come back without an extra apostrophe.
+- The client import creates a new tag only if a new client gets it.
 - A visit or assessment reminder whose sending was interrupted for good shows as failed, and can be retried.
 - The limits on wrong passwords and codes work the same way for signing in, confirming your password, sending reset
   links and changing two-step sign-in.

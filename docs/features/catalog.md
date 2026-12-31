@@ -27,7 +27,7 @@ Implemented in `apps/api/src/operations/catalog-transfer.ts`.
   - **Format:** headings Name, Description, Unit Price, Unit Cost, Taxable, Category, Active, plus the online booking columns (below); prices as plain numbers ("1250.50"), TRUE/FALSE, and Service/Product.
   - **Formula guard:** cells that start like a spreadsheet formula get a leading apostrophe; the import removes it, so an export re-imports unchanged.
   - **Download:** the file always downloads.
-- **`POST /products/import/preview`** and **`POST /products/import`** take `{headers, rows, updateExisting, previewToken?}`, up to 2.5 MB. They need Show pricing and the catalog editor rule; the import repeats the plan and needs the matching preview token (409 otherwise).
+- **`POST /products/import/preview`** and **`POST /products/import`** take `{headers, rows, updateExisting, previewToken?}`, up to 2.5 MB. The browser reads the file as the client import does ([delimiters and characters](client-import.md#flow)). They need Show pricing and the catalog editor rule; the import repeats the plan and needs the matching preview token (409 otherwise).
   - **Headings:** matched case-insensitively; "Price", "Cost" and "Type" are accepted too. Name and Unit Price columns are required. Unknown columns are listed as not imported.
   - **Rows:**
     - Unit Price is required and is a plain number with at most two decimals ("$" is refused); Unit Cost is the same but optional.

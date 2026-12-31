@@ -291,15 +291,29 @@ export function suggestMapping(headers: string[]) {
   });
 }
 
-/** The delimiter from the file type; a .txt file is sniffed from its first line. */
+/**
+ * The text of a chosen file: UTF-8, or Windows-1252 when the bytes are not valid UTF-8, as Excel saves "CSV" on Windows.
+ */
+export function decodeText(bytes: ArrayBuffer | Uint8Array) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+/**
+ * The delimiter from the file type. A .csv file can also use semicolons (Excel, where the comma is the decimal sign) or
+ * tabs, and a .txt file anything: the one that makes the most headings wins, and the first of them when two are equal.
+ */
 export function delimiterFor(fileName: string, text: string) {
   const name = fileName.toLowerCase();
   if (name.endsWith('.tsv') || name.endsWith('.tab')) return '\t';
   if (name.endsWith('.psv')) return '|';
-  if (name.endsWith('.csv')) return ',';
-  const first = text.split(/\r?\n/, 1)[0] ?? '';
-  return ['\t', '|', ';', ',']
-    .map((delimiter) => [delimiter, first.split(delimiter).length] as const)
+  // The headings alone: 100 columns of at most 200 characters.
+  const start = text.slice(0, 25_000);
+  return (name.endsWith('.csv') ? [',', ';', '\t'] : ['\t', '|', ';', ','])
+    .map((delimiter) => [delimiter, parseDelimited(start, delimiter)[0]?.length ?? 0] as const)
     .sort((a, b) => b[1] - a[1])[0][0];
 }
 
@@ -367,6 +381,9 @@ export function readSpreadsheet(
   const pad = (row: string[]) => [...row, ...Array(width - row.length).fill('')];
   return { sheet: { headers: pad(headers).map((header) => header.trim()), rows: data.map(pad) }, problem: null };
 }
+
+export const readSpreadsheetFile = async (file: File) =>
+  readSpreadsheet(file.name, decodeText(await file.arrayBuffer()), file.size);
 
 /** Up to `count` non-empty values from a column, for the mapping preview. */
 export const columnSamples = (sheet: Spreadsheet, index: number, count = 3) =>

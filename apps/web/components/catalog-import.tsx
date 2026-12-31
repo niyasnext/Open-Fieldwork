@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { AlertTriangle, Download, FileUp } from 'lucide-react';
 import { money, save } from '@/lib/api';
-import { readSpreadsheet, type Spreadsheet } from '@/lib/client-import';
+import { readSpreadsheetFile, type Spreadsheet } from '@/lib/client-import';
 import {
   catalogSampleCsv,
   catalogStatusLabels,
@@ -60,7 +60,7 @@ export function CatalogImportDialog({ onClose, onDone }: { onClose: () => void; 
   }
   async function choose(file: File | undefined) {
     if (!file) return;
-    const { sheet: read, problem } = readSpreadsheet(file.name, await file.text(), file.size);
+    const { sheet: read, problem } = await readSpreadsheetFile(file);
     if (problem || !read) {
       setError(problem ?? 'The file could not be read.');
       return;
