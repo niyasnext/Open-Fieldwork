@@ -40,6 +40,9 @@ No feature was removed. Read [From 0.2.0](docs/operations/upgrades.md#from-020) 
 - API: while the database cannot be reached or restarts, every request that needs it, the health check included,
   answers 503 instead of 400.
 - Updated dependencies: nodemailer 11 for email and lucide-react 1 for the icons.
+- API: an entry of the dashboard's `recentActivity` has `metadata` only for a profit alert; `receivables.top` of
+  `GET /insights/cashflow`, and `subject` and `body` of a reminder attempt, can be null; setting or deleting an initial
+  balance returns `billing` only to users who may view invoices.
 
 ### Fixed
 
@@ -56,7 +59,23 @@ No feature was removed. Read [From 0.2.0](docs/operations/upgrades.md#from-020) 
 - Dialogs ask "Discard changes?" before they close over something you typed, whether you press Escape, click beside
   the dialog, or choose Cancel or the cross. Selecting text with the mouse and letting go outside a dialog no longer
   closes it.
-- Permissions apply the same way everywhere: pages, lists, files and exports.
+- Permissions apply the same way everywhere: pages, lists, files and exports. Before, office users with limited
+  permissions could reach more than they should in some places. Now:
+  - The limits for areas that are switched off and for assigned clients apply to every form of an address, whatever its
+    upper and lower case letters.
+  - A client's emails, in the Communication tab and the client communications report, follow the areas the user may
+    view. Without Show pricing, the subject and copy of emails that state amounts are left out, and so are fixed deposit
+    amounts and the text of sent reminders.
+  - A client's files and the ZIP download show only files the user may open, by area and notes level.
+  - Users without the client list see the notes, files and custom fields of the clients of their assigned work only.
+  - A job shows time entries and expenses by the user's own timesheets and expenses levels, wages only with Job costing,
+    and invoice details only to people who may view invoices.
+  - Recent activity on the home page leaves out entries about time, expenses and client balances the user may not see.
+  - Editing or deleting approved time needs access to everyone's timesheets.
+  - "View as client" and the products and services report need every area they show; a job's billing needs viewing
+    invoices, and the job follow-ups report needs viewing jobs.
+  - The list of clients who owe most on the Insights page needs viewing invoices and the client list.
+  - After asking for changes to a quote, the client hub answers with the quote as the client sees it.
 - When your session ends while you work, you can sign in again right there, and what you typed is kept. Changes saved
   offline are sent right after.
 - Saving something on a client page no longer makes the page go blank for a moment, jump to the top and lose a note
