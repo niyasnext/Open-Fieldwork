@@ -9,16 +9,21 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+This version corrects problems with permissions, changes that got lost, amounts and outgoing email, so please upgrade.
+No feature was removed. Read [From 0.2.0](docs/operations/upgrades.md#from-020) first.
+
 ### Changed
 
 - **Breaking for API users:** `POST /portal/quotes/:id/approve` and `POST /portal/quotes/:id/request-changes` require
   `expectedSentAt`, the `sentAt` of the quote the client looked at. A quote that was sent again since then answers 409
   with `code: "QUOTE_UPDATED"`. A client page that was open during the upgrade needs to be reloaded once.
-- `GET /visits`, `/assessments`, `/schedule-tasks` and `/schedule-events` accept `limit` and `offset` and return the
-  number of all matching entries in `X-Total-Count`.
 - **Breaking for API users:** `POST /jobs/:id/signatures` requires `expectedUpdatedAt`, the `updatedAt` of the job the
   client looked at, and `idempotencyKey`. A job that changed since then answers 409 with `code: "JOB_UPDATED"`. A job
   page that was open during the upgrade needs to be reloaded once.
+- `GET /visits`, `/assessments`, `/schedule-tasks` and `/schedule-events` accept `limit` and `offset` and return the
+  number of all matching entries in `X-Total-Count`.
 - Large companies: the numbers above the client list, the lead conversion insight, Business reports and the Recurring
   jobs report load much faster. With 5,000 clients and 20,000 jobs, the client numbers now take less than a second
   instead of more than 20, and Business reports half a second instead of 7. All figures stay the same.
@@ -34,9 +39,12 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   `DEPLOY_AUTOMATION_SWEEP_MS`, `DEPLOY_PROFIT_ALERT_SWEEP_MS` and `DEPLOY_PROFIT_DIGEST_HOUR`.
 - API: while the database cannot be reached or restarts, every request that needs it, the health check included,
   answers 503 instead of 400.
+- Updated dependencies: nodemailer 11 for email and lucide-react 1 for the icons.
 
 ### Fixed
 
+- Checklist PDFs follow the company's date format and its 12 or 24 hour clock. They always used British dates and 24
+  hours before. Contributed by crick137 (#31).
 - The self-hosting guide reserves the ports of PostgreSQL, storage and Mailpit on Linux servers. Without this, another
   program could hold one of them by chance, and the container did not start.
 - The very first start of the database could stop with "Can't reach database server", because its container was reported as
@@ -149,24 +157,11 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   the page.
 - A checklist with a long name can be downloaded and emailed as a PDF.
 - Job costing rounds item costs like line totals. Some costs were one cent too low.
-- Quotes, invoices and jobs without a discount no longer print a line "Discount -USD 0.00" in their PDF.
-- The payment history on an invoice PDF also lists refunds, so it adds up to the recorded payments.
-- A receipt for a payment on a void or written-off invoice shows no balance due, as the invoice PDF does.
-- A long company name no longer runs into the title of receipts and statements, and a long payment reference stays on
-  the page.
-- A checklist with a long name can be downloaded and emailed as a PDF.
-- Job costing rounds item costs like line totals. Some costs were one cent too low.
 - A client's balance is correct with more than 500 open invoices or deposits.
 - The Job profitability export shows a loss as a negative amount. It lost the minus sign, so a loss looked like a
   profit. Job and client names that start with -, +, = or @ keep their first character.
 - The revenue goal refuses an amount that is not clear, such as 1234,5, instead of reading it as 12,345.
 - A deposit dated more than a day ahead is refused.
-- An online request that cannot be sent because the connection is lost says so and keeps the answers, instead of doing
-  nothing.
-- When an answer on an earlier step of an online request is refused, the form goes back to that step and shows what to
-  correct, instead of staying on the last step without a word.
-- Adding or removing images in an online request while others are still uploading no longer loses images or brings
-  removed ones back.
 - An online request that cannot be sent because the connection is lost says so and keeps the answers, instead of doing
   nothing.
 - When an answer on an earlier step of an online request is refused, the form goes back to that step and shows what to
@@ -266,6 +261,7 @@ The first public release.
 - Online payments work only with the simulated gateway. No real payment provider is included.
 - See the [product overview](docs/product/overview.md#current-limitations) for the rest.
 
-[Unreleased]: https://github.com/niyasnext/Open-Fieldwork/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/niyasnext/Open-Fieldwork/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.3.0
 [0.2.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.2.0
 [0.1.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.1.0
