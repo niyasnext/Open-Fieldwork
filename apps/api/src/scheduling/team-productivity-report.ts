@@ -85,8 +85,9 @@ export async function teamProductivityReport(tx: Tx, companyId: string, query: u
       ? { gte: localMidnight(input.from, company.timeZone), lt: localMidnight(addDays(input.to, 1), company.timeZone) }
       : undefined;
   // Visits in the range; cancelled visits never happened.
+  const inRange: Prisma.VisitWhereInput = { companyId, status: { not: 'CANCELLED' }, startAt: window ?? { not: null } };
   const visits = await tx.visit.findMany({
-    where: { companyId, status: { not: 'CANCELLED' }, startAt: window ?? { not: null } },
+    where: inRange,
     select: {
       id: true,
       jobId: true,
@@ -95,21 +96,26 @@ export async function teamProductivityReport(tx: Tx, companyId: string, query: u
       job: {
         select: { recurringRule: true, billingBasis: true, discountCents: true, lineItems: { select: lineSelect } },
       },
-      timeEntries: {
-        where: { deletedAt: null, endedAt: { not: null } },
-        select: { userId: true, durationSeconds: true },
-      },
     },
   });
+  // Seconds that each person tracked on each visit. Read by a condition of their own: a list of all these visits can be
+  // longer than one query may have.
+  const trackedOn = new Map<string, Map<string, number>>();
+  for (const entry of await tx.timeEntry.findMany({
+    where: { companyId, deletedAt: null, endedAt: { not: null }, visit: inRange },
+    select: { visitId: true, userId: true, durationSeconds: true },
+  })) {
+    const tracked = trackedOn.get(entry.visitId!) ?? new Map<string, number>();
+    tracked.set(entry.userId, (tracked.get(entry.userId) ?? 0) + entry.durationSeconds);
+    trackedOn.set(entry.visitId!, tracked);
+  }
   // A one-off job counts once, on its last visit, when that visit is in the range.
   const oneOffJobIds = [...new Set(visits.filter((visit) => !visit.job.recurringRule).map((visit) => visit.jobId))];
-  const lastVisits = oneOffJobIds.length
-    ? await tx.visit.findMany({
-        where: { jobId: { in: oneOffJobIds }, status: { not: 'CANCELLED' }, startAt: { not: null } },
-        orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
-        select: { id: true, jobId: true },
-      })
-    : [];
+  const lastVisits = await tx.$queryRaw<{ id: string; jobId: string }[]>`
+    SELECT DISTINCT ON (v."jobId") v."jobId", v.id FROM "Visit" v
+    WHERE v."companyId" = ${companyId} AND v."jobId" = ANY(${oneOffJobIds}::text[])
+      AND v.status <> 'CANCELLED' AND v."startAt" IS NOT NULL
+    ORDER BY v."jobId", v."startAt" DESC, v.id DESC`;
   const lastOf = new Map(lastVisits.map((visit) => [visit.jobId, visit.id]));
   const revenue = new Map<string, number>(),
     visitCount = new Map<string, number>();
@@ -128,10 +134,7 @@ export async function teamProductivityReport(tx: Tx, companyId: string, query: u
       unattributedCents += cents;
       continue;
     }
-    const tracked = new Map<string, number>();
-    for (const entry of visit.timeEntries)
-      tracked.set(entry.userId, (tracked.get(entry.userId) ?? 0) + entry.durationSeconds);
-    for (const [userId, share] of allocate(cents, assignees, tracked))
+    for (const [userId, share] of allocate(cents, assignees, trackedOn.get(visit.id) ?? new Map()))
       revenue.set(userId, (revenue.get(userId) ?? 0) + share);
   }
   // Time: finished, undeleted entries started in the range; job time is any entry on a job or visit, the rest is general.

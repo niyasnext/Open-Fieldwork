@@ -104,19 +104,12 @@ export const reminderLabels: Record<string, string> = {
 export const profitPercent = (profitCents: number, revenueCents: number) =>
   revenueCents > 0 ? Math.round((profitCents / revenueCents) * 1000) / 10 : null;
 
-const jobSelect = {
+/** What both reports show of a job. */
+const sharedSelect = {
   id: true,
   number: true,
   title: true,
   status: true,
-  createdAt: true,
-  completedAt: true,
-  bookedAt: true,
-  recurringRule: true,
-  billingBasis: true,
-  subtotalCents: true,
-  discountCents: true,
-  totalCents: true,
   client: {
     select: {
       id: true,
@@ -128,12 +121,27 @@ const jobSelect = {
     },
   },
   property: { select: { address: true, city: true, postalCode: true } },
-  quote: { select: { number: true, discountCents: true } },
-  invoicingPlan: { select: { mode: true } },
   lineItems: {
     orderBy: { position: 'asc' as const },
     select: { name: true, quantity: true, unitPriceCents: true, unitCostCents: true, totalCents: true },
   },
+  invoices: { where: { status: { not: 'VOID' } }, select: { id: true, number: true } },
+  invoiceJobs: {
+    where: { invoice: { status: { not: 'VOID' } } },
+    select: { invoice: { select: { id: true, number: true } } },
+  },
+} satisfies Prisma.JobSelect;
+type JobRow = Prisma.JobGetPayload<{ select: typeof sharedSelect }>;
+const oneOffSelect = {
+  ...sharedSelect,
+  createdAt: true,
+  completedAt: true,
+  bookedAt: true,
+  recurringRule: true,
+  billingBasis: true,
+  subtotalCents: true,
+  discountCents: true,
+  quote: { select: { number: true, discountCents: true } },
   visits: {
     orderBy: [{ startAt: 'asc' as const }, { id: 'asc' as const }],
     select: {
@@ -150,21 +158,40 @@ const jobSelect = {
   },
   expenses: { where: { deletedAt: null }, select: { amountCents: true, expenseDate: true } },
   invoicingReminders: { where: { state: { not: 'CANCELED' } }, select: { dueDate: true } },
-  invoices: { where: { status: { not: 'VOID' } }, select: { id: true, number: true } },
-  invoiceJobs: {
-    where: { invoice: { status: { not: 'VOID' } } },
-    select: { invoice: { select: { id: true, number: true } } },
-  },
 } satisfies Prisma.JobSelect;
-type JobRow = Prisma.JobGetPayload<{ select: typeof jobSelect }>;
-/** Cancelled visits are left out. */
-const liveVisits = (job: JobRow) => job.visits.filter((visit) => visit.status !== 'CANCELLED');
-/** The schedule start: the first live dated visit. */
-const firstStart = (job: JobRow) => liveVisits(job).find((visit) => visit.startAt)?.startAt ?? null;
-const startsWithin = (job: JobRow, window: { gte: Date; lt: Date }) => {
-  const first = firstStart(job);
-  return !!first && first >= window.gte && first < window.lt;
-};
+type OneOffJob = Prisma.JobGetPayload<{ select: typeof oneOffSelect }>;
+/** A job's visits in short, cancelled ones left out: the first and last dated start, and everyone assigned. */
+type Schedule = { firstStart: Date | null; lastStart: Date | null; assignees: string[] };
+const unscheduled: Schedule = { firstStart: null, lastStart: null, assignees: [] };
+function scheduleOf(job: OneOffJob): Schedule {
+  const live = job.visits.filter((visit) => visit.status !== 'CANCELLED'),
+    dated = live.filter((visit) => visit.startAt);
+  return {
+    firstStart: dated[0]?.startAt ?? null,
+    lastStart: dated.at(-1)?.startAt ?? null,
+    assignees: [...new Set(live.flatMap((visit) => visit.assignments.map((assignment) => assignment.user.name)))],
+  };
+}
+/** The same for recurring jobs, which can have hundreds of visits each, with how many are completed. */
+async function recurringSchedules(tx: Tx, companyId: string, jobIds: string[]) {
+  const visits = await tx.$queryRaw<
+    { jobId: string; firstStart: Date | null; lastStart: Date | null; completedVisits: number }[]
+  >`
+    SELECT v."jobId",
+      min(v."startAt") FILTER (WHERE v.status <> 'CANCELLED') AS "firstStart",
+      max(v."startAt") FILTER (WHERE v.status <> 'CANCELLED') AS "lastStart",
+      count(*) FILTER (WHERE v.status = 'COMPLETED')::int AS "completedVisits"
+    FROM "Visit" v WHERE v."companyId" = ${companyId} AND v."jobId" = ANY(${jobIds}::text[]) GROUP BY v."jobId"`;
+  const people = await tx.$queryRaw<{ jobId: string; assignees: string[] }[]>`
+    SELECT v."jobId", array_agg(DISTINCT u.name) AS assignees
+    FROM "Visit" v JOIN "VisitAssignment" a ON a."visitId" = v.id JOIN "User" u ON u.id = a."userId"
+    WHERE v."companyId" = ${companyId} AND v."jobId" = ANY(${jobIds}::text[]) AND v.status <> 'CANCELLED'
+    GROUP BY v."jobId"`;
+  const assignees = new Map(people.map((row) => [row.jobId, row.assignees]));
+  return new Map(visits.map((row) => [row.jobId, { ...row, assignees: assignees.get(row.jobId) ?? [] }]));
+}
+const startsWithin = ({ firstStart }: Schedule, window: { gte: Date; lt: Date }) =>
+  !!firstStart && firstStart >= window.gte && firstStart < window.lt;
 
 async function prepare(tx: Tx, companyId: string, input: { from?: string; to?: string; clientId?: string }) {
   if (!!input.from !== !!input.to) throw new BadRequestException('Choose both dates, or neither for all time');
@@ -216,10 +243,8 @@ async function customValues(tx: Tx, companyId: string, jobIds: string[]) {
   };
 }
 /** What both reports share about a job. */
-function common(job: JobRow, timeZone: string) {
-  const day = (value: Date | null | undefined) => (value ? localDate(value, timeZone) : null);
-  const live = liveVisits(job),
-    dated = live.filter((visit) => visit.startAt);
+function common(job: JobRow, schedule: Schedule, timeZone: string) {
+  const day = (value: Date | null) => (value ? localDate(value, timeZone) : null);
   const invoiceNumbers = [
     ...new Map(
       [...job.invoices, ...job.invoiceJobs.map((row) => row.invoice)].map((invoice) => [invoice.id, invoice.number]),
@@ -238,12 +263,10 @@ function common(job: JobRow, timeZone: string) {
     serviceStreet: job.property?.address ?? null,
     serviceCity: job.property?.city ?? null,
     servicePostalCode: job.property?.postalCode ?? null,
-    visitsAssignedTo: [
-      ...new Set(live.flatMap((visit) => visit.assignments.map((assignment) => assignment.user.name))),
-    ].sort((a, b) => a.localeCompare(b)),
+    visitsAssignedTo: [...schedule.assignees].sort((a, b) => a.localeCompare(b)),
     lineItems: lineSummary(job.lineItems),
-    scheduleStartDate: day(dated[0]?.startAt),
-    scheduleEndDate: day(dated.at(-1)?.startAt),
+    scheduleStartDate: day(schedule.firstStart),
+    scheduleEndDate: day(schedule.lastStart),
     invoiceNumbers,
   };
 }
@@ -277,9 +300,10 @@ export async function oneOffJobsReport(
     throw new BadRequestException(
       `More than ${MAX_REPORT_INVOICES.toLocaleString('en')} jobs match; choose a shorter date range or a client`,
     );
-  let jobs = await tx.job.findMany({ where, select: jobSelect, orderBy: { number: 'desc' } });
+  let jobs = await tx.job.findMany({ where, select: oneOffSelect, orderBy: { number: 'desc' } });
   // Scheduled start: the job's first dated visit falls in the range.
-  if (input.dateField === 'SCHEDULED_START' && window) jobs = jobs.filter((job) => startsWithin(job, window));
+  if (input.dateField === 'SCHEDULED_START' && window)
+    jobs = jobs.filter((job) => startsWithin(scheduleOf(job), window));
   const custom = await customValues(
     tx,
     companyId,
@@ -291,7 +315,7 @@ export async function oneOffJobsReport(
       .filter((entry) => entry.endedAt)
       .reduce((sum, entry) => sum + entry.durationSeconds, 0);
     return {
-      ...common(job, company.timeZone),
+      ...common(job, scheduleOf(job), company.timeZone),
       createdDate: localDate(job.createdAt, company.timeZone),
       closedDate: job.status !== 'ACTIVE' && job.completedAt ? localDate(job.completedAt, company.timeZone) : null,
       leadSource: job.client.leadSource?.name ?? null,
@@ -363,20 +387,29 @@ export async function recurringJobsReport(tx: Tx, companyId: string, query: unkn
     throw new BadRequestException(
       `More than ${MAX_REPORT_INVOICES.toLocaleString('en')} jobs match; choose more filters`,
     );
-  let jobs = await tx.job.findMany({ where, select: jobSelect, orderBy: { number: 'desc' } });
+  let jobs = await tx.job.findMany({
+    where,
+    select: { ...sharedSelect, billingBasis: true, totalCents: true, invoicingPlan: { select: { mode: true } } },
+    orderBy: { number: 'desc' },
+  });
+  const schedules = await recurringSchedules(
+    tx,
+    companyId,
+    jobs.map((job) => job.id),
+  );
   // Started: the job's first dated visit falls in the range.
-  if (window) jobs = jobs.filter((job) => startsWithin(job, window));
+  if (window) jobs = jobs.filter((job) => startsWithin(schedules.get(job.id) ?? unscheduled, window));
   const custom = await customValues(
     tx,
     companyId,
     jobs.map((job) => job.id),
   );
   const rows = jobs.map((job) => ({
-    ...common(job, company.timeZone),
+    ...common(job, schedules.get(job.id) ?? unscheduled, company.timeZone),
     billingType: billingTypeLabels[job.billingBasis] ?? job.billingBasis,
     invoiceReminders: reminderLabels[job.invoicingPlan?.mode ?? 'NONE'] ?? job.invoicingPlan?.mode ?? 'Off',
     totalCents: job.totalCents,
-    completedVisits: job.visits.filter((visit) => visit.status === 'COMPLETED').length,
+    completedVisits: schedules.get(job.id)?.completedVisits ?? 0,
     active: job.status === 'ACTIVE',
     custom: custom.of(job.id),
   }));

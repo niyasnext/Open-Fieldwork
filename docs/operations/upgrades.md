@@ -48,6 +48,12 @@ docker compose -f compose.yaml -f deploy/compose.app.yaml logs migrate
 The safest recovery is to restore the backup taken before the upgrade, fix the cause, and upgrade again. Do not edit
 migration files to get past an error; ask in the issue tracker if a migration fails on your data.
 
+## From 0.2.0
+
+The migration `202612310117_lookup_indexes` adds indexes to six tables and changes no data. A table cannot be changed while
+its index is built, but that is short: with 20,000 jobs, 60,000 invoice lines and 100,000 time entries, all six took less
+than a second together.
+
 ## From 0.1.0
 
 Version 0.2.0 replaces the 113 database migrations of 0.1.0 with a single one, the baseline. Nothing in your
