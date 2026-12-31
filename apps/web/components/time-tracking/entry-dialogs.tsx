@@ -206,7 +206,7 @@ export function EntryDialog({
       >
         {entry?.status === 'APPROVED' && (
           <p className="time-notice">
-            This entry is approved. Your changes are recorded in its history and its approval is retained.
+            This entry is approved. It stays approved, and your changes are kept in its history.
           </p>
         )}
         {running && (
@@ -281,7 +281,7 @@ export function DeleteEntryDialog({ entry, onClose, onSaved }: DialogProps & { e
         onSubmit={async () => {
           const body = { version: entry.version };
           await save(`time-entries/${entry.id}/delete`, { ...body, idempotencyKey: keyFor(body) });
-          onSaved('Time entry deleted. Its history is retained.');
+          onSaved('Time entry deleted.');
         }}
       >
         <p className="time-notice">

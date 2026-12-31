@@ -338,7 +338,7 @@ export function ExpenseTable({ expenses }: { expenses: ExpenseRecord[] }) {
                 <Link className="record-link" href={`/expenses/${expense.id}`}>
                   <strong>{expense.name || expense.description || 'Historical expense'}</strong>
                   <small>
-                    {expense.name ? expense.description : 'Original description retained'}
+                    {expense.name ? expense.description : 'Older expense'}
                     {expense.originalExpenseId && ' · Linked adjustment'}
                   </small>
                 </Link>

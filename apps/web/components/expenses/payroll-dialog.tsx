@@ -142,7 +142,7 @@ export function PayrollDialog({
           hint={
             includeTime
               ? `Includes eligible time ending through this date in ${getTimeZone()}, including earlier weeks. Running and deleted entries are excluded.`
-              : 'Not applied to expenses. The date is retained on the confirmation record only.'
+              : 'Not used for expenses.'
           }
         >
           <input

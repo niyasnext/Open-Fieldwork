@@ -876,7 +876,7 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
         <div className="info-note archived-client-note">
           <Archive size={17} />
           <span>
-            This client is archived. Their history is retained. Creating new work automatically reactivates their
+            This client is archived. Their history is still here. Creating new work automatically reactivates their
             record.
           </span>
         </div>

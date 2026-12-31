@@ -384,8 +384,8 @@ function InvoicingPlanDialog({
           <h3>Schedule preview</h3>
           <InvoicingReasons reasons={current.warnings} />
           <p className="invoicing-help">
-            {current.retainedReminderIds.length} existing reminders retained · {current.replacedReminderIds.length}{' '}
-            future reminders replaced.{' '}
+            {current.retainedReminderIds.length} existing reminders stay · {current.replacedReminderIds.length} future
+            reminders replaced.{' '}
             {current.mode === 'ON_CLOSE' || current.mode === 'AFTER_VISIT'
               ? 'This plan responds only to future completion events.'
               : ''}

@@ -237,8 +237,8 @@ export function ArchiveClientDialog({
     <Modal title={archived ? 'Reactivate this client' : 'Archive this client'} subtitle={client.name} onClose={onClose}>
       <p className="confirm-copy">
         {archived
-          ? 'Return this client to your active directory. Their existing history and details will be retained.'
-          : 'Remove this client from the active directory while retaining their history. Clients with open work cannot be archived; resolve their outstanding work first.'}
+          ? 'The client is back in your list of active clients, with everything they had.'
+          : 'The client leaves your list of active clients and keeps their history. A client with open work cannot be archived; finish or cancel that work first.'}
       </p>
       <Form
         onCancel={onClose}

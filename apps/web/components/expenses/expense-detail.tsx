@@ -128,7 +128,7 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
                 <dt>Accounting code</dt>
                 <dd>
                   {expense.accountingCodeLabel || 'No code selected'}
-                  {expense.accountingCodeLabel && <small>Label retained when this expense was assigned</small>}
+                  {expense.accountingCodeLabel && <small>The name when it was chosen</small>}
                 </dd>
               </div>
               <div>
@@ -156,7 +156,7 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
             <section className="card">
               <SectionTitle
                 title="Linked adjustments"
-                description="Each adjustment is a separate cost entry. The original payment is retained."
+                description="Each adjustment is a cost of its own. The payment stays as it was."
               />
               <div className="expense-adjustments">
                 {expense.adjustments.map((item) => (
@@ -208,7 +208,7 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
           expense={expense}
           user={user}
           onClose={() => setDialog(null)}
-          onSaved={() => saved('Expense corrected. Its history is retained.')}
+          onSaved={() => saved('Expense corrected.')}
         />
       )}
       {dialog === 'adjust' && (
@@ -234,12 +234,12 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
                 { version: expense.version, reason: value(data, 'reason') },
                 'DELETE',
               );
-              saved('Expense deleted from operational totals. History is retained.');
+              saved('Expense deleted.');
             }}
           >
             <p className="expense-notice warning">
-              Remove {money(expense.amountCents)} from operational totals? This retains the expense and receipt history.
-              A paid expense cannot be deleted.
+              Remove {money(expense.amountCents)} from your costs? The expense and its receipts stay in the history. A
+              paid expense cannot be deleted.
             </p>
             <Field label="Reason for deletion" required>
               <textarea name="reason" rows={3} required maxLength={1000} />

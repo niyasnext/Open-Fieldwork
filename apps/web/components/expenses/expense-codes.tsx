@@ -73,7 +73,7 @@ export function ExpenseCodesDialog({
                 { label: value(data, 'label'), ...(edit !== 'new' ? { version: edit.version } : {}) },
                 edit === 'new' ? 'POST' : 'PATCH',
               );
-              changed('Accounting code saved. Historical expense labels were retained.');
+              changed('Accounting code saved. Existing expenses keep the old name.');
             }}
           >
             <Field label="Code label" required>
