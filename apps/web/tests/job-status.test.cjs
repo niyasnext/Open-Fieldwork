@@ -47,6 +47,8 @@ test('the jobs summary counts late, action-required and to-invoice jobs', () => 
 
 test('job actions confirm with specific messages', () => {
   assert.equal(jobs.jobActionNotice('Reopen job'), 'Job reopened.');
+  assert.equal(jobs.jobActionNotice('Create invoice'), 'Draft invoice created.');
+  assert.equal(jobs.jobActionNotice('Mark invoice as sent'), 'Invoice marked as sent.');
   assert.equal(jobs.jobActionNotice('Archive quote'), null);
 });
 

@@ -55,7 +55,16 @@ export function closeJobCopy(counts: { due: number; later: number }, dueChoice: 
 
 /** Success messages for job actions confirmed on the job page. */
 export function jobActionNotice(label: string): string | null {
-  return ({ 'Reopen job': 'Job reopened.' } as Record<string, string>)[label] ?? null;
+  return (
+    (
+      {
+        'Reopen job': 'Job reopened.',
+        'Create invoice': 'Draft invoice created.',
+        'Mark invoice as sent': 'Invoice marked as sent.',
+        'Reopen invoice': 'Invoice reopened.',
+      } as Record<string, string>
+    )[label] ?? null
+  );
 }
 
 /**

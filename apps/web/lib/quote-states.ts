@@ -42,6 +42,8 @@ export function quoteActionNotice(label: string): string | null {
         'Record approval': 'Approval recorded.',
         'Request changes': 'Quote marked as changes requested.',
         'Archive quote': 'Quote archived.',
+        'Convert to quote': 'Quote created.',
+        'Convert to job': 'Job created.',
       } as Record<string, string>
     )[label] ?? null
   );

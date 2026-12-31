@@ -10,7 +10,7 @@ test('Screens say what happens to a message, by how email leaves this Open Field
     'Statement queued for the local test mailbox with the PDF attached.',
     'local wording is unchanged',
   );
-  assert.equal(`queued.${mail.mailNotDelivered()}`, 'queued. It is not delivered to the customer.');
+  assert.equal(`queued.${mail.mailNotDelivered()}`, 'queued. It is not delivered to the client.');
   mail.setMailDelivery('SMTP_RELAY');
   assert.equal(
     `Statement ${mail.mailQueued()} with the PDF attached.`,

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Columns3 } from 'lucide-react';
-import { companyDateKey } from '@/lib/api';
+import { companyDateKey, date, time } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { dateLabel } from '@/lib/time-presentation';
 import {
@@ -72,7 +72,7 @@ export function ClientCommunicationsCard({ refresh }: { refresh: number }) {
   const fileName = `client-communications-${range.from && range.to ? `${range.from}-to-${range.to}` : 'all-time'}.csv`;
   const cell = (row: CommunicationReportRow, key: string) => {
     if (key === 'sentDate') return row.sentDate ? dateLabel(row.sentDate, { year: 'numeric' }) : '—';
-    if (key === 'requestedAt') return new Date(row.requestedAt).toLocaleString();
+    if (key === 'requestedAt') return `${date(row.requestedAt)}, ${time(row.requestedAt)}`;
     if (key === 'to') return row.to.join(', ') || '—';
     if (key === 'subject') {
       const item = { type: row.outboxType, reference: row.reference } as unknown as Communication;

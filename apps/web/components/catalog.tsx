@@ -150,7 +150,7 @@ export function Catalog({ refresh, notify, user }: PageProps) {
                     <td>
                       <div className={`record-link${item.imageId ? ' with-image' : ''}`}>
                         {item.imageId && <ItemImageThumb src={itemImageSrc(item.imageId)} alt={item.name} />}
-                        <div>
+                        <div className="record-link">
                           <strong>{item.name}</strong>
                           <small>{item.description || 'No description'}</small>
                         </div>
@@ -371,7 +371,7 @@ function CatalogItemDialog({
                     if (event.target.checked && maxQuantity < 2) setMaxQuantity(5);
                   }}
                 />
-                Allow customers to select quantity
+                Allow clients to select quantity
               </label>
               {allowQuantity && (
                 <span className="booking-quantity">

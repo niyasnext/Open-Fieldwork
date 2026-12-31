@@ -61,7 +61,7 @@ Every route is office-only and needs requests EDIT, quotes EDIT, everyone's sche
   - the Won and Lost boxes (opening the report);
   - search, salesperson, created-date presets (last week, last 30 days, last month, this month, this year, last 12 months, custom; weeks start on Monday) and sort;
   - one column per stage, with a count and value.
-- **Cards** open the brief panel. It has client details, View request or quote, the salesperson, **Mark as lost** (suggested reasons or Other), and tasks (add, complete or reopen, delete).
+- **Cards** open the brief panel. It has client details, View request or quote, the salesperson, **Mark as lost** (suggested reasons or Other), and tasks (add, complete or reopen, delete). It works like a dialog: the focus moves into it, Escape closes it (unless the field in use holds text), and the focus returns to the card.
 - **The Sales outcomes view** filters by All, Won or Lost and by closed date (with All time).
 
 ## Drag and drop

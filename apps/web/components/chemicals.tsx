@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Download, FlaskConical, Mail, Pencil, Plus, Trash2 } from 'lucide-react';
-import { calendarDate, date, reachServer, save, type Client, type User } from '@/lib/api';
+import { calendarDate, companyDateKey, date, reachServer, save, type Client, type User } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { can } from '@/lib/permissions';
 import {
@@ -716,7 +716,7 @@ function TreatmentDialog({
                     type="date"
                     name="appliedOn"
                     required
-                    defaultValue={treatment?.appliedOn ?? new Intl.DateTimeFormat('en-CA').format(new Date())}
+                    defaultValue={treatment?.appliedOn ?? companyDateKey(new Date())}
                   />
                 </Field>
                 <Field label="Start time">

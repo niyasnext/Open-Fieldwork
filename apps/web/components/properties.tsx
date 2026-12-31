@@ -13,7 +13,7 @@ import { PropertyForm } from './crm-forms';
 import { WorkTable, type WorkKind } from './work';
 import type { PageProps } from './workspace';
 import { CustomFieldsCard } from './custom-fields';
-import { can } from '@/lib/permissions';
+import { can, canCreate } from '@/lib/permissions';
 import { PropertyLocationCard } from './maps';
 
 type HistoryTab = WorkKind | 'visits' | 'assessments' | 'treatments';
@@ -71,10 +71,12 @@ export function Properties({ id, refresh, notify, user }: PageProps & { id?: str
           </div>
         </div>
         <div className="action-group">
-          <Button variant="secondary" onClick={() => setEditing(true)}>
-            <Pencil size={14} />
-            Edit property
-          </Button>
+          {can(user, { area: 'clients', level: 'EDIT' }) && (
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              <Pencil size={14} />
+              Edit property
+            </Button>
+          )}
           {can(user, { area: 'clients', level: 'DELETE' }) && (
             <Button variant="secondary" onClick={() => setDeleting(true)}>
               <Trash2 size={14} />
@@ -106,12 +108,14 @@ export function Properties({ id, refresh, notify, user }: PageProps & { id?: str
               <p>{property.accessNotes || 'No access notes provided.'}</p>
             </div>
             <div className="stack-links">
-              {(['requests', 'quotes', 'jobs', 'invoices'] as const).map((kind) => (
-                <Link key={kind} href={`/${kind}?new=1&clientId=${clientId}&propertyId=${property.id}`}>
-                  New {kind.slice(0, -1)}
-                  <ChevronRight size={15} />
-                </Link>
-              ))}
+              {(['requests', 'quotes', 'jobs', 'invoices'] as const)
+                .filter((kind) => canCreate(user, kind))
+                .map((kind) => (
+                  <Link key={kind} href={`/${kind}?new=1&clientId=${clientId}&propertyId=${property.id}`}>
+                    New {kind.slice(0, -1)}
+                    <ChevronRight size={15} />
+                  </Link>
+                ))}
             </div>
           </section>
           <PropertyLocationCard property={property} user={user} notify={notify} />

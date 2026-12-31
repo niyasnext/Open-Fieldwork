@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Columns3 } from 'lucide-react';
 import { useResource } from '@/lib/hooks';
+import { date, time } from '@/lib/api';
 import { dateLabel } from '@/lib/time-presentation';
 import { visibleColumns } from '@/lib/invoices-report';
 import { ChecklistFileDownload } from '../checklists/file-download';
@@ -166,7 +167,7 @@ export function ContactInfoCard({ refresh }: { refresh: number }) {
                   {columns.map((key) => (
                     <th scope="col" key={key} className={key === 'taxRate' ? 'numeric' : undefined}>
                       {view === 'contacts' && key === 'lead' && data.asOf
-                        ? `Lead (as of ${new Date(data.asOf).toLocaleString()})`
+                        ? `Lead (as of ${date(data.asOf)}, ${time(data.asOf)})`
                         : label(key)}
                     </th>
                   ))}

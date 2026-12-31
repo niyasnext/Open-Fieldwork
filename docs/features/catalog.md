@@ -91,7 +91,7 @@ Implemented in `apps/api/src/operations/catalog-transfer.ts`.
   - **Blank cells:** a blank booking cell keeps the item's value, and new items start without booking defaults.
   - **Row errors:** for example "Duration mins must be 15 to 720 in steps of 15." or "A bookable item needs a service duration.".
   - **Export:** writes TRUE/FALSE and numbers (a blank duration when none is set), and it re-imports unchanged.
-- **Web:** the item dialog has an **Online booking** group: **Bookable in online booking** (choosing it sets an hour if no duration is set), **Service duration** and **Allow customers to select quantity** with the range. The import dialog names the optional columns and says blank booking cells keep the item's values.
+- **Web:** the item dialog has an **Online booking** group: **Bookable in online booking** (choosing it sets an hour if no duration is set), **Service duration** and **Allow clients to select quantity** with the range. The import dialog names the optional columns and says blank booking cells keep the item's values.
 
 ## Adding a typed line to the catalog
 

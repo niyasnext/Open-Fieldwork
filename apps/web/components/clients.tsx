@@ -51,7 +51,7 @@ import { toastKey, toastRecord } from '@/lib/toast';
 import type { ClientCommunications } from '@/lib/client-communications';
 import { ClientChemicalTreatments } from './chemicals';
 import { CustomFieldsCard } from './custom-fields';
-import { can, onMenu } from '@/lib/permissions';
+import { can, canCreate, onMenu } from '@/lib/permissions';
 import {
   clientLayout,
   clientLayoutKey,
@@ -469,12 +469,14 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
                   ? 'No archived clients'
                   : 'Great service starts with a client'
             }
-            text="Try another filter or add a new client to your directory."
+            text={canEdit ? 'Try another filter or add a new client to your directory.' : 'Try another filter.'}
             action={
-              <Button variant="secondary" onClick={() => setModal('client')}>
-                <Plus size={15} />
-                Add client
-              </Button>
+              canEdit && (
+                <Button variant="secondary" onClick={() => setModal('client')}>
+                  <Plus size={15} />
+                  Add client
+                </Button>
+              )
             }
           />
         )}
@@ -634,6 +636,7 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
     setEditingContact(null);
     notify(message);
   };
+  const canEdit = can(user, { area: 'clients', level: 'EDIT' });
   const sectionViews: Record<ClientSection, React.ReactNode> = {
     billing: user.role !== 'FIELD' && can(user, { area: 'invoices', level: 'VIEW' }) && (
       <ClientBillingCard
@@ -651,10 +654,12 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
           title="Service properties"
           description="Addresses, access details, and service history."
           action={
-            <Button variant="secondary" onClick={() => setModal('property')}>
-              <Plus size={15} />
-              Add property
-            </Button>
+            canEdit && (
+              <Button variant="secondary" onClick={() => setModal('property')}>
+                <Plus size={15} />
+                Add property
+              </Button>
+            )
           }
         />
         {client.properties?.length ? (
@@ -674,7 +679,10 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
             ))}
           </div>
         ) : (
-          <Empty title="Add their first service property" text="Save the addresses your team visits." />
+          <Empty
+            title={canEdit ? 'Add their first service property' : 'No service properties'}
+            text={canEdit ? 'Save the addresses your team visits.' : 'The addresses your team visits appear here.'}
+          />
         )}
       </section>
     ),
@@ -684,16 +692,18 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
           title="Additional contacts"
           description="People to contact for billing, access, and service."
           action={
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setEditingContact(null);
-                setModal('contact');
-              }}
-            >
-              <Plus size={15} />
-              Add contact
-            </Button>
+            canEdit && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setEditingContact(null);
+                  setModal('contact');
+                }}
+              >
+                <Plus size={15} />
+                Add contact
+              </Button>
+            )
           }
         />
         {client.contacts?.some((contact) => contact.active === false) && (
@@ -712,16 +722,18 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
                     <strong>{contact.name}</strong>
                     <small>{contact.role || 'Client contact'}</small>
                   </div>
-                  <button
-                    className="icon-button"
-                    aria-label={`Edit ${contact.name}`}
-                    onClick={() => {
-                      setEditingContact(contact);
-                      setModal('contact');
-                    }}
-                  >
-                    <Pencil size={15} />
-                  </button>
+                  {canEdit && (
+                    <button
+                      className="icon-button"
+                      aria-label={`Edit ${contact.name}`}
+                      onClick={() => {
+                        setEditingContact(contact);
+                        setModal('contact');
+                      }}
+                    >
+                      <Pencil size={15} />
+                    </button>
+                  )}
                 </div>
                 {contact.email && (
                   <a href={`mailto:${contact.email}`}>
@@ -959,7 +971,7 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
             )}
             <div className="stack-links">
               {(['requests', 'quotes', 'jobs', 'invoices'] as const)
-                .filter((kind) => user.role === 'FIELD' || can(user, { area: kind, level: 'EDIT' }))
+                .filter((kind) => canCreate(user, kind))
                 .map((kind) =>
                   kind === 'invoices' && user.role !== 'FIELD' ? (
                     <button key={kind} type="button" aria-haspopup="dialog" onClick={() => setModal('invoice')}>

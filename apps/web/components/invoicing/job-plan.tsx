@@ -114,7 +114,7 @@ export function JobInvoicingPlan({
               View this job’s reminder queue and history
             </Link>
             <p className="invoicing-help">
-              Preparing a draft remains a staff action. No customer messages, automatic invoice issue, or payments are
+              Preparing a draft remains a staff action. No client messages, automatic invoice issue, or payments are
               scheduled here.
             </p>
           </>

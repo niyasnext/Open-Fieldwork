@@ -249,7 +249,7 @@ function RulesEditor({
       <LocalCaptureNotice disabled={initial.adapter === 'DISABLED'} relay={initial.adapter === 'SMTP_RELAY'} />
       <p className="reminder-help">
         {editable
-          ? 'Changes affect the company’s future unsent reminders. A past time is skipped when rules change; a captured or individually canceled reminder never repeats.'
+          ? 'Changes affect the company’s future unsent reminders. A past time is skipped when rules change; a captured or individually cancelled reminder never repeats.'
           : 'These company rules are read only for your account. An administrator can change them.'}{' '}
         All times use {initial.timeZone}.
       </p>

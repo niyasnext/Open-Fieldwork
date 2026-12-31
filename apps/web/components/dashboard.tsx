@@ -323,10 +323,12 @@ export function Dashboard({ refresh, user }: PageProps) {
               title="Recent activity"
               description="The latest from across your workspace."
               action={
-                <Link className="text-link" href="/audit">
-                  View all
-                  <ArrowRight size={15} />
-                </Link>
+                user.role === 'ADMIN' && (
+                  <Link className="text-link" href="/audit">
+                    View all
+                    <ArrowRight size={15} />
+                  </Link>
+                )
               }
             />
             {recentActivity.length ? (

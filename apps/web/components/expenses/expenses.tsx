@@ -113,7 +113,7 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
             {
               label: 'Recorded cost',
               amount: page.totals.amountCents,
-              detail: `${page.totals.count} nondeleted records · credits included`,
+              detail: `${page.totals.count} ${page.totals.count === 1 ? 'record' : 'records'} · credits included`,
             },
             {
               label: 'General costs',
@@ -289,9 +289,9 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
             </Select>
           </div>
           <p className="expense-help">
-            Totals cover all matching nondeleted expenses. The through date is included. CSV exports support up to 366
-            days and 10,000 rows. The job chooser lists up to 50 active jobs; search by job or client name above for
-            historical work.
+            Totals cover all matching expenses, without deleted ones. The through date is included. CSV exports support
+            up to 366 days and 10,000 rows. The job chooser lists up to 50 active jobs; search by job or client name
+            above for historical work.
           </p>
           {rangeError && <ErrorMessage message={rangeError} />}
           {options.error && <ErrorMessage message={`Filter choices: ${options.error}`} retry={options.reload} />}

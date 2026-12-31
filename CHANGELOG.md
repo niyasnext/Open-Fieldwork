@@ -82,6 +82,19 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - A new client portal link opened in the same browser tab now opens at once, and nothing of the earlier link stays on
   the screen.
 - An incomplete client portal link explains that the client should ask for a new one.
+- Buttons for adding or editing requests, quotes, jobs, invoices, clients, properties, contacts and invoicing
+  reminders appear only for people whose permissions allow it. Team, Settings and Activity log say clearly when you
+  have no access.
+- The opportunity panel in the pipeline works with the keyboard: it takes the focus, Escape closes it, and you return
+  to the card you came from.
+- New chemical treatments start with today's date in the company's time zone, and the client communications and
+  contact reports show times in it, whatever the computer's own zone is.
+- Long titles, email addresses and custom values no longer push client, quote, job and invoice pages off a small
+  screen, and the reminder settings fit a tablet.
+- The catalog shows each description under its name, long lists of paid invoices wrap in the payments list, and the
+  note about chemical tracking has room below it.
+- Clearer words: "Draft invoice created." instead of "Create invoice completed.", "cancelled" spelled one way, and
+  "client" instead of "customer".
 - When the server cannot be reached, the app says so in plain words instead of "Failed to fetch".
 - The taxation report (cash) counts returned deposit credit in the period in which it was returned, and shows it with
   the refunds. The figures for a past period no longer change when credit is returned later.

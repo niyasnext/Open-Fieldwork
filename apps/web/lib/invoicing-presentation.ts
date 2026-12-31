@@ -117,7 +117,7 @@ export function invoicingHistoryValue(
     return {
       text:
         (
-          { OPEN: 'Open', INVOICED: 'Invoice created', DISMISSED: 'Dismissed', CANCELED: 'Canceled' } as Record<
+          { OPEN: 'Open', INVOICED: 'Invoice created', DISMISSED: 'Dismissed', CANCELED: 'Cancelled' } as Record<
             string,
             string
           >

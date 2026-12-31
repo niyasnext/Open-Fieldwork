@@ -17,8 +17,8 @@ const pick = (mode: MailDelivery, local: string, relay: string, off: string) =>
 /** "queued for the local test mailbox" · "queued to send" · "queued; email is not set up yet". */
 export const mailQueued = (mode = active) =>
   pick(mode, 'queued for the local test mailbox', 'queued to send', 'queued; email is not set up yet');
-/** A sentence after "queued" (with its leading space): " It is not delivered to the customer." · "" · " Nothing is sent until email is set up." */
-export const mailNotDelivered = (who = 'customer', mode = active) =>
+/** A sentence after "queued" (with its leading space): " It is not delivered to the client." · "" · " Nothing is sent until email is set up." */
+export const mailNotDelivered = (who = 'client', mode = active) =>
   pick(mode, ` It is not delivered to the ${who}.`, '', ' Nothing is sent until email is set up.');
 /** In brackets after a message (with its leading space): " (local test mailbox only)" · "" · " (email is not set up yet)". */
 export const mailOnly = (mode = active) => pick(mode, ' (local test mailbox only)', '', ' (email is not set up yet)');

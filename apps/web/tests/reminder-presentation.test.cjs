@@ -49,10 +49,11 @@ test('the current plan follows company slots without reordering or including ret
   assert.equal(currentReminderPlan(rows, null).length, 0);
 });
 
-test('queued and authorized messages never present as captured or delivered to a customer', () => {
+test('queued and authorized messages never present as captured or delivered to a client', () => {
   assert.equal(reminderStateLabel('QUEUED'), 'Queued for local capture');
   assert.equal(reminderStateLabel('AUTHORIZED'), 'Authorized; capture not confirmed');
   assert.equal(reminderStateLabel('DELIVERED_LOCAL'), 'Captured locally');
+  assert.equal(reminderStateLabel('CANCELED'), 'Cancelled');
   assert.equal(reminderStateLabel('UNRECOGNIZED_STATUS'), 'Unrecognized status');
   assert.doesNotMatch(reminderStateLabel('UNRECOGNIZED_STATUS'), /captured|delivered|sent/i);
   assert.match(reminderReasonLabel('NO_SEND_EPISODE'), /No original send and recipient record/);

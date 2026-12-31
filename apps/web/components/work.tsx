@@ -92,7 +92,7 @@ import {
   quoteLineState,
 } from '@/lib/quote-options';
 import { InvoiceDeliveryDialog, InvoiceEmailDialog } from './invoicing/delivery';
-import { can, type Area, type Requirement } from '@/lib/permissions';
+import { can, canCreate, type Area, type Requirement } from '@/lib/permissions';
 import {
   archiveQuoteCopy,
   archivedQuoteNote,
@@ -154,6 +154,7 @@ export function WorkList({ kind, refresh, notify, user }: PageProps & { kind: Wo
   );
   const rows = kind === 'jobs' ? sortJobs(filtered, jobSort, new Date()) : filtered;
   const attention = kind === 'requests' ? requestAttention(records) : null;
+  const creates = canCreate(user, kind);
   const jobsAttention = kind === 'jobs' && user.role !== 'FIELD' ? jobAttention(records) : null;
   return (
     <>
@@ -315,13 +316,12 @@ export function WorkList({ kind, refresh, notify, user }: PageProps & { kind: Wo
                     Templates
                   </Button>
                 )}
-              {can(user, { area: kind as Area, level: 'EDIT' }) &&
-                (kind === 'requests' || can(user, { switch: 'showPricing' })) && (
-                  <Button onClick={() => setCreate(true)}>
-                    <Plus size={17} />
-                    New {singular[kind]}
-                  </Button>
-                )}
+              {creates && (
+                <Button onClick={() => setCreate(true)}>
+                  <Plus size={17} />
+                  New {singular[kind]}
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -333,13 +333,22 @@ export function WorkList({ kind, refresh, notify, user }: PageProps & { kind: Wo
           <WorkTable kind={kind} rows={rows} showFinancial={user.role !== 'FIELD'} />
         ) : (
           <Empty
-            title={search || status !== 'all' ? `No matching ${kind}` : `Your first ${singular[kind]} starts here`}
+            title={
+              search || status !== 'all'
+                ? `No matching ${kind}`
+                : creates
+                  ? `Your first ${singular[kind]} starts here`
+                  : `No ${kind} yet`
+            }
             text={
               search || status !== 'all'
                 ? 'Try another search or status filter.'
-                : `Create a ${singular[kind]} to keep your business moving forward.`
+                : creates
+                  ? `Create ${kind === 'invoices' ? 'an' : 'a'} ${singular[kind]} to keep your business moving forward.`
+                  : `${user.role === 'FIELD' ? 'Jobs you are assigned to' : `Your company’s ${kind}`} appear here.`
             }
             action={
+              creates &&
               !search &&
               status === 'all' && (
                 <Button onClick={() => setCreate(true)}>
@@ -354,7 +363,7 @@ export function WorkList({ kind, refresh, notify, user }: PageProps & { kind: Wo
           {rows.length} {rows.length === 1 ? singular[kind] : kind}
         </div>
       </section>
-      {create && (
+      {create && creates && (
         <WorkCreator
           kind={kind}
           isAdmin={user.role === 'ADMIN'}
@@ -928,7 +937,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
     try {
       const result = await save<Work & { quote?: Work; job?: Work; invoice?: Work }>(action.path, action.data);
       setModal(null);
-      notify(quoteActionNotice(action.label) ?? jobActionNotice(action.label) ?? `${action.label} completed.`);
+      notify(quoteActionNotice(action.label) ?? jobActionNotice(action.label) ?? 'Saved.');
       if (action.to) {
         const next = result.id || result.job?.id || result.quote?.id || result.invoice?.id;
         if (next) router.push(`/${action.to}/${next}`);
@@ -1771,7 +1780,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
         <Modal title="Close invoice as bad debt" onClose={() => setModal(null)}>
           <p className="confirm-copy">
             Write off the remaining balance of {money((record.totalCents || 0) - (record.paidCents || 0))} as
-            uncollectible. The invoice stays in your records, leaves outstanding balances, is hidden from the customer
+            uncollectible. The invoice stays in your records, leaves outstanding balances, is hidden from the client
             portal and accepts no payment or email until it is reopened. Unsent payment reminders are cancelled; the
             client is not notified.
           </p>
@@ -1801,7 +1810,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
           onClose={() => setModal(null)}
           onSent={() => {
             setModal(null);
-            notify('Issue invoice completed.');
+            notify('Invoice issued.');
           }}
         />
       )}
