@@ -59,6 +59,7 @@ import { quoteWords } from '../operations/document-settings';
 import { localDate } from '../time/time-policy';
 import { rotatePortalLink } from '../portal/portal-links';
 import { newResetToken, resetEmailText, resetLink } from '../auth/password-reset-policy';
+import { deleteExpiredSessions } from '../auth/expired-sessions';
 import { generalEmailPayload, loginEmailPayload } from '../crm/client-emails';
 
 // A staff password reset email; the token is made when the email is composed.
@@ -70,6 +71,7 @@ const mfaRemovedPayload = z
 
 export const MAX_DELIVERY_ATTEMPTS = 5;
 export const DELIVERY_LEASE_MS = 60_000;
+const SESSION_SWEEP_MS = 60_000;
 export const retryDelayMs = (attempt: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.max(0, attempt - 1));
 export const safeDeliveryError = (error: unknown) => {
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
@@ -213,6 +215,7 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private activeRun?: Promise<void>;
   private stopped = false;
+  private lastSessionSweep = 0;
   constructor(
     private readonly db: PrismaService,
     private readonly mail: LocalMailAdapter,
@@ -290,6 +293,10 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
     await step('queued emails', async () => {
       for (let count = 0; count < 10; count++) if (!(await this.runOnce())) break;
     });
+    if (Date.now() - this.lastSessionSweep >= SESSION_SWEEP_MS) {
+      this.lastSessionSweep = Date.now();
+      await step('expired sessions', () => deleteExpiredSessions(this.db));
+    }
   }
 
   async list(actor: Actor) {

@@ -401,11 +401,11 @@ export class ClientsController {
     const timeZone = await companyTimeZone(this.db, req.actor.companyId);
     const { recentStart, previousStart, yearStart } = metricWindows(new Date(), timeZone);
     const [row] = await this.db.$queryRaw<Record<string, bigint>[]>(Prisma.sql`
-      WITH lifecycle AS (
+      WITH lifecycle AS MATERIALIZED (
         SELECT c."createdAt", LEAST(
-          (SELECT min(j."createdAt") FROM "Job" j WHERE j."clientId" = c.id),
-          (SELECT min(i."issuedAt") FROM "Invoice" i WHERE i."clientId" = c.id),
-          (SELECT min(q."approvedAt") FROM "Quote" q WHERE q."clientId" = c.id)) AS "clientSince"
+          (SELECT min(j."createdAt") FROM "Job" j WHERE j."companyId" = c."companyId" AND j."clientId" = c.id),
+          (SELECT min(i."issuedAt") FROM "Invoice" i WHERE i."companyId" = c."companyId" AND i."clientId" = c.id),
+          (SELECT min(q."approvedAt") FROM "Quote" q WHERE q."companyId" = c."companyId" AND q."clientId" = c.id)) AS "clientSince"
         FROM "Client" c WHERE c."companyId" = ${req.actor.companyId} ${clientListOff(req.actor) ? Prisma.sql`AND ${assignedClientsSql(req.actor.id)}` : Prisma.empty})
       SELECT
         count(*) FILTER (WHERE "createdAt" >= ${recentStart}) AS "newLeads",

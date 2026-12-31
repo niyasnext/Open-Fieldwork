@@ -19,6 +19,13 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - **Breaking for API users:** `POST /jobs/:id/signatures` requires `expectedUpdatedAt`, the `updatedAt` of the job the
   client looked at, and `idempotencyKey`. A job that changed since then answers 409 with `code: "JOB_UPDATED"`. A job
   page that was open during the upgrade needs to be reloaded once.
+- Large companies: the numbers above the client list, the lead conversion insight, Business reports and the Recurring
+  jobs report load much faster. With 5,000 clients and 20,000 jobs, the client numbers now take less than a second
+  instead of more than 20, and Business reports half a second instead of 7. All figures stay the same.
+- New database indexes for invoice, job and quote lines, time entries, visit assignments and requests
+  (`202612310117_lookup_indexes`). No data changes, and adding them takes less than a second for a company of that
+  size.
+- Expired sign-in sessions are deleted from the database, up to 1000 a minute.
 
 ### Fixed
 
@@ -56,6 +63,7 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - Moving or renaming a task or event through the API keeps its instructions or details when they are not sent.
 - Changing an older monthly series that started on the 31st keeps its visits on the last day of each month instead of
   skipping the shorter months.
+- The Team productivity report for all time no longer fails for companies with more than about 32,000 visits.
 - A job's repeating schedule follows the same access rules everywhere.
 - A refund can be dated on the day of its payment, or today before noon. Refund dates now follow the company's time
   zone.

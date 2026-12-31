@@ -54,8 +54,8 @@ export function metricWindows(now: Date, timeZone: string) {
 /** Last activity: the latest change to the client or any of its requests, quotes, jobs and invoices. */
 export const lastActivitySql = (ids: string[]) => Prisma.sql`
   SELECT c.id, GREATEST(c."updatedAt",
-    (SELECT max(r."updatedAt") FROM "ServiceRequest" r WHERE r."clientId" = c.id),
-    (SELECT max(q."updatedAt") FROM "Quote" q WHERE q."clientId" = c.id),
-    (SELECT max(j."updatedAt") FROM "Job" j WHERE j."clientId" = c.id),
-    (SELECT max(i."updatedAt") FROM "Invoice" i WHERE i."clientId" = c.id)) AS "lastActivityAt"
+    (SELECT max(r."updatedAt") FROM "ServiceRequest" r WHERE r."companyId" = c."companyId" AND r."clientId" = c.id),
+    (SELECT max(q."updatedAt") FROM "Quote" q WHERE q."companyId" = c."companyId" AND q."clientId" = c.id),
+    (SELECT max(j."updatedAt") FROM "Job" j WHERE j."companyId" = c."companyId" AND j."clientId" = c.id),
+    (SELECT max(i."updatedAt") FROM "Invoice" i WHERE i."companyId" = c."companyId" AND i."clientId" = c.id)) AS "lastActivityAt"
   FROM "Client" c WHERE c.id = ANY(${ids}::text[])`;

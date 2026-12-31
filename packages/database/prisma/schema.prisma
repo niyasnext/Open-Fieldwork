@@ -583,6 +583,7 @@ model ServiceRequest {
   /// The images its form submission included.
   formImages RequestFormImage[]
   @@index([companyId,status])
+  @@index([companyId,clientId])
 }
 model Quote {
   id String @id @default(cuid())
@@ -1155,6 +1156,7 @@ model QuoteLineItem {
   /// One image per line item, shown to the client in the client hub (not on the PDF).
   imageId String?
   image ItemImage? @relation(fields:[imageId],references:[id])
+  @@index([quoteId,position])
 }
 model Job {
   id String @id @default(cuid())
@@ -1230,6 +1232,7 @@ model JobLineItem {
   /// The converted quote item's image, read-only on the job.
   imageId String?
   image ItemImage? @relation(fields:[imageId],references:[id])
+  @@index([jobId,position])
 }
 model Visit {
   id String @id @default(cuid())
@@ -1275,6 +1278,7 @@ model VisitAssignment {
   userId String
   user User @relation(fields:[userId],references:[id])
   @@id([visitId,userId])
+  @@index([userId])
 }
 model Invoice {
   id String @id @default(cuid())
@@ -1373,6 +1377,7 @@ model InvoiceLineItem {
   charge InvoiceCharge? @relation(fields:[chargeId],references:[id],onDelete:Restrict)
   /// Due This Invoice: on a progress invoice, this line's share of the installment; totalCents stays the item total.
   dueCents Int?
+  @@index([invoiceId,position])
 }
 model VisitLineItem {
   id String @id @default(cuid())
@@ -1941,6 +1946,7 @@ model TimeEntry {
   waypoints TimeWaypoint[]
   @@index([companyId,userId,startedAt])
   @@index([companyId,status,endedAt])
+  @@index([jobId])
 }
 enum TimeSource {
   MANUAL

@@ -7,6 +7,7 @@ import { signInUrl } from '../portal/client-hub-sign-in';
 import { localDate } from '../time/time-policy';
 import { currencyOf } from './countries';
 import { alertLabel } from './profit-alerts-policy';
+import { jobTotalsSql, type JobTotals } from './job-totals';
 import {
   BadRequestException,
   Body,
@@ -60,7 +61,6 @@ import { accessibleJob, admin, fieldVisit, nameAndAddressVisit, office, safeUser
 import { PrismaService, record } from '../common/prisma';
 import { cents, id, optionalText, parse, text, pageLimit } from '../common/validation';
 import { removesLastAdministrator } from './user-policy';
-import { roundedLineCents } from '../common/money';
 import { quoteDisclaimerSetting } from '../work/quote-details';
 import { checkCompanySettings, companySettingsFields, companySettingsSelect } from './company-settings';
 import { invoiceAging } from '../finance/receivables-report';
@@ -821,31 +821,28 @@ class ReportingController {
   async reports(@Req() req: AuthRequest) {
     office(req.actor);
     const companyId = req.actor.companyId;
-    const [jobRecords, invoices, payments, generalExpenses, deposits, refunds, profitFlags, reportCompany] =
+    const [jobTotals, invoices, payments, generalExpenses, deposits, refunds, profitFlags, reportCompany] =
       await this.db.$transaction(
         [
-          this.db.job.findMany({
-            where: { companyId },
-            include: {
-              client: true,
-              lineItems: true,
-              expenses: { where: { deletedAt: null } },
-              timeEntries: { where: { deletedAt: null, payable: true, endedAt: { not: null } } },
-              invoices: true,
-              invoiceJobs: { include: { invoice: { select: { status: true } } } },
-              visits: {
-                where: { status: 'COMPLETED' },
-                include: { lineItems: true },
-              },
-            },
-            orderBy: { createdAt: 'desc' },
-          }),
+          this.db.$queryRaw<JobTotals[]>(jobTotalsSql(companyId)),
           this.db.invoice.findMany({
             where: {
               companyId,
               status: { in: ['ISSUED', 'PARTIALLY_PAID', 'PAID', 'BAD_DEBT'] },
             },
-            include: { client: { select: { name: true } } },
+            select: {
+              id: true,
+              number: true,
+              status: true,
+              dueAt: true,
+              subtotalCents: true,
+              discountCents: true,
+              totalCents: true,
+              paidCents: true,
+              badDebtCents: true,
+              badDebtAt: true,
+              client: { select: { name: true } },
+            },
           }),
           this.db.payment.aggregate({
             where: { companyId },
@@ -884,49 +881,26 @@ class ReportingController {
       (n, d) => n + d.amountCents - [...d.applications, ...d.refunds].reduce((m, a) => m + a.amountCents, 0),
       0,
     );
-    const jobs = jobRecords.map((job) => {
-      const costLines = job.recurringRule ? job.visits.flatMap((visit) => visit.lineItems) : job.lineItems;
-      const materialCostCents = costLines.reduce(
-        (n, l) => n + roundedLineCents(Number(l.quantity), l.unitCostCents),
-        0,
-      );
-      const expenseCents = job.expenses.reduce((n, e) => n + e.amountCents, 0);
-      const laborCostCents = job.timeEntries.reduce(
-        (n, t) => n + Math.round((t.durationSeconds * t.hourlyCostCents) / 3600),
-        0,
-      );
-      // A job earns its own allocation of a combined invoice. Scalar links without a
-      // membership (unenrolled history) still count once, never alongside their allocation.
-      const billed = (status: string) => status !== 'DRAFT' && status !== 'VOID';
-      const allocated = new Set(job.invoiceJobs.map((row) => row.invoiceId));
-      const revenueCents =
-        job.invoiceJobs
-          .filter((row) => billed(row.invoice.status))
-          .reduce((sum, row) => sum + row.subtotalCents - row.discountCents, 0) +
-        job.invoices
-          .filter((invoice) => billed(invoice.status) && !allocated.has(invoice.id))
-          .reduce((sum, invoice) => sum + invoice.subtotalCents - invoice.discountCents, 0);
-      return {
-        id: job.id,
-        number: job.number,
-        title: job.title,
-        clientName: job.client.name,
-        billingBasis: job.billingBasis,
-        costWindow: 'ALL_TIME',
-        revenueCents,
-        expenseCents,
-        laborCostCents,
-        materialCostCents,
-        profitCents: revenueCents - expenseCents - laborCostCents - materialCostCents,
-        profitAlert: flags.has(job.id)
-          ? {
-              marginBps: flags.get(job.id)!.marginBps,
-              thresholdBps: flags.get(job.id)!.thresholdBps,
-              label: alertLabel(flags.get(job.id)!.marginBps, flags.get(job.id)!.thresholdBps),
-            }
-          : null,
-      };
-    });
+    const jobs = jobTotals.map((job) => ({
+      id: job.id,
+      number: job.number,
+      title: job.title,
+      clientName: job.clientName,
+      billingBasis: job.billingBasis,
+      costWindow: 'ALL_TIME',
+      revenueCents: job.revenueCents,
+      expenseCents: job.expenseCents,
+      laborCostCents: job.laborCostCents,
+      materialCostCents: job.materialCostCents,
+      profitCents: job.revenueCents - job.expenseCents - job.laborCostCents - job.materialCostCents,
+      profitAlert: flags.has(job.id)
+        ? {
+            marginBps: flags.get(job.id)!.marginBps,
+            thresholdBps: flags.get(job.id)!.thresholdBps,
+            label: alertLabel(flags.get(job.id)!.marginBps, flags.get(job.id)!.thresholdBps),
+          }
+        : null,
+    }));
     // Written-off balances are closed: they leave outstanding and aging and are reported as bad debt.
     const open = invoices.filter((invoice) => invoice.status !== 'BAD_DEBT');
     const badDebt = invoices

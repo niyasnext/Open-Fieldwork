@@ -583,6 +583,9 @@ class ClientsReportController {
   }
 }
 
+/** Without dates it reads every visit and time entry of the company, which can take longer than the usual 5 seconds. */
+const ALL_TIME_TIMEOUT_MS = 20_000;
+
 /**
  * Each team member's visits, job revenue and tracked time. It requires Reports, Show pricing, viewing jobs and
  * everyone's timesheets (pricing comes with Reports).
@@ -598,6 +601,7 @@ class TeamProductivityReportController {
     office(req.actor);
     return this.db.$transaction((tx) => teamProductivityReport(tx, req.actor.companyId, query), {
       isolationLevel: 'RepeatableRead',
+      timeout: ALL_TIME_TIMEOUT_MS,
     });
   }
 
@@ -609,6 +613,7 @@ class TeamProductivityReportController {
     office(req.actor);
     return this.db.$transaction((tx) => teamProductivityCsv(tx, req.actor.companyId, query), {
       isolationLevel: 'RepeatableRead',
+      timeout: ALL_TIME_TIMEOUT_MS,
     });
   }
 }

@@ -411,9 +411,9 @@ export async function insightsLeadConversion(tx: Tx, companyId: string, now = ne
   // A lead becomes a client at its first approved quote, job or sent invoice.
   const conversions = await tx.$queryRaw<{ createdAt: Date; convertedAt: Date }[]>`
     SELECT * FROM (SELECT c."createdAt", LEAST(
-      (SELECT min(q."approvedAt") FROM "Quote" q WHERE q."clientId" = c.id),
-      (SELECT min(j."createdAt") FROM "Job" j WHERE j."clientId" = c.id),
-      (SELECT min(i."issuedAt") FROM "Invoice" i WHERE i."clientId" = c.id)) AS "convertedAt"
+      (SELECT min(q."approvedAt") FROM "Quote" q WHERE q."companyId" = c."companyId" AND q."clientId" = c.id),
+      (SELECT min(j."createdAt") FROM "Job" j WHERE j."companyId" = c."companyId" AND j."clientId" = c.id),
+      (SELECT min(i."issuedAt") FROM "Invoice" i WHERE i."companyId" = c."companyId" AND i."clientId" = c.id)) AS "convertedAt"
     FROM "Client" c WHERE c."companyId" = ${companyId}) converted
     WHERE "convertedAt" >= ${earlierStart}`;
   // Quote approval time: from sending (or creating, if never sent) to approval, or to its
