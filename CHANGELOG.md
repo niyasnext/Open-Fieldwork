@@ -41,6 +41,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - The app keeps working online when the browser's storage is full, and says when a change cannot be kept on the
   device.
 - When the server is away for a moment, for example during an upgrade, pages you opened before still open.
+- A page you have open stays when it cannot load its news without a connection. The first job opened on a device could
+  be replaced by "Failed to fetch", together with the form you were filling in.
 
 ## [0.2.0] - 2026-12-31
 

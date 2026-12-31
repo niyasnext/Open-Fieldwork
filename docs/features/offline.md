@@ -51,6 +51,7 @@ Shared rules (`apps/api/src/common/offline.ts`):
 - **Clearing:** kept data (`open-fieldwork-data-v1`) is deleted at sign-in and sign-out.
 - **Freshness:** `/sw.js` is served with `Cache-Control: no-cache, no-store, must-revalidate`, so a new version takes over at once.
 - **Connectivity messages:** the worker tells open pages `{ type: 'open-fieldwork-connectivity', state: 'offline' | 'online' }` when it falls back to its copy and when the network works again.
+- **Open pages:** a page keeps what it shows when it cannot load it again because of the connection (`useResource` in `apps/web/lib/hooks.ts`). This also covers the first page opened on a device, which loads before the worker runs and so has no kept copy.
 
 ## Web: the sync queue
 
