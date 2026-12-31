@@ -20,6 +20,7 @@ import { AuthRequest, Public } from '../auth/auth.module';
 import { admin } from '../common/access';
 import { enqueue, PrismaService, record } from '../common/prisma';
 import { parse } from '../common/validation';
+import { sameText } from '../common/same-text';
 import { BrandingService } from '../documents/branding.service';
 import { portalWebOrigin } from './portal-links';
 import { setBounded } from '../common/bounded-map';
@@ -118,7 +119,7 @@ export class PublicClientHubController {
     const { email } = parse(signInInput, body);
     await this.db.serial(async (tx) => {
       const clients = await tx.client.findMany({
-        where: { companyId: company.id, email: { equals: email, mode: 'insensitive' } },
+        where: { companyId: company.id, email: sameText(email) },
         select: { id: true, email: true },
         orderBy: { createdAt: 'asc' },
         take: MAX_CLIENTS_PER_ADDRESS,

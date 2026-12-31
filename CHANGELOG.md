@@ -166,6 +166,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - Adding or removing images in an online request while others are still uploading no longer loses images or brings
   removed ones back.
 - Sending a refund again with the same key but another note or date is refused instead of being ignored.
+- A public request form no longer mixes up two similar email addresses, such as a_b@ and a-b@. Tax and chemical names
+  with "_" or "%" are compared exactly too.
 - When the server is too busy it says so, instead of "Invalid record relationship".
 - Clearing the due date of a draft invoice now removes it. Before, the old date stayed without a message.
 - Editing a draft invoice no longer moves its due date back a day in time zones far ahead of UTC, such as New Zealand

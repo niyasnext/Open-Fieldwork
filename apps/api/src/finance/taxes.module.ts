@@ -19,6 +19,7 @@ import { admin, office } from '../common/access';
 import { RequirePermission } from '../common/permissions';
 import { PrismaService, record } from '../common/prisma';
 import { id, parse } from '../common/validation';
+import { sameText } from '../common/same-text';
 import {
   archiveBlocker,
   checkMembers,
@@ -200,7 +201,7 @@ class TaxesController {
       where: {
         companyId,
         archived: false,
-        name: { equals: name, mode: 'insensitive' },
+        name: sameText(name),
         ...(exceptId ? { id: { not: exceptId } } : {}),
       },
       select: { id: true },

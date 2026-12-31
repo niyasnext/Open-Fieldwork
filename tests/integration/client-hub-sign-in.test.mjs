@@ -203,6 +203,7 @@ test('client hub sign-in page', async (t) => {
     for (const email of [
       `  HUB-main-${suffix}@example.INVALID `,
       `nobody-${suffix}@example.invalid`,
+      `hub_main-${suffix}@example.invalid`,
       `hub-foreign-${suffix}@example.invalid`,
     ]) {
       assert.deepEqual(
@@ -215,7 +216,7 @@ test('client hub sign-in page', async (t) => {
     assert.deepEqual(
       events.map((event) => event.payload),
       [{ clientId: clients.main.id, email: `Hub-Main-${suffix}@Example.invalid`, requestedBy: 'CLIENT' }],
-      "one email, to the stored address; none for an unknown or another company's client",
+      "one email, to the stored address; none for an unknown or similar address or another company's client",
     );
     assert.deepEqual(await selfServiceEvents(other.id), []);
     const audit = await db.auditLog.findFirstOrThrow({

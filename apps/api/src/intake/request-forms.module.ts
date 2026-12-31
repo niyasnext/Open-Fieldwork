@@ -59,6 +59,7 @@ import {
 import { RequestFormImagesService } from './request-form-images';
 import { StorageModule } from '../storage/storage.module';
 import { setBounded } from '../common/bounded-map';
+import { sameText } from '../common/same-text';
 
 type Tx = Prisma.TransactionClient;
 const slug = () =>
@@ -604,7 +605,7 @@ export class PublicRequestFormsController {
         const email = contact.email.toLowerCase();
         let client = email
           ? await tx.client.findFirst({
-              where: { companyId: form.companyId, email: { equals: email, mode: 'insensitive' } },
+              where: { companyId: form.companyId, email: sameText(email) },
               select: { id: true, archived: true },
               orderBy: [{ archived: 'asc' }, { createdAt: 'asc' }],
             })
@@ -638,8 +639,8 @@ export class PublicRequestFormsController {
           where: {
             companyId: form.companyId,
             clientId: client.id,
-            address: { equals: contact.address, mode: 'insensitive' },
-            ...(contact.postalCode ? { postalCode: { equals: contact.postalCode, mode: 'insensitive' } } : {}),
+            address: sameText(contact.address),
+            ...(contact.postalCode ? { postalCode: sameText(contact.postalCode) } : {}),
           },
           select: { id: true },
         });
