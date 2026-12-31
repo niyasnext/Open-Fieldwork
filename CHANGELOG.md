@@ -34,6 +34,10 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - A deposit dated more than a day ahead is refused.
 - Sending a refund again with the same key but another note or date is refused instead of being ignored.
 - When the server is too busy it says so, instead of "Invalid record relationship".
+- Clearing the due date of a draft invoice now removes it. Before, the old date stayed without a message.
+- Editing a draft invoice no longer moves its due date back a day in time zones far ahead of UTC, such as New Zealand
+  in summer.
+- Lines and subtotals above 20,000,000.00 are refused with a clear message instead of "Request failed (500)".
 - A null character in a text is refused with a clear message instead of a server error.
 - When two people edit the same client, property, request, quote, job or draft invoice, the second one is told that the
   record changed, instead of undoing the first person's work without a word. Company settings save only what you changed.

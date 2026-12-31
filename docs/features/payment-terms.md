@@ -30,7 +30,7 @@ When an invoice is sent (`POST /invoices/:id/issue`, batch delivery) or marked a
 - stored at local noon, as a due date chosen in the app is;
 - with the term's name kept on the invoice.
 
-A due date set on the draft is kept, and no term name is recorded. Overdue status, projected income, reminders and statements read the due date.
+A due date set on the draft is kept, and no term name is recorded. Clearing it while the invoice is a draft (an empty **Due date** in the editor, or `dueAt: null` in `PATCH /invoices/:id`) removes it, so the term applies again; an update without `dueAt` keeps it. Overdue status, projected income, reminders and statements read the due date.
 
 **Reminders:** because every newly sent invoice has a due date, invoice payment reminders ([reminders.md](reminders.md)) apply to all of them.
 

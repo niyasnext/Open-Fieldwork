@@ -91,7 +91,8 @@ export const documentSchema = z
       .optional(),
     // A named tax (rate or group) instead of a custom taxBps; the document keeps a snapshot of it.
     taxId: id.nullable().optional(),
-    dueAt: date.optional(),
+    // In an update, null removes the due date and an omitted one stays.
+    dueAt: date.nullable().optional(),
   })
   .strict();
 export type DocumentInput = z.infer<typeof documentSchema>;

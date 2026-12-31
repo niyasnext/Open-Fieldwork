@@ -263,3 +263,25 @@ test('The complete quote transition matrix', () => {
   assert.ok(!Object.values(allowed).includes('DRAFT'));
   assert.ok(!Object.keys(allowed).some((key) => key.startsWith('CONVERTED:') || key.startsWith('ARCHIVED:')));
 });
+test('line totals and the subtotal stay within the supported amount, whatever the discount', () => {
+  const million = { name: 'Contract', quantity: 1, unitPriceCents: 100000000 };
+  assert.equal(calculateMoney([{ ...million, quantity: 20 }]).totalCents, 2000000000);
+  assert.throws(() => calculateMoney([{ ...million, quantity: 1000 }], 0, 0, 10000), /Line item total exceeds/);
+  assert.throws(
+    () => calculateMoney([million, { ...million, quantity: 1000, optional: true, selected: false }]),
+    /Line item total exceeds/,
+    'an optional item left out is stored too',
+  );
+  assert.throws(
+    () =>
+      calculateMoney(
+        [
+          { ...million, quantity: 15 },
+          { ...million, quantity: 15 },
+        ],
+        0,
+        2900000000,
+      ),
+    /Subtotal exceeds/,
+  );
+});

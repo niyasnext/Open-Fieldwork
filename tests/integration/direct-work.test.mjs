@@ -269,6 +269,12 @@ test('direct jobs, standalone invoices and the invoice state matrix', async (t) 
       'PAID',
       'a zero-total invoice is settled when sent',
     );
+    const huge = await api(
+      'POST',
+      '/invoices',
+      invoiceBody({ discountBps: 10000, lineItems: [{ name: 'Typo', quantity: 1000, unitPriceCents: 100000000 }] }),
+    );
+    assert.deepEqual([huge.status, huge.data.message], [400, 'Line item total exceeds supported amount']);
   });
 
   await t.test('every invoice state accepts only its documented actions', async () => {

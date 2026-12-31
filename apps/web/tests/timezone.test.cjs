@@ -10,8 +10,17 @@ const compiled = ts.transpileModule(source, {
 }).outputText;
 const context = { exports: {}, Intl, Date, Map, Set, Error, fetch };
 vm.runInNewContext(compiled, context);
-const { setTimeZone, localInputToIso, companyDateKey, companyDateTimeInput, time, setCurrency, money } =
-  context.exports;
+const {
+  setTimeZone,
+  localInputToIso,
+  companyDateKey,
+  companyDateTimeInput,
+  dueDateInput,
+  dueDateToIso,
+  time,
+  setCurrency,
+  money,
+} = context.exports;
 
 test('company scheduling uses IANA timezone rather than machine timezone', () => {
   setTimeZone('Asia/Kolkata');
@@ -53,4 +62,15 @@ test('calendar day keys remain tied to the company across UTC day boundaries', (
   assert.equal(companyDateKey('2026-10-15T01:30:00Z'), '2026-10-14');
   setTimeZone('Pacific/Auckland');
   assert.equal(companyDateKey('2026-10-15T20:30:00Z'), '2026-10-16');
+});
+test('a due date keeps its day when an invoice is edited, and an empty one is removed', () => {
+  for (const zone of ['Pacific/Auckland', 'Pacific/Kiritimati', 'Pacific/Honolulu', 'Asia/Kolkata', 'UTC']) {
+    setTimeZone(zone);
+    for (const day of ['2026-01-01', '2026-07-15', '2026-12-31'])
+      assert.equal(dueDateInput(dueDateToIso(day)), day, `${zone} ${day}`);
+  }
+  setTimeZone('Pacific/Auckland');
+  assert.equal(dueDateToIso('2026-12-31'), '2026-12-30T23:00:00.000Z');
+  assert.equal(dueDateToIso(''), null);
+  assert.deepEqual([dueDateInput(null), dueDateInput(undefined)], ['', '']);
 });

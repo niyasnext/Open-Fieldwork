@@ -107,6 +107,9 @@ export function companyDateKey(value: string | Date) {
   }).formatToParts(new Date(value));
   return `${parts.find((part) => part.type === 'year')!.value}-${parts.find((part) => part.type === 'month')!.value}-${parts.find((part) => part.type === 'day')!.value}`;
 }
+/** A date field's value for a stored due date, and what it stores for a chosen day: noon in the company's time zone. */
+export const dueDateInput = (dueAt?: string | null) => (dueAt ? companyDateKey(dueAt) : '');
+export const dueDateToIso = (day: string) => (day ? localInputToIso(`${day}T12:00:00`) : null);
 export function companyDateTimeInput(value: string | Date) {
   const fields = Object.fromEntries(
     new Intl.DateTimeFormat('en-GB', {
@@ -400,7 +403,7 @@ export type Work = {
   totalCents?: number;
   paidCents?: number;
   createdAt?: string;
-  dueAt?: string;
+  dueAt?: string | null;
   /** The payment term that set the due date when the invoice was sent. */ paymentTermName?: string | null;
   approvedAt?: string;
   requestedAt?: string;
