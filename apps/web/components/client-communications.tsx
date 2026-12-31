@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { date, save, time } from '@/lib/api';
-import { communicationErrorText, communicationFeedbackNote } from '@/lib/email-deliverability';
+import { communicationErrorText, communicationFeedbackNote, refusedNote } from '@/lib/email-deliverability';
 import {
   communicationDate,
   communicationHref,
@@ -12,7 +12,7 @@ import {
   type ClientCommunications,
   type Communication,
 } from '@/lib/client-communications';
-import { reminderStateLabel } from '@/lib/reminder-presentation';
+import { reminderReasonLabel, reminderStateLabel } from '@/lib/reminder-presentation';
 import { Empty, ErrorMessage, Loading } from './ui';
 import { SentEmailDialog } from './sent-email';
 import { mailWhere } from '@/lib/mail-delivery';
@@ -86,10 +86,11 @@ export function ClientCommunicationList({ resource, clientId }: { resource: Reso
     setRetryError('');
     try {
       await save(`communications/${id}/retry`, {});
-      await resource.reload();
     } catch (failure) {
       setRetryError(failure instanceof Error ? failure.message : 'The email could not be retried.');
     } finally {
+      // Also after a refusal: an email of a voided invoice, for example, is now cancelled.
+      await resource.reload();
       setRetrying(null);
     }
   }
@@ -154,6 +155,10 @@ export function ClientCommunicationList({ resource, clientId }: { resource: Reso
                         {reminderStateLabel(item.status)}
                       </span>
                       {item.error && <small className="cell-note">{communicationErrorText(item.error)}</small>}
+                      {item.cancelReason && (
+                        <small className="cell-note">{reminderReasonLabel(item.cancelReason)}</small>
+                      )}
+                      {refusedNote(item.refused) && <small className="cell-note">{refusedNote(item.refused)}</small>}
                       {communicationFeedbackNote(item.feedback) && (
                         <small className="cell-note communication-feedback">
                           {communicationFeedbackNote(item.feedback)}

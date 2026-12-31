@@ -25,10 +25,14 @@ export type AppointmentToken = (typeof appointmentTokens)[number];
 export const APPOINTMENT_HORIZON_DAYS = 15;
 
 const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+const variable = /\{\{\s*([a-z_]+)\s*\}\}/g;
 const unknownTokens = (value: string) =>
-  [...new Set([...value.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)].map((match) => match[1]))].filter(
+  [...new Set([...value.matchAll(variable)].map((match) => match[1]))].filter(
     (token) => !(appointmentTokens as readonly string[]).includes(token),
   );
+/** Braces left beside the variables ({{Client_Name}}, {client_name}) would reach the client as they are. */
+const strayBrace = (value: string) => /[{}]/.test(value.replace(variable, ''));
+const strayMessage = (label: string) => `${label}: write variables as {{client_name}}, in lower case`;
 const unknownMessage = (label: string, unknown: string[]) =>
   `${label} uses an unknown variable: ${unknown.map((token) => `{{${token}}}`).join(', ')}`;
 // Messages name the field and the variable, because validation errors are reported per settings group.
@@ -41,6 +45,7 @@ const template = (max: number, label: string) =>
     .superRefine((value, ctx) => {
       const unknown = unknownTokens(value);
       if (unknown.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: unknownMessage(label, unknown) });
+      else if (strayBrace(value)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: strayMessage(label) });
     });
 const slotRule = z
   .object({
@@ -78,7 +83,25 @@ const slots = z
   .refine((rules) => rules[0].slot === 1 && rules[1].slot === 2, 'Slots 1 and 2 in order');
 export const appointmentRulesInput = z.object({ visit: slots, assessment: slots }).strict();
 export type AppointmentRules = z.infer<typeof appointmentRulesInput>;
-export const appointmentSettingsInput = appointmentRulesInput.extend({ version: z.number().int().min(1) }).strict();
+/** What an administrator saves. Settings saved before stray braces were refused still read as appointmentRulesInput. */
+export const appointmentSettingsInput = appointmentRulesInput
+  .extend({ version: z.number().int().min(1) })
+  .strict()
+  .superRefine((input, ctx) => {
+    for (const kind of ['visit', 'assessment'] as const)
+      input[kind].forEach((rule, index) => {
+        for (const [field, label] of [
+          ['subject', 'subject'],
+          ['body', 'message'],
+        ] as const)
+          if (strayBrace(rule[field]))
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: [kind, index, field],
+              message: strayMessage(`Reminder ${rule.slot} ${label}`),
+            });
+      });
+  });
 export const manualReminderInput = z
   .object({
     subject: template(200, 'Subject')
@@ -188,7 +211,7 @@ export function appointmentRecipients(
 
 /** Plain-text rendering; unknown variables are refused when templates are saved. */
 export function renderAppointmentTemplate(text: string, values: Record<AppointmentToken, string>) {
-  return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (match, token: string) =>
+  return text.replace(variable, (match, token: string) =>
     token in values ? values[token as AppointmentToken] : match,
   );
 }

@@ -15,9 +15,13 @@ export type Communication = {
   createdAt: string;
   processedAt: string | null;
   error: string | null;
+  /** Why a cancelled email was not sent. */
+  cancelReason?: string | null;
   reference: CommunicationReference;
   subject: string | null;
   recipients: string[];
+  /** Addresses the mail server refused; the email went to the recipients. */
+  refused?: string[];
   /** A copy of the email as sent is kept and can be viewed. */
   hasCopy?: boolean;
   /** Bounces and complaints Amazon SES reported for this email. */

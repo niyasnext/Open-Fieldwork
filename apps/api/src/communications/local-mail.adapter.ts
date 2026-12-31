@@ -40,6 +40,12 @@ export interface LocalMailMessage {
   attachments?: (LocalMailAttachment | LocalMailStoredAttachment | LocalMailArchiveAttachment)[];
   branding?: EmailBranding;
 }
+/** Where an accepted email went. `refused`: addresses the mail server refused while it took the email for the others. */
+export interface MailDelivery {
+  destination: 'LOCAL_MAILPIT' | 'SMTP_RELAY' | 'SES_API';
+  messageId?: string;
+  refused?: string[];
+}
 // A stored file keeps its name, without folders or control characters, and ends in an extension of its allowed type.
 const storedFileOk = (attachment: LocalMailStoredAttachment) =>
   Buffer.isBuffer(attachment.content) &&
@@ -219,7 +225,7 @@ export class LocalMailAdapter {
             disableUrlAccess: true,
           });
 
-  async deliver(input: LocalMailMessage) {
+  async deliver(input: LocalMailMessage): Promise<MailDelivery> {
     const attachments = localPdfAttachments(input.attachments);
     if (!this.transport) throw new Error('LOCAL_SANDBOX_DISABLED');
     const bcc = (input.bcc ?? []).filter((address) => /^[^\s@<>,;]+@[^\s@<>,;]+$/.test(address));
@@ -262,11 +268,21 @@ export class LocalMailAdapter {
       return { destination: 'SES_API' as const, messageId: result.messageId };
     }
     const result = await this.transport.sendMail(message);
-    // Every address, the blind copy included, must be accepted.
-    if (result.accepted.length !== input.to.length + bcc.length || result.rejected.length) {
-      const code = relay ? 'RELAY_RECIPIENT_NOT_ACCEPTED' : 'LOCAL_RECIPIENT_NOT_ACCEPTED';
-      throw Object.assign(new Error(code), { code });
-    }
-    return { destination: relay ? ('SMTP_RELAY' as const) : ('LOCAL_MAILPIT' as const), messageId: result.messageId };
+    // The server may refuse some addresses and still send to the others. Those have the email now, so another attempt
+    // would only send it to them again: the refused ones are reported instead. (With all refused, sendMail throws.)
+    const rejected = new Set(
+      result.rejected.map((entry: string | { address: string }) =>
+        (typeof entry === 'string' ? entry : entry.address).toLowerCase(),
+      ),
+    );
+    const refused = [...input.to, ...bcc].filter((address) => rejected.has(address.toLowerCase()));
+    // Only the sender's own copy was accepted: nobody the email is for has it.
+    if (input.to.every((address) => refused.includes(address)))
+      throw new MailProviderConfigurationError(relay ? 'RELAY_RECIPIENT_NOT_ACCEPTED' : 'LOCAL_RECIPIENT_NOT_ACCEPTED');
+    return {
+      destination: relay ? ('SMTP_RELAY' as const) : ('LOCAL_MAILPIT' as const),
+      messageId: result.messageId,
+      ...(refused.length ? { refused } : {}),
+    };
   }
 }

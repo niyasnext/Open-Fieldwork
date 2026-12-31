@@ -54,4 +54,33 @@ test('A communication carries its record, and its last error only while it is fa
     ),
     [null, null, null, null],
   );
+  // A cancelled email says why, apart from the delivery errors.
+  assert.equal(
+    presentCommunication({ ...row, status: 'CANCELED', lastError: 'INVOICE_VOIDED' }).cancelReason,
+    'INVOICE_VOIDED',
+  );
+  assert.equal(failed.cancelReason, null);
+});
+
+test('addresses the mail server refused are listed apart from the recipients', () => {
+  const sent = presentCommunication({
+    id: 'e2',
+    type: 'reminder.send_requested',
+    status: 'DELIVERED',
+    attempts: 1,
+    createdAt: new Date('2026-10-17T05:00:00Z'),
+    processedAt: new Date('2026-10-17T05:00:02Z'),
+    lastError: null,
+    kind: 'INVOICE',
+    entityId: 'i1',
+    number: 12,
+    title: null,
+    subject: null,
+    recipients: [{ name: 'Main', email: 'a@example.invalid' }, 'gone@example.invalid'],
+    clientId: 'c1',
+    clientName: 'Client',
+    hasCopy: true,
+    refused: ['gone@example.invalid'],
+  });
+  assert.deepEqual([sent.recipients, sent.refused], [['a@example.invalid'], ['gone@example.invalid']]);
 });

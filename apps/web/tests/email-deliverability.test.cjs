@@ -29,6 +29,12 @@ test('Bounces and complaints are worded for people, and the setup line says wher
     /Settings → Email delivery problems, then retry/,
   );
   assert.match(deliverability.communicationErrorText('RECIPIENT_NOT_ALLOWED'), /allowed for testing/);
+  assert.match(deliverability.communicationErrorText('RELAY_RECIPIENT_NOT_ACCEPTED'), /refused every recipient/);
+  assert.equal(deliverability.refusedNote([]), null);
+  assert.equal(
+    deliverability.refusedNote(['gone@example.invalid']),
+    'Not delivered to gone@example.invalid: the mail server refused this address. Check it on the client.',
+  );
   assert.match(deliverability.communicationErrorText('DELIVERED_NOT_RECORDED'), /^Sent, but .* may arrive twice.$/);
   assert.equal(
     deliverability.communicationErrorText('CLIENT_EMAIL_CHANGED'),

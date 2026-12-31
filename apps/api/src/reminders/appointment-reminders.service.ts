@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { OutboxEvent, Prisma } from '@prisma/client';
 import { Actor, office } from '../common/access';
 import { enqueue, PrismaService, record } from '../common/prisma';
+import { cutText } from '../common/text';
 import { parse } from '../common/validation';
 import {
   APPOINTMENT_HORIZON_DAYS,
@@ -217,10 +218,13 @@ export class AppointmentRemindersService {
       address: appointment.address,
       jobTitle: appointment.jobTitle,
     });
-    return {
-      subject: renderAppointmentTemplate(rule.subject, values).slice(0, 200),
-      body: renderAppointmentTemplate(rule.body, values).slice(0, 5000),
+    // A template can come out empty (only {{property_address}}, and no address): the built-in text takes its place.
+    const standard = defaultAppointmentRules()[appointment.kind === 'VISIT' ? 'visit' : 'assessment'][0];
+    const fill = (field: 'subject' | 'body', max: number) => {
+      const text = renderAppointmentTemplate(rule[field], values);
+      return cutText(text.trim() ? text : renderAppointmentTemplate(standard[field], values), max);
     };
+    return { subject: fill('subject', 200), body: fill('body', 5000) };
   }
 
   /** Planned and past reminders for one appointment; the plan is derived from the current settings and start time. */
@@ -580,12 +584,21 @@ export class AppointmentRemindersService {
     });
   }
 
+  /** Reminders whose email ran out of attempts while a worker held it have failed too, so staff see it. */
+  async expired(tx: Tx, reason: string) {
+    await tx.$executeRaw`UPDATE "AppointmentReminder" r SET state = 'FAILED', reason = ${reason}, "updatedAt" = ${new Date()}
+      FROM "OutboxEvent" e
+      WHERE e.id = r."outboxId" AND r.state = 'QUEUED' AND e.status = 'FAILED' AND e."lastError" = ${reason}`;
+  }
+
   /** A failed reminder may be retried by staff while its appointment still qualifies. */
   async validateRetry(tx: Tx, event: OutboxEvent) {
     const reminder = await tx.appointmentReminder.findFirst({
       where: { outboxId: event.id, companyId: event.companyId },
     });
-    if (!reminder || reminder.state !== 'FAILED') throw new ConflictException('This reminder no longer permits retry');
+    // Only a stopped email is retried, so a reminder still marked as queued has failed as well.
+    if (!reminder || !['FAILED', 'QUEUED'].includes(reminder.state))
+      throw new ConflictException('This reminder no longer permits retry');
     await tx.appointmentReminder.update({ where: { id: reminder.id }, data: { state: 'QUEUED', reason: null } });
   }
 }

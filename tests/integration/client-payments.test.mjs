@@ -199,6 +199,14 @@ test('payments for several invoices', async (t) => {
         where: { companyId: company.id, type: 'client_payment.receipt_requested' },
       });
       assert.equal(events.length, 1);
+      // The receipt shows the company's day. At any moment one of these zones has another date than UTC.
+      const recorded = await db.clientPayment.findUniqueOrThrow({ where: { id: result.clientPayment.id } });
+      const dayIn = (timeZone) =>
+        new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+          recorded.createdAt,
+        );
+      const timeZone = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find((zone) => dayIn(zone) !== dayIn('UTC'));
+      await db.company.update({ where: { id: company.id }, data: { timeZone } });
       assert.equal(
         await worker.runOnce(new Date(Math.max(Date.now(), events[0].availableAt.getTime())), events[0].id),
         true,
@@ -211,6 +219,11 @@ test('payments for several invoices', async (t) => {
         new RegExp(`Invoice #${first.number}: INR 100\\.00\\nInvoice #${second.number}: INR 30\\.00`),
       );
       assert.match(receipt.text, /did not charge a payment method/);
+      assert.ok(
+        receipt.text.includes(`recorded INR 130.00 by Check (reference 2001) on ${dayIn(timeZone)}, applied to:`),
+        receipt.text,
+      );
+      await db.company.update({ where: { id: company.id }, data: { timeZone: 'Asia/Kolkata' } });
     },
   );
 

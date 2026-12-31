@@ -66,12 +66,20 @@ export function communicationFeedbackNote(entries: CommunicationFeedback[] | und
     .join(' · ');
 }
 
+/** Addresses the mail server refused while the others got the email. */
+export function refusedNote(addresses: string[] | undefined) {
+  if (!addresses?.length) return null;
+  return `Not delivered to ${addresses.join(', ')}: the mail server refused ${addresses.length === 1 ? 'this address' : 'these addresses'}. Check ${addresses.length === 1 ? 'it' : 'them'} on the client.`;
+}
+
 /** Delivery errors that need words rather than a code. */
 export function communicationErrorText(code: string | null) {
   if (code === 'RECIPIENT_SUPPRESSED')
     return 'Not sent: every recipient bounced or complained earlier. An administrator can allow the address again in Settings → Email delivery problems, then retry.';
   if (code === 'RECIPIENT_NOT_ALLOWED')
     return 'Not sent: the recipient is outside the email domains allowed for testing.';
+  if (code === 'RELAY_RECIPIENT_NOT_ACCEPTED' || code === 'LOCAL_RECIPIENT_NOT_ACCEPTED')
+    return 'Not sent: the mail server refused every recipient. Check the addresses, then retry.';
   if (code === 'DELIVERED_NOT_RECORDED')
     return 'Sent, but Open Fieldwork could not record it. Check with the recipient before retrying, or it may arrive twice.';
   return code;

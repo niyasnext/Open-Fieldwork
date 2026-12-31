@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { OutboxEvent, Prisma, ReminderOccurrence } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -45,6 +45,7 @@ const kindInput = z.enum(['QUOTE', 'INVOICE']);
 export class ReminderConfigurationError extends Error {}
 @Injectable()
 export class RemindersService {
+  private readonly logger = new Logger(RemindersService.name);
   constructor(private readonly db: PrismaService) {}
   private async current(tx: Tx, companyId: string, kind: ReminderKind, documentId: string) {
     const document = await reminderDocument(tx, companyId, kind, documentId);
@@ -557,7 +558,8 @@ export class RemindersService {
     });
   }
   async dispatchOnce(now = new Date(), companyId?: string) {
-    return this.db.serial(async (tx) => {
+    let picked: string | undefined;
+    const dispatched = this.db.serial(async (tx) => {
       const candidate = await tx.reminderOccurrence.findFirst({
         where: {
           ...(companyId ? { companyId } : {}),
@@ -569,6 +571,7 @@ export class RemindersService {
         orderBy: [{ checkAfter: 'asc' }, { dueAt: 'asc' }, { id: 'asc' }],
       });
       if (!candidate) return false;
+      picked = candidate.id;
       const due = await tx.reminderOccurrence.findMany({
         where: {
           episodeId: candidate.episodeId,
@@ -601,6 +604,16 @@ export class RemindersService {
         return true;
       }
       await this.queue(tx, row, now);
+      return true;
+    });
+    return dispatched.catch(async (error) => {
+      if (!picked) throw error;
+      // Looked at again in a minute, so that one reminder never holds up those behind it.
+      this.logger.warn(`Reminder ${picked} was not queued: ${error instanceof Error ? error.name : 'unknown error'}`);
+      await this.db.reminderOccurrence.updateMany({
+        where: { id: picked, state: 'SCHEDULED' },
+        data: { checkAfter: new Date(now.getTime() + 60000) },
+      });
       return true;
     });
   }

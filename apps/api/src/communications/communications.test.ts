@@ -10,6 +10,7 @@ import {
 } from './communications.service';
 import { LocalMailAdapter, localMailConfig } from './local-mail.adapter';
 import { BillingContact } from '../crm/contact-policy';
+import { RemindersService } from '../reminders/reminders.service';
 
 test('mail delivery is opt-in and rejects nonlocal SMTP hosts', () => {
   assert.equal(localMailConfig({}).enabled, false);
@@ -39,6 +40,8 @@ function workerFixture(
     type?: string;
     email?: string;
     stealLease?: boolean;
+    refused?: string[];
+    reminders?: unknown;
     contacts?: BillingContact[];
     propertyId?: string | null;
     quote?: Record<string, unknown>;
@@ -53,6 +56,7 @@ function workerFixture(
     attempts: options.attempts ?? 1,
     leaseToken: '',
   };
+  let claimed = 0;
   let deliveryCount = 0;
   let recipients: string[] = [];
   let text = '';
@@ -68,6 +72,8 @@ function workerFixture(
         return { count: 1 };
       },
     },
+    reminderOccurrence: { updateMany: async () => ({ count: 0 }) },
+    reminderAttempt: { updateMany: async () => ({ count: 0 }) },
     quote: {
       findFirst: async () => ({
         number: 1,
@@ -90,8 +96,11 @@ function workerFixture(
     emailReplyTo: { findUnique: async () => null },
     company: { findUniqueOrThrow: async () => ({ email: 'office@example.com' }) },
     user: { findFirst: async () => null },
-    $queryRaw: async () => [event],
+    // One queued email, claimed once; no team reminders are due.
+    $queryRaw: async (sql: readonly string[]) =>
+      sql.join('').includes('UPDATE "OutboxEvent"') && !claimed++ ? [event] : [],
     $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(db),
+    serial: async <T>(fn: (tx: unknown) => Promise<T>) => fn(db),
   };
   let replyTo: string | null | undefined;
   const mail = {
@@ -102,11 +111,20 @@ function workerFixture(
       text = input.text ?? '';
       replyTo = input.replyTo;
       if (options.fail) throw Object.assign(new Error('local SMTP unavailable'), { code: 'ECONNREFUSED' });
-      return { destination: 'LOCAL_MAILPIT', messageId: 'event-a' };
+      return {
+        destination: 'LOCAL_MAILPIT',
+        messageId: 'event-a',
+        ...(options.refused ? { refused: options.refused } : {}),
+      };
     },
   };
   return {
-    worker: new CommunicationsService(db as unknown as PrismaService, mail as unknown as LocalMailAdapter),
+    worker: new CommunicationsService(
+      db as unknown as PrismaService,
+      mail as unknown as LocalMailAdapter,
+      undefined,
+      options.reminders as RemindersService | undefined,
+    ),
     get settled() {
       return settled;
     },
@@ -146,6 +164,38 @@ test('SMTP failure schedules retry and never records delivery', async () => {
   const exhausted = workerFixture({ fail: true, attempts: MAX_DELIVERY_ATTEMPTS });
   await exhausted.worker.runOnce();
   assert.equal(exhausted.settled?.status, 'FAILED');
+});
+
+test('queued email still goes out when a reminder step fails', async () => {
+  const f = workerFixture({
+    reminders: {
+      reconcileOnce: async () => {
+        throw new Error('settings');
+      },
+      dispatchOnce: async () => {
+        throw new Error('a reminder');
+      },
+      originalRecipients: async () => null,
+      finished: async () => undefined,
+    },
+  });
+  await (f.worker as unknown as { drainBatch(): Promise<void> }).drainBatch();
+  assert.equal(f.deliveryCount, 1);
+  assert.equal(f.settled?.status, 'DELIVERED_LOCAL');
+});
+
+test('refused addresses are kept with the email, which counts as sent to the others', async () => {
+  const f = workerFixture({ refused: ['gone@example.com'] });
+  await f.worker.runOnce();
+  assert.equal(f.settled?.status, 'DELIVERED_LOCAL');
+  assert.deepEqual(f.settled?.payload, { quoteId: 'quote-a', refusedRecipients: ['gone@example.com'] });
+});
+
+test('the email of a quote archived after it was queued is cancelled with the reason', async () => {
+  const f = workerFixture({ quote: { status: 'ARCHIVED' } });
+  await f.worker.runOnce();
+  assert.equal(f.deliveryCount, 0);
+  assert.deepEqual([f.settled?.status, f.settled?.lastError], ['CANCELED', 'QUOTE_ARCHIVED']);
 });
 
 test('unsupported event and missing recipient await configuration without sending', async () => {

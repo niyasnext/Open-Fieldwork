@@ -26,6 +26,8 @@ export type CommunicationRow = {
   clientName: string;
   /** A copy of the email as sent is kept (migration 091). */
   hasCopy: boolean;
+  /** Addresses the mail server refused while it took the email for the others. */
+  refused?: unknown;
   /** The bounces and complaints Amazon SES reported for this email, oldest first. */
   feedback?: unknown;
 };
@@ -61,7 +63,7 @@ export function communicationsSql(
   return Prisma.sql`
     SELECT e.id, e.type, e.status, e.attempts, e."createdAt", e."processedAt", e."lastError",
       m.kind, m."entityId", m.number, m.title, m.subject, COALESCE(m.recipients, sent_copy.recipients) AS recipients, m."clientId", cl.name AS "clientName",
-      (sent_copy."outboxId" IS NOT NULL) AS "hasCopy",
+      (sent_copy."outboxId" IS NOT NULL) AS "hasCopy", e.payload->'refusedRecipients' AS refused,
       (SELECT jsonb_agg(jsonb_build_object('kind', f.kind, 'detail', f.detail, 'recipients', to_jsonb(f.recipients),
           'occurredAt', to_char(f."occurredAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY f."occurredAt", f.id)
         FROM "EmailFeedbackEvent" f WHERE f."outboxEventId" = e.id AND f."companyId" = e."companyId" AND f.kind IN ('BOUNCE', 'COMPLAINT')) AS feedback
@@ -158,6 +160,7 @@ export function recipientEmails(value: unknown): string[] {
 }
 
 export function presentCommunication(row: CommunicationRow) {
+  const refused = recipientEmails(row.refused);
   return {
     id: row.id,
     type: row.type,
@@ -166,9 +169,11 @@ export function presentCommunication(row: CommunicationRow) {
     createdAt: row.createdAt,
     processedAt: row.processedAt,
     error: ['FAILED', 'NEEDS_CONFIGURATION'].includes(row.status) ? row.lastError : null,
+    cancelReason: row.status === 'CANCELED' ? row.lastError : null,
     reference: { kind: row.kind, id: row.entityId, number: row.number, title: row.title },
     subject: row.subject,
-    recipients: recipientEmails(row.recipients),
+    recipients: recipientEmails(row.recipients).filter((email) => !refused.includes(email)),
+    refused,
     hasCopy: !!row.hasCopy,
     feedback: Array.isArray(row.feedback)
       ? (row.feedback as { kind: string; detail: string | null; recipients: string[]; occurredAt: string }[]).map(

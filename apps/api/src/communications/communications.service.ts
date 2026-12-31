@@ -3,6 +3,7 @@ import { deliveryPrintFile, MAX_PRINT_EMAIL_BYTES } from '../finance/delivery-pr
 import { copyAddresses } from './email-copy';
 import { sendAddresses } from './recipient-choice';
 import { keepSentCopy } from './sent-copies';
+import { closedDocument, closedDocumentMessages } from './closed-documents';
 import { followUpAudience } from '../work/job-follow-ups';
 import { followUpLink, surveyLines } from '../work/job-follow-up-policy';
 import { treatmentRecordLines, treatmentRecordSelect } from '../chemicals/chemical-policy';
@@ -54,6 +55,7 @@ import { AddressDoesNotFitError } from '../documents/print-outputs';
 import { clientStatement, statementFilename } from '../finance/statements';
 import { renderStatementPdf } from '../documents/statement-pdf';
 import { quoteWords } from '../operations/document-settings';
+import { localDate } from '../time/time-policy';
 import { rotatePortalLink } from '../portal/portal-links';
 import { newResetToken, resetEmailText, resetLink } from '../auth/password-reset-policy';
 import { generalEmailPayload, loginEmailPayload } from '../crm/client-emails';
@@ -258,21 +260,35 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
     await this.activeRun;
   }
 
+  /** Each step runs on its own: one that fails is logged and tried again next cycle, and the queued emails still go out. */
   private async drainBatch() {
-    if (this.reminders) {
-      await this.reminders.reconcileOnce();
-      if (this.mail.config.enabled)
-        for (let count = 0; count < 10; count++) if (!(await this.reminders.dispatchOnce())) break;
+    const step = async (name: string, run: () => Promise<unknown>) => {
+      try {
+        await run();
+      } catch (error) {
+        this.logger.warn(`Worker step failed: ${name} (${error instanceof Error ? error.name : 'unknown error'})`);
+      }
+    };
+    const enabled = this.mail.config.enabled,
+      { reminders, appointments, profitAlerts, automations } = this;
+    if (reminders) {
+      await step('reminder settings', () => reminders.reconcileOnce());
+      if (enabled)
+        await step('quote and invoice reminders', async () => {
+          for (let count = 0; count < 10; count++) if (!(await reminders.dispatchOnce())) break;
+        });
     }
     // Queue assessment and visit reminders that are due now.
-    if (this.appointments && this.mail.config.enabled) await this.appointments.dispatchOnce();
+    if (appointments && enabled) await step('appointment reminders', () => appointments.dispatchOnce());
     // Team reminders that are due now.
-    if (this.mail.config.enabled) await queueDueTeamReminders(this.db);
+    if (enabled) await step('team reminders', () => queueDueTeamReminders(this.db));
     // The automatic profit alert check and the daily digest (each company is checked every few minutes).
-    if (this.profitAlerts) await this.profitAlerts.sweepOnce();
+    if (profitAlerts) await step('profit alerts', () => profitAlerts.sweepOnce());
     // Custom automation rules whose trigger time has come.
-    if (this.automations) await this.automations.sweepOnce();
-    for (let count = 0; count < 10; count++) if (!(await this.runOnce())) break;
+    if (automations) await step('automations', () => automations.sweepOnce());
+    await step('queued emails', async () => {
+      for (let count = 0; count < 10; count++) if (!(await this.runOnce())) break;
+    });
   }
 
   async list(actor: Actor) {
@@ -325,11 +341,20 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
 
   async retry(actor: Actor, eventId: string) {
     office(actor);
-    return this.db.serial(async (tx) => {
+    const retried = await this.db.serial(async (tx) => {
       const event = await tx.outboxEvent.findFirst({ where: { id: eventId, companyId: actor.companyId } });
       if (!event) throw new NotFoundException('Communication not found');
       if (!['FAILED', 'NEEDS_CONFIGURATION'].includes(event.status))
         throw new ConflictException('Only failed or unconfigured communications can be retried');
+      const closed = await closedDocument(tx, event);
+      if (closed) {
+        await tx.outboxEvent.update({
+          where: { id: eventId },
+          data: { status: 'CANCELED', lastError: closed, processedAt: new Date() },
+        });
+        await record(tx, actor, 'communication.canceled', 'outbox', eventId, { reason: closed });
+        return { closed };
+      }
       if (event.type === 'reminder.send_requested') {
         if (!this.reminders) throw new ConflictException('Reminder service unavailable');
         await this.reminders.validateRetry(tx, event);
@@ -351,8 +376,11 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
         select: { id: true, status: true, attempts: true, availableAt: true },
       });
       await record(tx, actor, 'communication.retry_requested', 'outbox', eventId);
-      return result;
+      return { result };
     });
+    // The email stays cancelled; the person who asked is told why.
+    if (retried.closed) throw new ConflictException(closedDocumentMessages[retried.closed]);
+    return retried.result;
   }
 
   /** One event per cycle, with a database lease shared by every API/worker process. */
@@ -363,7 +391,7 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
     // With the SMTP relay, emails queued before MAIL_SEND_FROM stay held for review.
     const heldBefore = isProviderMode(this.mail.config.mode) ? (this.mail.config.sendFrom ?? null) : null;
     const events = await this.db.$transaction(async (tx) => {
-      await tx.outboxEvent.updateMany({
+      const expired = await tx.outboxEvent.updateMany({
         where: { status: 'PROCESSING', leaseUntil: { lte: now }, attempts: { gte: MAX_DELIVERY_ATTEMPTS } },
         data: { status: 'FAILED', leaseToken: null, leaseUntil: null, lastError: 'LEASE_EXPIRED_AFTER_MAX_ATTEMPTS' },
       });
@@ -377,6 +405,7 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
           data: { result: 'FAILED', error: 'LEASE_EXPIRED_AFTER_MAX_ATTEMPTS', finishedAt: now },
         });
       }
+      if (expired.count && this.appointments) await this.appointments.expired(tx, 'LEASE_EXPIRED_AFTER_MAX_ATTEMPTS');
       return tx.$queryRaw<OutboxEvent[]>`
         WITH candidate AS (
           SELECT id FROM "OutboxEvent"
@@ -398,6 +427,15 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
     const event = events[0];
     if (!event) return false;
     try {
+      // A quote or invoice closed since its email was queued is not sent any more.
+      const closed = await closedDocument(this.db, event);
+      if (closed) {
+        await this.db.outboxEvent.updateMany({
+          where: { id: event.id, status: 'PROCESSING', leaseToken },
+          data: { status: 'CANCELED', leaseToken: null, leaseUntil: null, lastError: closed, processedAt: now },
+        });
+        return true;
+      }
       const message =
         event.type === 'reminder.send_requested' && this.reminders
           ? await this.reminders.authorize(event, leaseToken, now)
@@ -435,6 +473,9 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
         ...(bcc.length ? { bcc } : {}),
         ...(branding ? { branding } : {}),
       });
+      // Addresses the mail server refused while it took the email for the others: only the others count as reached.
+      const refused = delivery?.refused ?? [],
+        reached = (addresses: string[]) => addresses.filter((address) => !refused.includes(address));
       const completedAt = new Date(Math.max(now.getTime(), Date.now()));
       // Accepted by the SMTP relay or the SES API is DELIVERED; captured by the local sandbox stays DELIVERED_LOCAL.
       const delivered =
@@ -446,8 +487,17 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
           delivered,
           null,
           completedAt,
-          { status: delivered, processedAt: completedAt, leaseUntil: null, leaseToken: null, lastError: null },
-          sending.to,
+          {
+            status: delivered,
+            processedAt: completedAt,
+            leaseUntil: null,
+            leaseToken: null,
+            lastError: null,
+            ...(refused.length
+              ? { payload: { ...(event.payload as Prisma.JsonObject), refusedRecipients: refused } }
+              : {}),
+          },
+          reached(sending.to),
         );
       } catch (error) {
         // The email is out: an error recording it must never send it again (the catch below would reschedule it). Hold it
@@ -474,7 +524,7 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
       // A copy of the client email as sent. The email is already out, so a copy that
       // cannot be kept is only logged; it never sends the email again.
       try {
-        await keepSentCopy(this.db, event, sending, bcc);
+        await keepSentCopy(this.db, event, { ...sending, to: reached(sending.to) }, reached(bcc));
       } catch (error) {
         this.logger.warn(`No copy kept of outbox event ${event.id}: ${safeDeliveryError(error)}`);
       }
@@ -1088,12 +1138,7 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
       if (!deposit || deposit.client.companyId !== event.companyId) throw new ConfigurationError('DEPOSIT_NOT_FOUND');
       if (deposit.voidedAt) throw new ConfigurationError('DEPOSIT_VOIDED');
       const paid = amountText(deposit.amountCents, deposit.company.currency);
-      const day = new Intl.DateTimeFormat('en-CA', {
-        timeZone: deposit.company.timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(deposit.receivedAt);
+      const day = localDate(deposit.receivedAt, deposit.company.timeZone);
       const opening = await renderTemplateWith(this.db, event.companyId, 'RECEIPT', {
         client_name: deposit.client.name,
         company_name: deposit.company.name,
@@ -1135,24 +1180,25 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
           invoice: {
             select: { number: true, ...invoiceScopeSelect, client: { select: billingClientSelect(event.companyId) } },
           },
-          company: { select: { name: true, currency: true } },
+          company: { select: { name: true, currency: true, timeZone: true } },
         },
       });
       if (!payment || payment.invoice.client.companyId !== event.companyId)
         throw new ConfigurationError('PAYMENT_NOT_FOUND');
-      const paid = `${payment.company.currency} ${(payment.amountCents / 100).toFixed(2)}`;
+      const paid = `${payment.company.currency} ${(payment.amountCents / 100).toFixed(2)}`,
+        day = localDate(payment.createdAt, payment.company.timeZone);
       // The company's template opens the receipt; the payment record follows.
       const opening = await renderTemplateWith(this.db, event.companyId, 'RECEIPT', {
         client_name: payment.invoice.client.name,
         company_name: payment.company.name,
         amount: paid,
         payment_method: methodLabel(payment.method),
-        payment_date: payment.createdAt.toISOString().slice(0, 10),
+        payment_date: day,
       });
       // An online payment says it was paid online, and a test-gateway payment that no money moved.
       const how = payment.onlinePayment
-        ? `${payment.company.name} received ${paid}, paid online by card on ${payment.createdAt.toISOString()}.\nInvoice #${payment.invoice.number}.${payment.onlinePayment.provider === 'simulated' ? '\nThis was a test payment through a test gateway; no money moved.' : ''}`
-        : `${payment.company.name} recorded ${paid} by ${payment.method} on ${payment.createdAt.toISOString()}.\nInvoice #${payment.invoice.number}.\nThis records an offline payment; this application did not charge a payment method.`;
+        ? `${payment.company.name} received ${paid}, paid online by card on ${day}.\nInvoice #${payment.invoice.number}.${payment.onlinePayment.provider === 'simulated' ? '\nThis was a test payment through a test gateway; no money moved.' : ''}`
+        : `${payment.company.name} recorded ${paid} by ${methodLabel(payment.method)} on ${day}.\nInvoice #${payment.invoice.number}.\nThis records an offline payment; this application did not charge a payment method.`;
       return {
         to: this.recipients(payment.invoice.client, invoicePropertyScope(payment.invoice)),
         subject: opening.subject,
@@ -1171,7 +1217,7 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
           reference: true,
           createdAt: true,
           client: { select: billingClientSelect(event.companyId) },
-          company: { select: { name: true, currency: true } },
+          company: { select: { name: true, currency: true, timeZone: true } },
           payments: {
             select: { amountCents: true, invoice: { select: { number: true, ...invoiceScopeSelect } } },
             orderBy: { invoice: { number: 'asc' } },
@@ -1179,7 +1225,8 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
         },
       });
       if (!received || received.client.companyId !== event.companyId) throw new ConfigurationError('PAYMENT_NOT_FOUND');
-      const amount = (cents: number) => `${received.company.currency} ${(cents / 100).toFixed(2)}`;
+      const amount = (cents: number) => `${received.company.currency} ${(cents / 100).toFixed(2)}`,
+        day = localDate(received.createdAt, received.company.timeZone);
       const scope = [...new Set(received.payments.flatMap((row) => invoicePropertyScope(row.invoice)))];
       const lines = received.payments
         .map((row) => `Invoice #${row.invoice.number}: ${amount(row.amountCents)}`)
@@ -1189,12 +1236,12 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
         company_name: received.company.name,
         amount: amount(received.amountCents),
         payment_method: methodLabel(received.method),
-        payment_date: received.createdAt.toISOString().slice(0, 10),
+        payment_date: day,
       });
       return {
         to: this.recipients(received.client, scope),
         subject: opening.subject,
-        text: `${opening.body}\n\n${received.company.name} recorded ${amount(received.amountCents)} by ${received.method}${received.reference ? ` (reference ${received.reference})` : ''} on ${received.createdAt.toISOString()}, applied to:\n${lines}\nThis records an offline payment; this application did not charge a payment method.`,
+        text: `${opening.body}\n\n${received.company.name} recorded ${amount(received.amountCents)} by ${methodLabel(received.method)}${received.reference ? ` (reference ${received.reference})` : ''} on ${day}, applied to:\n${lines}\nThis records an offline payment; this application did not charge a payment method.`,
       };
     }
     if (event.type === 'quote.approval_confirmation') {
@@ -1211,7 +1258,7 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
           approvedAt: true,
           showTotals: true,
           client: { select: billingClientSelect(event.companyId) },
-          company: { select: { name: true, currency: true, quoteAsEstimate: true } },
+          company: { select: { name: true, currency: true, timeZone: true, quoteAsEstimate: true } },
         },
       });
       if (!quote || quote.client.companyId !== event.companyId) throw new ConfigurationError('QUOTE_NOT_FOUND');
@@ -1229,7 +1276,7 @@ export class CommunicationsService implements OnModuleInit, OnModuleDestroy {
       return {
         to: this.recipients(quote.client, quote.propertyId),
         subject: opening.subject,
-        text: `${opening.body}${quote.approvedAt ? `\nApproved on ${quote.approvedAt.toISOString().slice(0, 10)}.` : ''}${quote.showTotals !== false ? `\nApproved total: ${amount(quote.totalCents)}` : ''}${quote.depositCents ? `\nRequired deposit: ${amount(quote.depositCents)}` : ''}\nNext step: ${quote.company.name} will contact you to schedule the work.`,
+        text: `${opening.body}${quote.approvedAt ? `\nApproved on ${localDate(quote.approvedAt, quote.company.timeZone)}.` : ''}${quote.showTotals !== false ? `\nApproved total: ${amount(quote.totalCents)}` : ''}${quote.depositCents ? `\nRequired deposit: ${amount(quote.depositCents)}` : ''}\nNext step: ${quote.company.name} will contact you to schedule the work.`,
       };
     }
     if (event.type === 'quote.reply_notification') {

@@ -6,12 +6,12 @@ Open Fieldwork sends client email through an operator-chosen channel: a local te
 
 `MAIL_MODE` selects one of four modes:
 
-| `MAIL_MODE`                        | Where email goes                                                                                                       | Outbox outcome                                     |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| unset, `disabled` or anything else | Nowhere; emails wait in the outbox as PENDING                                                                          | none                                               |
-| `local` (or `sandbox`)             | The local Mailpit sandbox only: a `[Local sandbox]` subject, a footer and a fixed `open-fieldwork.invalid` sender      | `DELIVERED_LOCAL`                                  |
-| `smtp`                             | The configured SMTP relay (any service that offers one, for example Postmark, Amazon SES SMTP or SendGrid), as written | `DELIVERED` once the relay accepts every recipient |
-| `ses`                              | The Amazon SES API (SESv2 `SendEmail`, raw message) with the AWS default credential chain, as written                  | `DELIVERED` once SES accepts the message           |
+| `MAIL_MODE`                        | Where email goes                                                                                                       | Outbox outcome                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| unset, `disabled` or anything else | Nowhere; emails wait in the outbox as PENDING                                                                          | none                                           |
+| `local` (or `sandbox`)             | The local Mailpit sandbox only: a `[Local sandbox]` subject, a footer and a fixed `open-fieldwork.invalid` sender      | `DELIVERED_LOCAL`                              |
+| `smtp`                             | The configured SMTP relay (any service that offers one, for example Postmark, Amazon SES SMTP or SendGrid), as written | `DELIVERED` once the relay accepts a recipient |
+| `ses`                              | The Amazon SES API (SESv2 `SendEmail`, raw message) with the AWS default credential chain, as written                  | `DELIVERED` once SES accepts the message       |
 
 ## SMTP relay settings
 
@@ -32,7 +32,10 @@ All settings come from the server's environment, never the database or the repos
 - **The same message.** The relay sends the same text and, when the company has a logo, the same HTML part and inline logo as the local sandbox, with the same attachment rules: generated PDFs, stored note files and made ZIPs, 10 MiB in all.
 - **Reply-To and copies.** Reply-To follows the company's reply setting. A sender's blind copy goes out too, and blind copies count against the allowlist like every other recipient.
 - **Recipients outside the allowlist.** Nothing is sent, and the email becomes `NEEDS_CONFIGURATION` with `RECIPIENT_NOT_ALLOWED`. Staff can retry it after changing the setting.
-- **Relay failures.** A relay that refuses a recipient fails the attempt (`RELAY_RECIPIENT_NOT_ACCEPTED`). Ordinary failures are retried with the existing lease and attempt limits. There is no automatic failover to another provider.
+- **Refused addresses.** When the relay refuses some addresses and accepts others, the email is `DELIVERED` and never sent again, because the others already have it. The refused addresses are kept with the email (`refusedRecipients`), left out of its recipients and of later follow-ups to it, and named in the client's Communication tab. They are not tried again on their own: correct the address, then send the document again. When only the sender's blind copy is accepted, the email becomes `NEEDS_CONFIGURATION` with `RELAY_RECIPIENT_NOT_ACCEPTED`.
+- **Relay failures.** When the relay refuses every address or cannot be reached, the attempt fails and is retried with the existing lease and attempt limits. There is no automatic failover to another provider.
+- **Closed quotes and invoices.** The worker checks the document again just before sending. The email of an archived quote, or of an invoice that was voided or written off, is `CANCELED` with `QUOTE_ARCHIVED`, `INVOICE_VOIDED` or `INVOICE_WRITTEN_OFF`. Retrying a failed one cancels it too and answers 409 with the reason. A paid invoice is still sent.
+- **Steps that fail.** Each worker cycle first queues reminders, alerts and automation messages, then sends what is queued. A step that fails is logged and tried again in the next cycle, and the queued emails (password resets too) still go out. A quote or invoice reminder that cannot be queued waits a minute, so it does not hold up the others.
 - **What "delivered" means.** `DELIVERED` counts as sent everywhere `DELIVERED_LOCAL` does:
   - the client's Communication tab and its report ("Sent");
   - the Invoices report's last-sent dates;
