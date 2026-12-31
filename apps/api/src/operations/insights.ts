@@ -294,8 +294,18 @@ export function paymentDays(
 const averageOf = (values: number[]) =>
   values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
 
-/** Receivables, projected income, invoice payment time and payment methods (a period, the last 30 days by default, or dates). */
-export async function insightsCashflow(tx: Tx, companyId: string, query: unknown, now = new Date()) {
+/**
+ * Receivables, projected income, invoice payment time and payment methods (a period, the last 30 days by default, or
+ * dates). The clients who owe most are named only for those who may view client balances; the totals are for everyone
+ * with Reports.
+ */
+export async function insightsCashflow(
+  tx: Tx,
+  companyId: string,
+  query: unknown,
+  access: { clients: boolean },
+  now = new Date(),
+) {
   const clock = await companyClock(tx, companyId, now);
   const range = dateRange(parse(rangeQuery, query), clock.today, 'LAST_30_DAYS');
   // Receivables: the client balance summary over all time, with the late balances of the three who owe most.
@@ -363,12 +373,14 @@ export async function insightsCashflow(tx: Tx, companyId: string, query: unknown
     receivables: {
       clients: balances.overview.owing.count,
       totalCents: balances.overview.owing.totalCents,
-      top: balances.rows.slice(0, 3).map((row) => ({
-        clientId: row.clientId,
-        name: row.name,
-        balanceCents: row.balanceCents,
-        lateCents: late.get(row.clientId) ?? 0,
-      })),
+      top: access.clients
+        ? balances.rows.slice(0, 3).map((row) => ({
+            clientId: row.clientId,
+            name: row.name,
+            balanceCents: row.balanceCents,
+            lateCents: late.get(row.clientId) ?? 0,
+          }))
+        : null,
     },
     projectedIncome: {
       from: clock.today,

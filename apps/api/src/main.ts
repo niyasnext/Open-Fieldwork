@@ -150,7 +150,7 @@ async function bootstrap() {
   // Amazon SNS posts its JSON as text/plain; only the routes marked PlainTextBody accept it (AuthGuard).
   app.useBodyParser('text', { type: 'text/plain', limit: '256kb' });
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.path.startsWith('/api/v1')) res.setHeader('Cache-Control', 'no-store');
+    if (/^\/api\/v1/i.test(req.path)) res.setHeader('Cache-Control', 'no-store');
     next();
   });
   // A null character fits in no text column, so a request with one is refused here instead of failing in the database.

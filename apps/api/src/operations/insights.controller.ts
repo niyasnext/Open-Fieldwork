@@ -2,7 +2,7 @@ import { Controller, Get, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthRequest } from '../auth/auth.module';
 import { office } from '../common/access';
-import { RequirePermission } from '../common/permissions';
+import { clientListOff, RequirePermission, viewsArea } from '../common/permissions';
 import { PrismaService } from '../common/prisma';
 import {
   insightsCashflow,
@@ -67,9 +67,13 @@ export class InsightsController {
   @Get('cashflow')
   cashflow(@Req() req: AuthRequest, @Query() query: unknown) {
     office(req.actor);
-    return this.db.$transaction((tx) => insightsCashflow(tx, req.actor.companyId, query), {
-      isolationLevel: 'RepeatableRead',
-    });
+    return this.db.$transaction(
+      (tx) =>
+        insightsCashflow(tx, req.actor.companyId, query, {
+          clients: viewsArea(req.actor, 'invoices') && !clientListOff(req.actor),
+        }),
+      { isolationLevel: 'RepeatableRead' },
+    );
   }
 
   @RequirePermission({ switch: 'reports' })

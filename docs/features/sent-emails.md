@@ -20,6 +20,7 @@ Code: `apps/api/src/communications/sent-copies.ts`. After the mail adapter accep
 
 - `GET /clients/:id/communications` adds `hasCopy` to each email; an email whose recipients were not recorded otherwise (such as a job follow-up, worked out when it was sent) lists the recipients of its copy.
 - `GET /clients/:id/communications/:eventId` (Client communications, office users and administrators): that email as in the list, with `email`: {subject, body, sentAt, recipients, copies, attachments}, or null when there is no copy. 404 for an email that is not this client's (or another company's).
+- **Areas and prices** ([permissions.md](permissions.md)): both routes leave out emails about records of areas that are off (404 for one of them). Without Show pricing, quote, invoice, payment, deposit and statement emails are listed without their subject and copy, because their text states amounts.
 - `GET /reports/job-follow-ups` rows add `outboxId` and `hasCopy`.
 
 ## Web

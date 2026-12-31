@@ -48,6 +48,7 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - Dialogs ask "Discard changes?" before they close over something you typed, whether you press Escape, click beside
   the dialog, or choose Cancel or the cross. Selecting text with the mouse and letting go outside a dialog no longer
   closes it.
+- Permissions apply the same way everywhere: pages, lists, files and exports.
 - When your session ends while you work, you can sign in again right there, and what you typed is kept. Changes saved
   offline are sent right after.
 - Saving something on a client page no longer makes the page go blank for a moment, jump to the top and lose a note

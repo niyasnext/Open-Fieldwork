@@ -51,7 +51,7 @@ import { toastKey, toastRecord } from '@/lib/toast';
 import type { ClientCommunications } from '@/lib/client-communications';
 import { ClientChemicalTreatments } from './chemicals';
 import { CustomFieldsCard } from './custom-fields';
-import { can, canCreate, onMenu } from '@/lib/permissions';
+import { can, canCreate, onMenu, seesClientHub } from '@/lib/permissions';
 import {
   clientLayout,
   clientLayoutKey,
@@ -817,7 +817,7 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
           </div>
         </div>
         <div className="action-group">
-          {user.role !== 'FIELD' && can(user, { switch: 'showPricing' }) && (
+          {seesClientHub(user) && (
             <Link className="button secondary" href={previewHref(client.id)}>
               <Eye size={14} />
               View as client

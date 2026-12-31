@@ -3,6 +3,7 @@ import { OutboxEvent, Prisma, ReminderOccurrence } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { Actor, admin, office } from '../common/access';
+import { seesPricing, viewsArea } from '../common/permissions';
 import { PrismaService, record } from '../common/prisma';
 import { date, id, parse } from '../common/validation';
 import { key, version } from '../time/time-input';
@@ -338,7 +339,8 @@ export class RemindersService {
             : null,
           eligibleRecipients,
           occurrences: await Promise.all(rows.map((row) => this.present(tx, row, now))),
-          attempts,
+          // The message states the total and the balance.
+          attempts: seesPricing(actor) ? attempts : attempts.map((item) => ({ ...item, subject: null, body: null })),
           capabilities: {
             canPause: !!episode,
             canRetryOriginal:
@@ -394,6 +396,11 @@ export class RemindersService {
       async (tx) => {
         const where: Prisma.ReminderOccurrenceWhereInput = {
           companyId: actor.companyId,
+          // Follow-ups of quotes or invoices the person may not view are left out.
+          AND: [
+            ...(viewsArea(actor, 'quotes') ? [] : [{ episode: { kind: { not: 'QUOTE' } } }]),
+            ...(viewsArea(actor, 'invoices') ? [] : [{ episode: { kind: { not: 'INVOICE' } } }]),
+          ],
           ...(input.state ? { state: input.state } : {}),
           ...(input.from && input.to ? { dueAt: { gte: new Date(input.from), lte: new Date(input.to) } } : {}),
           ...(input.kind

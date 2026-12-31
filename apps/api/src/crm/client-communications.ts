@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { seesPricing, viewsArea } from '../common/permissions';
 
 /**
  * The emails Open Fieldwork queued for a client, resolved from each outbox event's quote, invoice, payment, request,
@@ -32,20 +33,44 @@ export type CommunicationRow = {
   feedback?: unknown;
 };
 
+type Actor = { role: string; companyId: string; permissions?: unknown };
+/** The emails about records of areas that are off for this person, which every list leaves out. */
+function hiddenCommunications(actor: Actor) {
+  const off = {
+    requests: !viewsArea(actor, 'requests'),
+    quotes: !viewsArea(actor, 'quotes'),
+    jobs: !viewsArea(actor, 'jobs'),
+    invoices: !viewsArea(actor, 'invoices'),
+  };
+  const kinds = [
+    ...(off.requests ? ['REQUEST'] : []),
+    ...(off.quotes ? ['QUOTE'] : []),
+    ...(off.jobs ? ['JOB'] : []),
+    ...(off.invoices ? ['INVOICE', 'CLIENT_PAYMENT'] : []),
+  ];
+  // Emails that name only the client.
+  const types = [
+    ...(off.jobs ? ['chemical_treatment.email_requested'] : []),
+    ...(off.invoices ? ['client.statement_requested', 'deposit.receipt_requested'] : []),
+  ];
+  return Prisma.sql`${kinds.length ? Prisma.sql`AND m.kind NOT IN (${Prisma.join(kinds)})` : Prisma.empty}
+    ${types.length ? Prisma.sql`AND NOT (m.kind = 'CLIENT' AND e.type IN (${Prisma.join(types)}))` : Prisma.empty}`;
+}
+/** Quote, invoice, payment, deposit and statement emails state amounts: their text needs Show pricing. */
+const statesAmounts = (row: Pick<CommunicationRow, 'kind' | 'type'>) =>
+  ['QUOTE', 'INVOICE', 'CLIENT_PAYMENT'].includes(row.kind) ||
+  ['client.statement_requested', 'deposit.receipt_requested'].includes(row.type);
+export const readsText = (actor: Actor, row: Pick<CommunicationRow, 'kind' | 'type'>) =>
+  seesPricing(actor) || !statesAmounts(row);
+
 /** One client's messages (the Communication tab), or every client's in a window (the Client Communications report). */
 export type CommunicationScope = { clientId?: string; window?: { gte: Date; lt: Date }; eventId?: string };
-export function clientCommunicationsSql(
-  companyId: string,
-  clientId: string,
-  options: { limit: number; sentOnly?: boolean },
-) {
-  return communicationsSql(companyId, { clientId }, options);
-}
 export function communicationsSql(
-  companyId: string,
+  actor: Actor,
   scope: CommunicationScope,
   options: { limit: number; sentOnly?: boolean },
 ) {
+  const companyId = actor.companyId;
   // Sent through the local sandbox or accepted by the SMTP relay.
   const sent = options.sentOnly ? Prisma.sql`AND e.status IN ('DELIVERED_LOCAL', 'DELIVERED')` : Prisma.empty;
   const order = options.sentOnly
@@ -141,7 +166,7 @@ export function communicationsSql(
     JOIN "Client" cl ON cl.id = m."clientId" AND cl."companyId" = ${companyId}
     -- The copy kept when it was sent (migration 091) gives its recipients when none were recorded otherwise.
     LEFT JOIN "SentEmail" sent_copy ON sent_copy."outboxId" = e.id AND sent_copy."companyId" = e."companyId"
-    WHERE e."companyId" = ${companyId} ${sent} ${window} ${only}
+    WHERE e."companyId" = ${companyId} ${sent} ${window} ${only} ${hiddenCommunications(actor)}
     ORDER BY ${order}
     LIMIT ${options.limit}`;
 }
@@ -159,8 +184,9 @@ export function recipientEmails(value: unknown): string[] {
   return [...new Set(emails.filter((email): email is string => !!email))];
 }
 
-export function presentCommunication(row: CommunicationRow) {
-  const refused = recipientEmails(row.refused);
+export function presentCommunication(actor: Actor, row: CommunicationRow) {
+  const text = readsText(actor, row),
+    refused = recipientEmails(row.refused);
   return {
     id: row.id,
     type: row.type,
@@ -171,10 +197,10 @@ export function presentCommunication(row: CommunicationRow) {
     error: ['FAILED', 'NEEDS_CONFIGURATION'].includes(row.status) ? row.lastError : null,
     cancelReason: row.status === 'CANCELED' ? row.lastError : null,
     reference: { kind: row.kind, id: row.entityId, number: row.number, title: row.title },
-    subject: row.subject,
+    subject: text ? row.subject : null,
     recipients: recipientEmails(row.recipients).filter((email) => !refused.includes(email)),
     refused,
-    hasCopy: !!row.hasCopy,
+    hasCopy: text && !!row.hasCopy,
     feedback: Array.isArray(row.feedback)
       ? (row.feedback as { kind: string; detail: string | null; recipients: string[]; occurredAt: string }[]).map(
           (entry) => ({

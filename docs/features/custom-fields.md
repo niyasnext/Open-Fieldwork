@@ -43,7 +43,7 @@ The SQL rules are in migrations 033 and 082.
   - Audit: `custom_field.created`, `.updated` and `.deleted`.
 - **Read (office users):**
   - `GET /custom-fields?target=` lists the definitions.
-  - `GET /custom-fields/values?entityType=&entityId=` returns the record's fields (needs View on the record's area; client and property fields use the clients area; team fields need an administrator, like Manage team). Each field has:
+  - `GET /custom-fields/values?entityType=&entityId=` returns the record's fields (needs View on the record's area; client and property fields use the clients area; team fields need an administrator, like Manage team; a client outside one's assigned work, for users without the client list, is 404). Each field has:
     - `value`: the stored value, or the default;
     - `isDefault`;
     - `inherited`: true for a transferable field from an earlier step.

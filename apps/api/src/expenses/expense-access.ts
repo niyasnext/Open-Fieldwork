@@ -20,14 +20,16 @@ export const expenseInclude = {
   _count: { select: { receipts: { where: { deletedAt: null } } } },
 } satisfies Prisma.ExpenseInclude;
 export type FullExpense = Prisma.ExpenseGetPayload<{ include: typeof expenseInclude }>;
-/** Field users and office users limited to their own expenses see the ones they recorded or are reimbursed for. */
+/** Field users and office users limited to their own expenses see the ones they recorded or are reimbursed for; with expenses off, none. */
 export const ownExpensesOnly = (actor: Actor) =>
   actor.role === 'FIELD' || (actor.role === 'OFFICE' && effectivePermissions(actor).expenses === 'OWN');
 export const expenseScope = (actor: Actor): Prisma.ExpenseWhereInput => ({
   companyId: actor.companyId,
   ...(ownExpensesOnly(actor)
     ? { createdById: actor.id, OR: [{ reimbursableToId: null }, { reimbursableToId: actor.id }] }
-    : {}),
+    : effectivePermissions(actor).expenses === 'NONE'
+      ? { id: { in: [] } }
+      : {}),
 });
 export async function accessibleExpense(tx: Prisma.TransactionClient, actor: Actor, expenseId: string) {
   const row = await tx.expense.findFirst({ where: { ...expenseScope(actor), id: expenseId }, include: expenseInclude });

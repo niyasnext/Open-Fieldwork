@@ -45,8 +45,9 @@ export type ReminderAttempt = {
   authorizedAt: string;
   finishedAt: string | null;
   recipients: ReminderRecipient[];
-  subject: string;
-  body: string;
+  /** Null without Show pricing: the message states amounts. */
+  subject: string | null;
+  body: string | null;
   documentStatus: string;
   balanceCents: number;
   result: 'AUTHORIZED' | 'DELIVERED_LOCAL' | 'DELIVERED' | 'FAILED';

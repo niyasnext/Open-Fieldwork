@@ -22,6 +22,7 @@ import { Actor, accessibleJob, office } from '../common/access';
 import { mayAddNote, mayChangeNote, mayDeleteNote, mayReadNotes } from '../common/permissions';
 import { PrismaService, record } from '../common/prisma';
 import { id, parse } from '../common/validation';
+import { reachesClient, requireReachableClient } from './client-scope';
 import { fieldChanges } from './request-activity';
 
 type Tx = Prisma.TransactionClient;
@@ -178,9 +179,9 @@ export function orderNotes<T extends { pinnedAt: Date | null; createdAt: Date; i
   );
 }
 
-/** The record must exist in the company; returns its client so upstream notes can be found. */
-async function recordOf(tx: Tx, companyId: string, kind: NoteTarget, recordId: string) {
-  const where = { id: recordId, companyId };
+/** The record must exist in the company, and a client be one the person can reach. */
+async function recordOf(tx: Tx, actor: Actor, kind: NoteTarget, recordId: string) {
+  const where = { id: recordId, companyId: actor.companyId };
   const found =
     kind === 'CLIENT'
       ? await tx.client.findFirst({ where, select: { id: true } })
@@ -192,6 +193,7 @@ async function recordOf(tx: Tx, companyId: string, kind: NoteTarget, recordId: s
             ? await tx.job.findFirst({ where, select: { id: true } })
             : await tx.invoice.findFirst({ where, select: { id: true } });
   if (!found) throw new NotFoundException('Record not found');
+  if (kind === 'CLIENT') await requireReachableClient(tx, actor, recordId, 'Record not found');
 }
 
 /** The records whose linked notes show on this one: earlier steps of the same work. */
@@ -321,7 +323,11 @@ export async function notesOn(tx: Tx, actor: Actor, kind: NoteTarget, recordId: 
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     take: NOTE_PAGE,
   });
-  const upstream = await upstreamRecords(tx, companyId, kind, recordId);
+  const earlier = await upstreamRecords(tx, companyId, kind, recordId);
+  // Notes on a client the person does not reach stay on that client.
+  const client = earlier.find((row) => row.kind === 'CLIENT');
+  const upstream =
+    client && !(await reachesClient(tx, actor, client.id)) ? earlier.filter((row) => row !== client) : earlier;
   // "Linked to related": only notes that chose this kind of record.
   const linkedWhere = upstream.length
     ? {
@@ -383,6 +389,8 @@ export async function noteFileAccess(tx: Tx, actor: Actor, noteId: string, edit:
   if (owner.kind !== 'JOB' || edit) office(actor);
   mustRead(actor, owner.kind);
   if (edit) mustChange(actor, owner.kind, note.authorId);
+  if (owner.kind === 'CLIENT')
+    await requireReachableClient(tx, actor, owner.id, edit ? 'Note not found' : 'Attachment not found');
   return owner;
 }
 
@@ -397,7 +405,7 @@ export class NotesController {
     const input = parse(targetQuery, query);
     const companyId = req.actor.companyId;
     mustRead(req.actor, input.entityType);
-    await recordOf(this.db, companyId, input.entityType, input.entityId);
+    await recordOf(this.db, req.actor, input.entityType, input.entityId);
     const { own, linked } = await notesOn(this.db, req.actor, input.entityType, input.entityId);
     const named = await sources(this.db, companyId, linked.map(noteOwner));
     return {
@@ -422,7 +430,7 @@ export class NotesController {
     const input = parse(createInput, payload);
     mustAdd(req.actor, input.entityType);
     return this.db.serial(async (tx) => {
-      await recordOf(tx, req.actor.companyId, input.entityType, input.entityId);
+      await recordOf(tx, req.actor, input.entityType, input.entityId);
       const linkedTo = linkTargets(input.entityType, input.linked, input.linkedTo);
       // Invoice notes show nowhere else; they keep the flag they were given.
       const linked = input.entityType === 'INVOICE' ? (input.linked ?? true) : linkedTo.length > 0;
@@ -471,6 +479,7 @@ export class NotesController {
       });
       if (!note) throw new NotFoundException('Note not found');
       const owner = noteOwner(note);
+      if (owner.kind === 'CLIENT') await requireReachableClient(tx, req.actor, owner.id, 'Note not found');
       mustChange(req.actor, owner.kind, note.authorId);
       if (input.pinned !== undefined && owner.kind !== 'CLIENT')
         throw new BadRequestException('Only client notes can be pinned');
@@ -523,7 +532,7 @@ export class NotesController {
       await accessibleJob(this.db, req.actor, input.entityId);
     } else {
       mustRead(req.actor, input.entityType);
-      await recordOf(this.db, req.actor.companyId, input.entityType, input.entityId);
+      await recordOf(this.db, req.actor, input.entityType, input.entityId);
     }
     const people = await this.db.$transaction((tx) =>
       mentionable(tx, req.actor.companyId, { kind: input.entityType, id: input.entityId }),
@@ -548,6 +557,7 @@ export class NotesController {
       });
       if (!note) throw new NotFoundException('Note not found');
       const owner = noteOwner(note);
+      if (owner.kind === 'CLIENT') await requireReachableClient(tx, req.actor, owner.id, 'Note not found');
       mustChange(req.actor, owner.kind, note.authorId);
       const file = await tx.attachment.findFirst({
         where: { id: fileId, companyId: req.actor.companyId, noteId, status: 'READY' },
@@ -577,6 +587,7 @@ export class NotesController {
       if (!note) throw new NotFoundException('Note not found');
       if (note.deletedAt) throw new ConflictException('This note was already deleted');
       const owner = noteOwner(note);
+      if (owner.kind === 'CLIENT') await requireReachableClient(tx, req.actor, owner.id, 'Note not found');
       mustDelete(req.actor, owner.kind, note.authorId);
       await tx.note.update({
         where: { id: noteId },

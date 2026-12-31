@@ -61,7 +61,8 @@ import { defaultJobInvoicing, jobClosedInvoicing, invoicingSummary } from '../in
 import { BillingService } from '../finance/billing.service';
 import { BillingModule } from '../finance/billing.module';
 import { jobInvoiceWhere, mergeJobInvoices } from '../finance/billing-ledger';
-import { RequirePermission, requirePermission } from '../common/permissions';
+import { effectivePermissions, RequirePermission, requirePermission, viewsArea } from '../common/permissions';
+import { expenseScope } from '../expenses/expense-access';
 import { Prisma } from '@prisma/client';
 import { documentTax, snapshotData, storedSnapshot } from '../finance/taxes';
 import {
@@ -686,6 +687,16 @@ class QuotesController {
     });
   }
 }
+/** A job's invoices; with invoices off, only the number of the one it is billed on. */
+function shownInvoices<T extends { id: string; number: number; status: string }>(
+  actor: AuthRequest['actor'],
+  invoices: T[],
+) {
+  const current = invoices.find((row) => row.status !== 'VOID') ?? null;
+  return viewsArea(actor, 'invoices')
+    ? { invoices, invoice: current }
+    : { invoices: [], invoice: current && { id: current.id, number: current.number } };
+}
 /** A job's notes, newest first, without the idempotency key and fingerprint of notes synced from a device. */
 // Deleted notes are hidden; an edited note says when it changed. With the files attached to each.
 const noteList = {
@@ -816,8 +827,7 @@ class JobsController {
       const requiresInvoicing = invoicingReminders.length > 0;
       return {
         ...job,
-        invoices,
-        invoice: invoices.find((row) => row.status !== 'VOID') ?? null,
+        ...shownInvoices(req.actor, invoices),
         requiresInvoicing,
         displayStatus: jobDisplayStatus(job, requiresInvoicing, now, timeZone),
         endingSoon: endingSoon(job, now, timeZone),
@@ -893,6 +903,7 @@ class JobsController {
         ...fieldSeries(result),
       };
     }
+    const sees = effectivePermissions(req.actor);
     const result = await this.db.job.findUniqueOrThrow({
       where: { id: jobId },
       include: {
@@ -911,9 +922,10 @@ class JobsController {
         },
         invoices: { orderBy: { createdAt: 'desc' } },
         invoiceJobs: { select: { invoice: true } },
-        expenses: { where: { deletedAt: null } },
+        // Time and expenses follow the person's own levels.
+        expenses: { where: { ...expenseScope(req.actor), deletedAt: null } },
         timeEntries: {
-          where: { deletedAt: null },
+          where: { deletedAt: null, ...(sees.timesheets === 'ALL' ? {} : { userId: req.actor.id }) },
           include: { user: { select: { id: true, name: true } } },
         },
         notes: noteList,
@@ -927,9 +939,12 @@ class JobsController {
     const schedule = await scheduleFacts(this.db, jobId);
     return {
       ...detail,
+      // Wages belong to job costing.
+      timeEntries: detail.timeEntries.map(({ hourlyCostCents, ...entry }) =>
+        sees.jobCosting ? { ...entry, hourlyCostCents } : entry,
+      ),
       notes: await withNoteAuthors(this.db, req.actor.companyId, detail.notes),
-      invoices,
-      invoice: invoices.find((row) => row.status !== 'VOID') ?? null,
+      ...shownInvoices(req.actor, invoices),
       invoicing,
       paymentSchedule: schedule.scheduled ? { installments: schedule.count, remaining: schedule.remaining } : null,
       // The status the job shows (Late, Today, Upcoming, Unscheduled, Action required, Requires invoicing, Archived).

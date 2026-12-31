@@ -512,6 +512,13 @@ test('original send evidence, recipient scope and explicit reminder controls', a
     assert.equal(saved.attempts[0].result, 'DELIVERED_LOCAL');
     assert.equal(saved.attempts[0].balanceCents, 10000);
     assert.deepEqual(saved.attempts[0].recipients.map((row) => row.email).sort(), [client.email, contact.email].sort());
+    assert.ok(saved.attempts[0].subject && saved.attempts[0].body);
+    // The message states the total, so reading it needs Show pricing.
+    const { permissions } = await ok('GET', `/users/${office.id}/permissions`);
+    await ok('PUT', `/users/${office.id}/permissions`, { permissions: { ...permissions, showPricing: false } });
+    const [unpriced] = (await documentReminders('QUOTE', quote.id, officeCookie)).attempts;
+    assert.deepEqual([unpriced.result, unpriced.subject, unpriced.body], ['DELIVERED_LOCAL', null, null]);
+    await ok('PUT', `/users/${office.id}/permissions`, { permissions });
     assert.equal(
       (
         await api('POST', `/reminders/${occurrence.id}/cancel`, {

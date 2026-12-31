@@ -2,9 +2,13 @@ import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nes
 import { map } from 'rxjs';
 import { effectivePermissions } from './permissions';
 
+/** A fixed deposit or installment keeps its amount in a value that is a percentage for the other kind. */
+const fixedAmount = (record: Record<string, unknown>, key: string) =>
+  (key === 'depositValue' && record.depositKind === 'FIXED') || (key === 'value' && record.kind === 'FIXED');
+
 /**
- * Removes every money value (keys ending in "Cents") from a JSON-like response. Only plain objects and arrays are
- * copied; dates, decimals, buffers and streams are returned unchanged.
+ * Removes every money value (keys ending in "Cents" and fixed amounts) from a JSON-like response. Only plain objects
+ * and arrays are copied; dates, decimals, buffers and streams are returned unchanged.
  */
 export function redactMoney<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => redactMoney(item)) as T;
@@ -13,7 +17,7 @@ export function redactMoney<T>(value: T): T {
   if (prototype !== Object.prototype && prototype !== null) return value;
   return Object.fromEntries(
     Object.entries(value)
-      .filter(([key]) => !key.endsWith('Cents'))
+      .filter(([key]) => !key.endsWith('Cents') && !fixedAmount(value as Record<string, unknown>, key))
       .map(([key, item]) => [key, redactMoney(item)]),
   ) as T;
 }

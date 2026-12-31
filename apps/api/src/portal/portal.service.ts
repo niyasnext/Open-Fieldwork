@@ -777,7 +777,7 @@ export class PortalService {
           metadata: { portalAccessId: access.id, clientId: access.clientId, message },
         },
       });
-      return result;
+      return clientQuoteView(result);
     });
   }
 

@@ -455,8 +455,14 @@ function AttemptDialog({
       <h3 className="reminder-subheading">Recipients at authorization</h3>
       <ReminderRecipients recipients={attempt.recipients} />
       <div className="reminder-message-snapshot">
-        <h3>{attempt.subject}</h3>
-        <p className="reminder-message">{attempt.body}</p>
+        {attempt.body === null ? (
+          <p className="muted">The message states amounts, so reading it needs the Show pricing permission.</p>
+        ) : (
+          <>
+            <h3>{attempt.subject}</h3>
+            <p className="reminder-message">{attempt.body}</p>
+          </>
+        )}
       </div>
       <div className="form-footer">
         <Button type="button" variant="secondary" onClick={onClose}>

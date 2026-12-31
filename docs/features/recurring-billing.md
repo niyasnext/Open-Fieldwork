@@ -15,7 +15,7 @@ The financial report is based on issued invoice revenue and all-time recorded co
 1. Create a job and its recurring visits ([visit-scheduling.md](visit-scheduling.md)).
 2. Set `PATCH /api/v1/jobs/:id/billing` to `{ "basis": "PER_VISIT" }` or `{ "basis": "FIXED_PERIOD" }`. Setup is available for active and completed jobs, so a job that is already closed can still be invoiced. The response's `cadence` is always `MANUAL`. The basis cannot change after a linked invoice exists.
 3. Finish visits. Each visit carries independent price, cost, taxable flag and tax-rate snapshots.
-4. Inspect `GET /api/v1/jobs/:id/billing` for completed unbilled visits, invoices and previously billed fixed periods.
+4. Inspect `GET /api/v1/jobs/:id/billing` for completed unbilled visits, invoices and previously billed fixed periods. Reading and setting up billing need viewing both jobs and invoices.
 5. Create `POST /api/v1/jobs/:id/billing-invoices` with an `idempotencyKey` and either `visitIds` or both `periodStart` and `periodEnd`. Optional `dueAt` is an ISO timestamp.
 6. Review the resulting draft, then issue it like any other invoice. Creating it does not close the job, send email or take a payment.
 

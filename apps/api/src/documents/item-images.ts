@@ -28,6 +28,7 @@ import { StorageService } from '../storage/storage.module';
 import { validateChecklistImage } from '../checklists/checklist-images';
 import { catalogEditor } from '../operations/catalog-policy';
 import { requirePermission } from '../common/permissions';
+import { requireReachableClient } from '../crm/client-scope';
 import { noteFileAccess } from '../crm/record-notes';
 
 type Tx = Prisma.TransactionClient;
@@ -201,7 +202,10 @@ export class ItemImagesService {
     if (!source) throw new NotFoundException('File not found');
     if ('jobId' in source && source.jobId) await accessibleJob(this.db, actor, source.jobId);
     // A client's own file is opened through Files and media.
-    if ('clientId' in source && source.clientId) requirePermission(actor, { switch: 'filesAndMedia' });
+    if ('clientId' in source && source.clientId) {
+      requirePermission(actor, { switch: 'filesAndMedia' });
+      await requireReachableClient(this.db, actor, source.clientId, 'File not found');
+    }
     // A file on a note follows the note.
     if ('noteId' in source && source.noteId) await noteFileAccess(this.db, actor, source.noteId, false);
     if ('instanceId' in source) await accessibleInstance(this.db, actor, source.instanceId);

@@ -141,12 +141,12 @@ type Detail = {
 
 ### Reading
 
-`GET /quotes/:id/reminders` and `GET /invoices/:id/reminders` return Detail. `occurrences` and `attempts` include earlier episodes of the document; `episode` is the current one. Only `attempts` are evidence of a message; a planned occurrence is not.
+`GET /quotes/:id/reminders` and `GET /invoices/:id/reminders` return Detail. `occurrences` and `attempts` include earlier episodes of the document; `episode` is the current one. Only `attempts` are evidence of a message; a planned occurrence is not. The message states amounts, so an attempt's `subject` and `body` are null for users without Show pricing.
 
 - `originalRecipients` is who the original email was requested for.
 - `acceptedRecipients` and `capturedAt` are saved when the mail adapter accepts the original, and name only the people it accepted. Reminders go to these people, filtered by their current settings. Someone removed before the original went out does not get this episode's reminders, even when made active again.
 
-`GET /reminders` returns `{items:Occurrence[],total,limit,offset,hasMore}`, ordered by `dueAt` (newest first), then id. Optional filters:
+`GET /reminders` returns `{items:Occurrence[],total,limit,offset,hasMore}`, ordered by `dueAt` (newest first), then id. Follow-ups of quotes or invoices the user may not view are left out. Optional filters:
 
 - `kind`, and `documentId` (which needs `kind`);
 - `state`;

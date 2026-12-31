@@ -78,9 +78,9 @@ Every staff user has one role (`Role` enum: `ADMIN`, `OFFICE`, `FIELD`):
 Enforcement (`common/access.ts`, `common/permissions.ts`, `crm/client-scope.ts`, `common/pricing.interceptor.ts`):
 
 - Routes declare requirements with `@RequirePermission(...)`; the guard reads the user's current settings from the database on every request.
-- The guard also refuses office users the routes of an area that is off, and limits users without the client list to the clients of their assigned work.
+- The guard also refuses office users the routes of an area that is off, and limits users without the client list to the clients of their assigned work. Both rules match the declared route (`common/route.ts`).
 - Services check roles with `office(actor)` (refuses `FIELD`) and `admin(actor)` (requires `ADMIN`), and field users' queries are limited to visits they are assigned to.
-- Office users without Show pricing get every `*Cents` field removed from JSON responses.
+- Office users without Show pricing get every `*Cents` field and fixed deposit amount removed from JSON responses, and no email text that states amounts.
 - The web app hides what a user cannot do, using the effective permissions returned by `GET /api/v1/auth/me`, but the API decides.
 
 ## Company scoping

@@ -865,6 +865,59 @@ test('authorization sweep over every documented operation', async (t) => {
     },
   );
 
+  await t.test('limited office users get the same refusal for every form of an address', async () => {
+    const passwordHash = await hashPassword(password);
+    const viewer = (await ok('GET', `/users/${users.viewer.id}/permissions`, undefined, cookies.admin)).presets.VIEWER;
+    const limited = { 'name and address only': cookies.restricted };
+    for (const [caller, changes] of Object.entries({
+      'every work area and expenses off': {
+        requests: 'NONE',
+        quotes: 'NONE',
+        jobs: 'NONE',
+        invoices: 'NONE',
+        expenses: 'NONE',
+      },
+      'clients off the menu': { menu: { ...viewer.menu, clients: false } },
+    })) {
+      const user = await db.user.create({
+        data: {
+          name: 'sweep-limited',
+          role: 'OFFICE',
+          companyId: home.id,
+          passwordHash,
+          email: `sweep-limited-${randomUUID().slice(0, 8)}@example.invalid`,
+        },
+      });
+      await ok('PUT', `/users/${user.id}/permissions`, { permissions: { ...viewer, ...changes } }, cookies.admin);
+      limited[caller] = await login(user);
+    }
+    const forms = {
+      'capital letters': (path) =>
+        path.replace(/[^/]+/g, (part) => (/^c[a-z0-9]{24}$/.test(part) ? part : part.toUpperCase())),
+      'a slash at the end': (path) => `${path}/`,
+    };
+    const different = [];
+    for (const [caller, cookie] of Object.entries(limited)) {
+      let refused = 0;
+      // Public pages need no session and limit how often one address asks.
+      for (const operation of swept.filter((operation) => !operation.path.includes('/public/'))) {
+        const path = `/api/v1${concrete(operation.path, ids.home)}`;
+        const send = (address) =>
+          call(operation.method, root + address, operation.method === 'GET' ? undefined : {}, cookie);
+        const expected = await send(path);
+        if (![403, 404].includes(expected.status)) continue;
+        refused++;
+        for (const [form, change] of Object.entries(forms)) {
+          const result = await send(change(path));
+          if (result.status !== expected.status || result.data.message !== expected.data.message)
+            different.push(`${caller}: ${key(operation)} with ${form}: ${result.status}, not ${expected.status}`);
+        }
+      }
+      assert.ok(refused > 20, `${caller}: only ${refused} operations refused`);
+    }
+    assert.deepEqual(different, []);
+  });
+
   await t.test('office users on the Viewer preset cannot change records', async () => {
     const changed = [];
     for (const operation of swept.filter((operation) => operation.method !== 'GET')) {
