@@ -69,6 +69,20 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - Closing a job can complete a visit that was started before its planned day. Before, such a visit could only be
   cancelled.
 - The dashboard's monthly chart uses the months of the company's time zone.
+- Quotes, invoices and jobs without a discount no longer print a line "Discount -USD 0.00" in their PDF.
+- The payment history on an invoice PDF also lists refunds, so it adds up to the recorded payments.
+- A receipt for a payment on a void or written-off invoice shows no balance due, as the invoice PDF does.
+- A long company name no longer runs into the title of receipts and statements, and a long payment reference stays on
+  the page.
+- A checklist with a long name can be downloaded and emailed as a PDF.
+- Job costing rounds item costs like line totals. Some costs were one cent too low.
+- Quotes, invoices and jobs without a discount no longer print a line "Discount -USD 0.00" in their PDF.
+- The payment history on an invoice PDF also lists refunds, so it adds up to the recorded payments.
+- A receipt for a payment on a void or written-off invoice shows no balance due, as the invoice PDF does.
+- A long company name no longer runs into the title of receipts and statements, and a long payment reference stays on
+  the page.
+- A checklist with a long name can be downloaded and emailed as a PDF.
+- Job costing rounds item costs like line totals. Some costs were one cent too low.
 - A client's balance is correct with more than 500 open invoices or deposits.
 - A deposit dated more than a day ahead is refused.
 - Sending a refund again with the same key but another note or date is refused instead of being ignored.

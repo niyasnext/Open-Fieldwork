@@ -120,5 +120,8 @@ Each item links to its detailed behavior contract in [`docs/features/`](../featu
 - **Maps are optional** and need your own Google Maps Platform keys. Route optimization is not included.
 - **No AI features.**
 - **English only** user interface.
+- **PDFs print Latin, Greek, Cyrillic, Devanagari and Tamil text only.** A document with other characters, such as
+  Arabic, Chinese or emoji, cannot be downloaded or attached as a PDF. See
+  [PDF documents](../architecture/pdf-documents.md).
 
 See the [roadmap](../../ROADMAP.md) for what may come next.

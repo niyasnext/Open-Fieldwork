@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { documentTextRuns, normalizeDocumentText, registerDocumentFonts } from './pdf-renderer';
+import { companyHeading, documentTextRuns, registerDocumentFonts, wrapDocumentText } from './pdf-renderer';
 import { dateLocale, documentDateOptions, taxRegistrationLine } from '../operations/company-settings';
 import { logoBox } from '../operations/branding';
 import type { DocumentBrand } from './document-model';
@@ -27,7 +27,15 @@ export type PaymentReceipt = {
   };
   client: { name: string; billingAddress: string | null; email: string | null; phone: string | null };
   payment: { id: string; receivedAt: Date; amountCents: number; method: string; reference: string | null };
-  invoice: { number: number; totalCents: number; paidCents: number; balanceCents: number; issuedAt: Date | null };
+  invoice: {
+    number: number;
+    totalCents: number;
+    paidCents: number;
+    balanceCents: number;
+    issuedAt: Date | null;
+    /** How the invoice reads when nothing is due on it although it was not paid in full, as on its PDF. */
+    closedAs: 'Void' | 'Closed' | null;
+  };
   received: { amountCents: number; invoices: number[] } | null;
   refunds: { refundedAt: Date; amountCents: number }[];
   generatedAt: Date;
@@ -66,6 +74,7 @@ export async function loadPaymentReceipt(
           number: true,
           totalCents: true,
           paidCents: true,
+          status: true,
           issuedAt: true,
           client: { select: { name: true, billingAddress: true, email: true, phone: true } },
         },
@@ -97,6 +106,8 @@ export async function loadPaymentReceipt(
   });
   if (!payment) throw new NotFoundException('Payment not found');
   const { company, invoice } = payment;
+  // Nothing is due on a void or written-off invoice; the client's documents do not name the write-off.
+  const closedAs = invoice.status === 'VOID' ? 'Void' : invoice.status === 'BAD_DEBT' ? 'Closed' : null;
   return {
     company: {
       name: company.name,
@@ -121,8 +132,9 @@ export async function loadPaymentReceipt(
       number: invoice.number,
       totalCents: invoice.totalCents,
       paidCents: invoice.paidCents,
-      balanceCents: Math.max(invoice.totalCents - invoice.paidCents, 0),
+      balanceCents: closedAs ? 0 : Math.max(invoice.totalCents - invoice.paidCents, 0),
       issuedAt: invoice.issuedAt,
+      closedAs,
     },
     received:
       payment.clientPayment && payment.clientPayment.payments.length > 1
@@ -176,23 +188,8 @@ export async function renderReceiptPdf(receipt: PaymentReceipt, brand?: Document
       offset += pdf.widthOfString(run.text);
     }
   };
-  const wrap = (text: string, width: number, size = 9) => {
-    const lines: string[] = [];
-    for (const paragraph of normalizeDocumentText(text).split('\n')) {
-      let current = '';
-      for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-        const next = current ? `${current} ${word}` : word;
-        if (measure(next, size) <= width || !current) {
-          current = next;
-          continue;
-        }
-        lines.push(current);
-        current = word;
-      }
-      lines.push(current);
-    }
-    return lines;
-  };
+  const wrap = (text: string, width: number, size = 9) =>
+    wrapDocumentText(text, (line) => measure(line, size) <= width);
   const date = (value: Date) =>
     new Intl.DateTimeFormat(dateLocale(receipt.company.dateFormat, 'en-GB'), {
       timeZone: receipt.company.timeZone,
@@ -216,7 +213,10 @@ export async function renderReceiptPdf(receipt: PaymentReceipt, brand?: Document
   if (brand?.logo) {
     pdf.image(brand.logo.bytes, LEFT, 28, { fit: [box.width, box.height] });
     bottom = 28 + box.height;
-  } else write(receipt.company.name, LEFT, 34, 13, { bold: true, color: brand?.headerColor ?? COLORS.ink });
+  } else {
+    const heading = companyHeading(receipt.company.name, 13, measure);
+    write(heading.text, LEFT, 34, heading.size, { bold: true, color: brand?.headerColor ?? COLORS.ink });
+  }
   write('Receipt', 300, 30, 20, { width: 251, align: 'right', bold: true, color: COLORS.ink });
   write(`Payment received ${date(receipt.payment.receivedAt)}`, 300, 58, 8.5, {
     width: 251,
@@ -261,7 +261,8 @@ export async function renderReceiptPdf(receipt: PaymentReceipt, brand?: Document
   write(money(receipt.payment.amountCents), LEFT + 12, y + 12, 16, { bold: true, color: COLORS.ink });
   write(`Invoice #${receipt.invoice.number}`, RIGHT - 192, y, 8, { color: COLORS.muted, width: 180, align: 'right' });
   write(
-    receipt.invoice.balanceCents > 0 ? `${money(receipt.invoice.balanceCents)} still due` : 'Paid in full',
+    receipt.invoice.closedAs ??
+      (receipt.invoice.balanceCents > 0 ? `${money(receipt.invoice.balanceCents)} still due` : 'Paid in full'),
     RIGHT - 192,
     y + 14,
     11,

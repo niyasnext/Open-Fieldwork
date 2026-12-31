@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { documentTextRuns, normalizeDocumentText, registerDocumentFonts } from './pdf-renderer';
+import { companyHeading, documentTextRuns, registerDocumentFonts, wrapDocumentText } from './pdf-renderer';
 import type { ClientStatement } from '../finance/statements';
 import { dateLocale, documentDateOptions } from '../operations/company-settings';
 import { logoBox } from '../operations/branding';
@@ -48,23 +48,8 @@ export async function renderStatementPdf(statement: ClientStatement, brand?: Doc
       offset += pdf.widthOfString(run.text);
     }
   };
-  const wrap = (text: string, width: number, size = 9) => {
-    const lines: string[] = [];
-    for (const paragraph of normalizeDocumentText(text).split('\n')) {
-      let current = '';
-      for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-        const next = current ? `${current} ${word}` : word;
-        if (measure(next, size) <= width || !current) {
-          current = next;
-          continue;
-        }
-        lines.push(current);
-        current = word;
-      }
-      lines.push(current);
-    }
-    return lines;
-  };
+  const wrap = (text: string, width: number, size = 9) =>
+    wrapDocumentText(text, (line) => measure(line, size) <= width);
   const date = (value: Date | string | null) =>
     value
       ? new Intl.DateTimeFormat(dateLocale(statement.company.dateFormat, 'en-GB'), {
@@ -97,7 +82,10 @@ export async function renderStatementPdf(statement: ClientStatement, brand?: Doc
     if (brand?.logo) {
       pdf.image(brand.logo.bytes, LEFT, 28, { fit: [box.width, box.height] });
       bottom = 28 + box.height;
-    } else write(statement.company.name, LEFT, 34, 13, { bold: true, color: brand?.headerColor ?? COLORS.ink });
+    } else {
+      const heading = companyHeading(statement.company.name, 13, measure);
+      write(heading.text, LEFT, 34, heading.size, { bold: true, color: brand?.headerColor ?? COLORS.ink });
+    }
     write('Statement', 300, 30, first ? 20 : 15, { width: 251, align: 'right', bold: true, color: COLORS.ink });
     write(period, 300, 58, 8.5, { width: 251, align: 'right', bold: true, color: COLORS.ink });
     write(`Generated ${date(statement.generatedAt)}`, 300, 72, 8, { width: 251, align: 'right', color: COLORS.muted });

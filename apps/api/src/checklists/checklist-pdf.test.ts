@@ -114,6 +114,13 @@ test('checklist PDF renders saved answers and actual image/signature streams', a
   assert.ok(output.subarray(-16).toString().includes('%%EOF'));
 });
 
+test('a checklist name of the longest allowed length still prints, whatever its letters', async () => {
+  for (const title of ['W'.repeat(200), 'कविता '.repeat(33).trim(), 'Annual safety inspection '.repeat(8).trim()]) {
+    const output = await renderChecklistPdf({ ...fixture(), title }, async () => png(40, 20));
+    assert.equal(output.subarray(0, 5).toString(), '%PDF-', title);
+  }
+});
+
 test('a company logo heads the checklist record; a broken one is left out and the record still renders', async () => {
   const images = (output: Buffer) => (output.toString('latin1').match(/\/Subtype \/Image/g) ?? []).length;
   const plain = await renderChecklistPdf(fixture(), async () => png(40, 20));

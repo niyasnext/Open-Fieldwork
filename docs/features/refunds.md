@@ -32,6 +32,7 @@ The SQL rules are in migration 031.
 
 ## Where refunds count
 
+- **Invoice PDF:** the payment history lists each payment as received and each refund of it, by date, so it adds up to "Recorded payments" in the totals.
 - **Statements:** a refund is a charge on the day the money was returned ("Refund of payment for invoice #n (cash, ref. …)"). A refunded deposit stays as a credit when received and is charged back ("Deposit refunded to the client (…)").
 - **Payments list:** refunds are rows of kind `REFUND` with status `REFUNDED`, and refunded deposits show status `REFUNDED`. Totals keep recorded, voided and `refundedCents` apart, with filters `kind=REFUND` and `status=REFUNDED`.
 - **Dashboard:** money collected is net of refunds, and the monthly trend subtracts a refund in the month it was returned.

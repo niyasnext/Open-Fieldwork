@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
+import PDFDocument from 'pdfkit';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Actor } from '../common/access';
 import { PrismaService } from '../common/prisma';
@@ -51,6 +52,20 @@ const fixture = (): PublicDocument => ({
   taxCents: 1800,
   totalCents: 11800,
 });
+
+/** The text a PDF prints, one string per printed row, from top to bottom of each page. */
+async function printedRows(t: TestContext, data: PublicDocument) {
+  const print = t.mock.method(PDFDocument.prototype, 'text');
+  await renderDocumentPdf(data);
+  const rows: { y: number; text: string }[] = [];
+  for (const { arguments: call } of print.mock.calls as unknown as { arguments: [string, number, number] }[]) {
+    const [text, , y] = call;
+    if (rows.at(-1)?.y === y) rows.at(-1)!.text += ` ${text}`;
+    else rows.push({ y, text });
+  }
+  print.mock.restore();
+  return rows.map((row) => row.text);
+}
 
 test('embedded document fonts accept supported Unicode and reject unsupported glyphs explicitly', () => {
   assert.doesNotThrow(() => assertDocumentTextSupported('Zoë García Łódź Ελληνικά Москва कविता தமிழ்'));
@@ -276,6 +291,40 @@ test('PDF model preserves stored totals and historical line values without recal
   assert.equal(actual.totalCents, data.totalCents);
   assert.equal(actual.lineItems[0].quantity, '1.5');
   assert.equal(actual.lineItems[0].unitPriceCents, 10000);
+});
+
+test('The totals leave out a discount of zero, and refunds complete the payment history', async (t) => {
+  const quote = await printedRows(t, fixture());
+  assert.ok(quote.includes('Discount -INR 50.00'));
+  const plain = await printedRows(t, { ...fixture(), discountCents: 0, taxCents: 2700, totalCents: 17700 });
+  assert.ok(plain.includes('Subtotal INR 150.00'));
+  assert.deepEqual(
+    plain.filter((row) => row.startsWith('Discount')),
+    [],
+  );
+  // Received 80.00 and 20.00, returned 30.00: the payments add up to the 70.00 in the totals.
+  const invoice = await printedRows(t, {
+    ...fixture(),
+    kind: 'invoice',
+    status: 'PARTIALLY_PAID',
+    paidCents: 7000,
+    payments: [
+      {
+        amountCents: 8000,
+        method: 'BANK_TRANSFER',
+        createdAt: new Date('2026-10-16T08:00:00Z'),
+        refunds: [{ amountCents: 3000, method: 'CASH', refundedAt: new Date('2026-10-20T08:00:00Z') }],
+      },
+      { amountCents: 2000, method: 'CHECK', createdAt: new Date('2026-10-18T08:00:00Z'), refunds: [] },
+    ],
+  });
+  assert.ok(invoice.includes('Recorded payments INR 70.00'));
+  const history = invoice.indexOf('PAYMENT HISTORY');
+  assert.deepEqual(invoice.slice(history + 1, history + 4), [
+    '16 Oct 2026 bank transfer INR 80.00',
+    '18 Oct 2026 check INR 20.00',
+    '20 Oct 2026 refund (cash) -INR 30.00',
+  ]);
 });
 
 test('a quote client view leaves hidden columns and totals out and prints its message and disclaimer', async () => {

@@ -54,6 +54,11 @@ test('a one-off job: line items less the discount, minus item, labor and expense
   );
 });
 
+test('item costs round half up to a cent, as line totals do', () => {
+  const costing = jobCosting(base({ lineItems: [{ ...line(1, 0, 100), quantity: '1.005' }] }), now, kolkata);
+  assert.equal(costing.lineItemCostCents, 101);
+});
+
 test('labor counts stopped timers only, to the second', () => {
   const running = hours(2, 2500, new Date('2026-10-16T09:00:00+05:30'), false);
   const costing = jobCosting(

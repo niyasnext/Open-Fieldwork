@@ -1,3 +1,4 @@
+import { roundedLineCents } from '../common/money';
 import { addDays, localDate, localMidnight } from '../time/time-policy';
 
 /**
@@ -26,7 +27,7 @@ export type CostingJob = {
 
 /** Quantity × unit amount, rounded to whole cents (as line totals are). */
 export const lineAmount = (quantity: Line['quantity'], unitCents: number) =>
-  Math.round(Number(quantity.toString()) * unitCents);
+  roundedLineCents(Number(quantity.toString()), unitCents);
 const lineCost = (lines: Line[]) => lines.reduce((sum, line) => sum + lineAmount(line.quantity, line.unitCostCents), 0);
 const lineRevenue = (lines: Line[]) => lines.reduce((sum, line) => sum + line.totalCents, 0);
 /** Labor counts stopped timers only; seconds are kept, so the cost can differ slightly from hours × rate. */
