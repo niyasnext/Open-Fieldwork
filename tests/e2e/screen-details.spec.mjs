@@ -114,7 +114,7 @@ test.describe('in a browser far from the company', () => {
     await page.addInitScript(() =>
       localStorage.setItem('open-fieldwork.clientCommunications.columns', JSON.stringify(['requestedAt'])),
     );
-    await page.goto('/reports');
+    await page.goto('/reports/client-communications');
     await expect(page.getByRole('cell', { name: 'Mar 4, 2031, 1:05 PM' })).toBeVisible();
   });
 });

@@ -1,3 +1,4 @@
+import { reportTopic } from './report-list';
 import { settingsSection } from './settings-sections';
 
 // The names of the pages, for headings and the browser tab title, keyed by the first address segment.
@@ -45,7 +46,8 @@ export const pageName = (page: string): string | undefined =>
 export function pageTitle(address: string, appName = 'Open Fieldwork'): string {
   const path = address.split(/[?#]/)[0] ?? '';
   const page = path.split('/').filter(Boolean)[0] ?? '';
-  const topic = page === 'settings' ? settingsSection(path.split('/').filter(Boolean)[1]) : undefined;
+  const part = path.split('/').filter(Boolean)[1];
+  const topic = page === 'settings' ? settingsSection(part) : page === 'reports' ? reportTopic(part) : undefined;
   const section = topic?.name ?? pageName(page);
   const name = appName.trim() || 'Open Fieldwork';
   return `${section ?? 'Page not found'} · ${name}`;
