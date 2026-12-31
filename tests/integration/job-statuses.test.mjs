@@ -262,6 +262,14 @@ test('job statuses, close, reopen and create similar', async (t) => {
         'COMPLETED',
         'closing again returns the closed job',
       );
+      // A visit started before its planned day is work that was done, so it is completed too.
+      const early = await newJob('Close after an early start');
+      const started = await addVisit(early, { date: shift(today, 3) });
+      await ok('PATCH', `/visits/${started.id}`, { status: 'IN_PROGRESS' });
+      const open = await api('POST', `/jobs/${early.id}/complete`, {});
+      assert.deepEqual([open.status, open.data.dueVisits, open.data.laterVisits], [409, 1, 0]);
+      await ok('POST', `/jobs/${early.id}/complete`, { dueVisits: 'COMPLETE' });
+      assert.equal((await db.visit.findUniqueOrThrow({ where: { id: started.id } })).status, 'COMPLETED');
       jobs.closedWithVisits = job;
     },
   );

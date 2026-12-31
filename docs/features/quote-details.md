@@ -77,7 +77,7 @@ Audit:
 `POST /quotes/:id/similar` (quotes Edit and Show pricing; office users only) takes `{clientId?, propertyId?}` and works from a quote in any status.
 
 - **Result:** a new draft quote with a new number.
-- **Copied:** the title; line items with their optional and selected choices and costs; client message; disclaimer; the client view settings; deposit requirement (amount recalculated); discount (fixed or percentage); and tax snapshot.
+- **Copied:** the title; line items with their optional and selected choices and costs; client message; disclaimer; the client view settings; deposit requirement (amount recalculated); discount (fixed or percentage); tax snapshot; and the payment schedule. The property's transferable custom fields fill in the new quote's, as on every new quote.
 - **Not copied:** the description, salesperson, due date, approval and versions, recorded deposits, follow-ups, change requests and conversion. The source quote is unchanged.
 - **Client:** defaults to the same client and property. Another client gets no property unless one of theirs is given. A property of a different client is refused.
 - **Audit:** recorded as `quote.created` with `similarTo`.

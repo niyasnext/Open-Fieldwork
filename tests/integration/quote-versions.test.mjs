@@ -233,6 +233,17 @@ test('accepted quote versions', async (t) => {
         1,
         'A title change keeps the acceptance',
       );
+      const { description: _, ...untouched } = body(client, quote, {
+        title: 'Renamed after approval',
+        lineItems: renamed.lineItems.map((item) => ({ ...items()[item.position], selected: item.selected })),
+      });
+      const kept = await ok('PATCH', `/quotes/${quote.id}`, untouched);
+      assert.equal(kept.description, 'Includes cleanup');
+      assert.equal(
+        (await ok('GET', `/quotes/${quote.id}`)).acceptance.version,
+        1,
+        'A description that was not sent is not a change',
+      );
       const revised = body(client, quote, { title: 'Renamed after approval', lineItems: items(11000) });
       const refused = await api('PATCH', `/quotes/${quote.id}`, revised);
       assert.equal(refused.status, 409);

@@ -62,6 +62,12 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - When the server cannot be reached, the app says so in plain words instead of "Failed to fetch".
 - The taxation report (cash) counts returned deposit credit in the period in which it was returned, and shows it with
   the refunds. The figures for a past period no longer change when credit is returned later.
+- Editing the title, instructions, line items or discount of a recurring job saves again. Its upcoming visits get the
+  new line items as before.
+- Changing an approved quote through the API without sending its description no longer reports that the client's
+  approval would be removed.
+- Closing a job can complete a visit that was started before its planned day. Before, such a visit could only be
+  cancelled.
 - The dashboard's monthly chart uses the months of the company's time zone.
 - A client's balance is correct with more than 500 open invoices or deposits.
 - A deposit dated more than a day ahead is refused.

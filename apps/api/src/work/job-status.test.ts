@@ -60,16 +60,17 @@ test('active jobs show their most pressing visit state', () => {
   );
 });
 
-test('closing splits open visits into due (today or earlier) and later (future or unscheduled)', () => {
+test('closing splits open visits into due (started, today or earlier) and later (future or unscheduled)', () => {
   const visits = [
     visit({ date: '2026-10-19' }),
     visit({ startAt: '2026-10-20T12:00:00Z', endAt: '2026-10-20T13:00:00Z' }),
     visit({ date: '2026-10-21' }),
     visit({ schedule: 'UNSCHEDULED' }),
     visit({ date: '2026-10-18' }, 'COMPLETED'),
+    visit({ date: '2026-10-22' }, 'IN_PROGRESS'),
   ];
   const { due, later } = openVisitsAtClose(visits, now, kolkata);
-  assert.deepEqual(due, [visits[0], visits[1]], 'later today counts as due');
+  assert.deepEqual(due, [visits[0], visits[1], visits[5]], 'later today and started ahead of its day count as due');
   assert.deepEqual(later, [visits[2], visits[3]]);
 });
 

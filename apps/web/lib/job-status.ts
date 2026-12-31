@@ -16,12 +16,14 @@ export function jobAttention(
 }
 
 /**
- * Open visits a close must resolve (the API applies the same rule): due visits start today or earlier in the company
- * time zone (`dateKey` converts an instant to that local date); later visits start after today or have no date.
+ * Open visits a close must resolve (the API applies the same rule): due visits have started, or are scheduled today or
+ * earlier in the company time zone (`dateKey` converts an instant to that local date); the others are later visits.
  */
 export function visitsAtClose(visits: JobVisitState[], todayKey: string, dateKey: (iso: string) => string) {
   const open = visits.filter((visit) => visit.status === 'SCHEDULED' || visit.status === 'IN_PROGRESS');
-  const due = open.filter((visit) => visit.startAt && dateKey(visit.startAt) <= todayKey);
+  const due = open.filter(
+    (visit) => visit.status === 'IN_PROGRESS' || (visit.startAt && dateKey(visit.startAt) <= todayKey),
+  );
   return { due: due.length, later: open.length - due.length };
 }
 
@@ -39,7 +41,7 @@ export function closeJobCopy(counts: { due: number; later: number }, dueChoice: 
   const parts = ['Close this job.'];
   if (counts.due)
     parts.push(
-      `${plural(counts.due, 'visit')} scheduled today or earlier ${counts.due === 1 ? 'is' : 'are'} still open and will be ${dueChoice === 'COMPLETE' ? 'marked completed' : 'cancelled'}.`,
+      `${plural(counts.due, 'visit')} from today or earlier ${counts.due === 1 ? 'is' : 'are'} still open and will be ${dueChoice === 'COMPLETE' ? 'marked completed' : 'cancelled'}.`,
     );
   if (counts.later)
     parts.push(

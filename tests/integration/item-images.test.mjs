@@ -367,6 +367,30 @@ test('catalog and quote line item images', async (t) => {
       [images.two, null],
       'an edit without items keeps them with their images',
     );
+    // A recurring job keeps its images too; the prices of its open visits follow the edit.
+    for (const action of ['send', 'approve']) await ok('POST', `/quotes/${similar.id}/transition`, { action });
+    const recurring = await ok('POST', `/quotes/${similar.id}/convert`, {});
+    await ok('POST', `/jobs/${recurring.id}/recurrence`, {
+      startDate: '2055-03-01',
+      repeat: { every: 'WEEK', interval: 1, weekdays: [1] },
+      ends: { after: 2, unit: 'WEEKS' },
+    });
+    const repriced = await ok('PATCH', `/jobs/${recurring.id}`, {
+      lineItems: jobLines.map((item) => ({ ...item, unitPriceCents: item.unitPriceCents + 100 })),
+    });
+    assert.deepEqual(
+      repriced.lineItems.map((item) => item.imageId ?? null),
+      [images.two, null],
+    );
+    const visits = await db.visit.findMany({
+      where: { jobId: recurring.id },
+      include: { lineItems: { orderBy: { position: 'asc' } } },
+    });
+    assert.deepEqual(
+      visits.map((visit) => visit.lineItems.map((item) => item.unitPriceCents)),
+      visits.map(() => repriced.lineItems.map((item) => item.unitPriceCents)),
+    );
+    assert.equal(visits.length, 2);
     const swapped = await api('PATCH', `/jobs/${job.id}`, {
       lineItems: [{ ...jobLines[0], imageId: images.one }, jobLines[1]],
     });
