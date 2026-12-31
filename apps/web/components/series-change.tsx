@@ -38,8 +38,8 @@ export function ChangeSeriesDialog({
     >
       {current.loading || team.loading ? (
         <Loading />
-      ) : current.error ? (
-        <ErrorMessage message={current.error} retry={current.reload} />
+      ) : current.error || team.error ? (
+        <ErrorMessage message={current.error || team.error} retry={current.error ? current.reload : team.reload} />
       ) : !current.data?.series ? (
         <p className="muted">This job has no repeating schedule.</p>
       ) : (

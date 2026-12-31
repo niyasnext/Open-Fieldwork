@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./helpers/load.cjs');
-const { visitChange, canNotifyReschedule, rescheduleNotice } = load('visit-edit');
+const { chosenTeam, visitChange, canNotifyReschedule, rescheduleNotice } = load('visit-edit');
 const visit = {
   startAt: '2026-10-20T04:30:00.000Z',
   endAt: '2026-10-20T05:30:00.000Z',
@@ -55,4 +55,21 @@ test('the notice uses documented reminder variables only', () => {
     [],
   );
   assert.doesNotMatch(rescheduleNotice.subject, /[\r\n]/);
+});
+
+test('a form names the team only when its list was on the screen', () => {
+  const ticked = new FormData(),
+    none = new FormData();
+  ticked.append('assignedUserIds', 'a');
+  ticked.append('assignedUserIds', 'b');
+  const shown = { data: [{ id: 'a' }, { id: 'b' }], loading: false, error: '' };
+  assert.deepEqual([...chosenTeam(ticked, shown).assignedUserIds], ['a', 'b']);
+  assert.deepEqual([...chosenTeam(none, shown).assignedUserIds], [], 'everyone was unticked');
+  for (const list of [
+    { data: null, loading: true, error: '' },
+    { data: null, loading: false, error: 'The server could not be reached.' },
+    { ...shown, loading: true },
+    { data: null, loading: false, error: '' },
+  ])
+    assert.equal('assignedUserIds' in chosenTeam(none, list), false, JSON.stringify(list));
 });

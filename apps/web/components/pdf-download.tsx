@@ -2,11 +2,15 @@
 
 import { useState } from 'react';
 import { Download } from 'lucide-react';
+import { reachServer } from '@/lib/api';
 import { Button, ErrorMessage } from './ui';
 
 /** Fetch an authenticated API PDF and save it; rejects with the server's message when the response is not a PDF. */
 export async function downloadPdf(path: string, filename: string) {
-  const response = await fetch(`/api/v1/${path}`, { credentials: 'include', headers: { Accept: 'application/pdf' } });
+  const response = await reachServer(`/api/v1/${path}`, {
+    credentials: 'include',
+    headers: { Accept: 'application/pdf' },
+  });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
     throw new Error(

@@ -31,6 +31,14 @@ test('a field worker sees their visit on a phone', async ({ page, browser }) => 
   await expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await expect(screen.getByRole('button', { name: 'Complete', exact: true })).toBeVisible();
   await fitsTheScreen(screen);
+
+  // The week is wider than the phone. Late in the week, here on a Friday, it still opens with today in view.
+  await screen.clock.setFixedTime(new Date('2040-06-08T12:00:00Z'));
+  await screen.goto('/schedule');
+  const today = screen.locator('.tg-day-head.is-today');
+  await expect(today).toContainText('Fri');
+  await expect.poll(async () => (await today.boundingBox())?.x ?? 375, 'today is on the screen').toBeLessThan(200);
+  await fitsTheScreen(screen);
 });
 
 async function fitsTheScreen(page) {

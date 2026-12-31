@@ -3,6 +3,8 @@ import { createHash, randomBytes } from 'node:crypto';
 
 type Tx = Prisma.TransactionClient;
 
+/** The refusal of an unknown link and of text that is no link at all; it says nothing about any company. */
+export const unknownPortalLink = 'Portal link is invalid or expired. Ask the company for a new link.';
 export const hashPortalToken = (token: string) => createHash('sha256').update(token).digest('hex');
 export const portalWebOrigin = () =>
   (process.env.WEB_ORIGIN ?? 'http://localhost:3100').split(',')[0].replace(/\/$/, '');

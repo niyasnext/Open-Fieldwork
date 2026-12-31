@@ -23,3 +23,15 @@ export const rescheduleNotice = {
   subject: 'Your {{appointment_type}} has been rescheduled',
   body: 'Hi {{client_name}},\n\nYour {{appointment_type}} with {{company_name}} is now scheduled for {{appointment_date}} at {{appointment_time}}{{property_address}}.\n\nIf the new time does not work for you, please contact us.',
 };
+
+/**
+ * The people ticked in a form's team list, for the request. While the list is loading or could not load, nothing is
+ * known about the choice, so the request names no team and the API keeps the one there is.
+ */
+export function chosenTeam(
+  data: FormData,
+  list: { data: unknown; loading: boolean; error: string },
+): { assignedUserIds?: string[] } {
+  if (list.loading || list.error || !list.data) return {};
+  return { assignedUserIds: data.getAll('assignedUserIds').map(String) };
+}

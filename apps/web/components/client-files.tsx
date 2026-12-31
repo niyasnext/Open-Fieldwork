@@ -4,7 +4,7 @@ import { RemoveFileButton } from './file-removal';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, ExternalLink, Grid2x2, List, Upload } from 'lucide-react';
-import { api, date, save, time } from '@/lib/api';
+import { api, date, reachServer, save, time } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import {
   addedOptions,
@@ -146,7 +146,7 @@ export function ClientFilesCard({
     }
     setDownloading(true);
     try {
-      const response = await fetch(`/api/v1/clients/${encodeURIComponent(clientId)}/files/download`, {
+      const response = await reachServer(`/api/v1/clients/${encodeURIComponent(clientId)}/files/download`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/zip' },
@@ -200,7 +200,7 @@ export function ClientFilesCard({
           contentType,
           size: file.size,
         });
-        const put = await fetch(intent.uploadUrl, {
+        const put = await reachServer(intent.uploadUrl, {
           method: 'PUT',
           headers: { 'Content-Type': contentType },
           body: file,

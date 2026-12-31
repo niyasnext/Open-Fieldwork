@@ -202,8 +202,14 @@ test('archived clients retain portal access and valid new requests reactivate th
 
 test('unknown or malformed tokens cannot access the portal', async () => {
   const f = fixture();
-  await assert.rejects(() => f.service.authenticate(randomBytes(32).toString('base64url')), UnauthorizedException);
-  await assert.rejects(() => f.service.authenticate([token]), UnauthorizedException);
+  // A cut-off link gets the same helpful answer as an unknown one.
+  for (const unknown of [randomBytes(32).toString('base64url'), token.slice(1), [token]])
+    await assert.rejects(
+      () => f.service.authenticate(unknown),
+      (error: Error) =>
+        error instanceof UnauthorizedException &&
+        error.message === 'Portal link is invalid or expired. Ask the company for a new link.',
+    );
 });
 
 test('another client quote cannot be approved or changed even within same company', async () => {

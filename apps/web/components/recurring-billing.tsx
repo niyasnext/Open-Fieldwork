@@ -7,6 +7,7 @@ import { ArrowRight, CalendarDays, FileText, Pencil, Plus, Receipt, Settings2, T
 import {
   companyDateKey,
   date,
+  dayStartIso,
   getTimeZone,
   localInputToIso,
   money,
@@ -319,8 +320,8 @@ function BillingInvoiceForm({
             if (selected.length > 52) throw new Error('Select up to 52 visits per invoice.');
             body.visitIds = selected;
           } else {
-            body.periodStart = localInputToIso(`${value(form, 'periodStart')}T00:00:00`);
-            body.periodEnd = localInputToIso(`${value(form, 'periodEnd')}T00:00:00`);
+            body.periodStart = dayStartIso(value(form, 'periodStart'));
+            body.periodEnd = dayStartIso(value(form, 'periodEnd'));
             if (new Date(body.periodEnd) <= new Date(body.periodStart))
               throw new Error('The period end must be after its start.');
           }

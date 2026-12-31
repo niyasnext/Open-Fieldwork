@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { AuthRequest, Public } from '../auth/auth.module';
 import { date, id, optionalText, parse, text } from '../common/validation';
 import { PortalService, validPortalToken } from './portal.service';
+import { unknownPortalLink } from './portal-links';
 import { quoteSelectionInput } from '../work/quote-options';
 import { RequirePermission } from '../common/permissions';
 import { BrandingService } from '../documents/branding.service';
@@ -71,7 +72,7 @@ export class PortalAccessController {
 
 /** A missing or malformed portal link is refused before the body is validated (the service checks the link fully). */
 function portalLink(token: unknown) {
-  if (!validPortalToken(token)) throw new UnauthorizedException('A valid portal link is required');
+  if (!validPortalToken(token)) throw new UnauthorizedException(unknownPortalLink);
 }
 
 @Public()

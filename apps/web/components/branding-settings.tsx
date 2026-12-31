@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { ImageUp, Trash2 } from 'lucide-react';
-import { save, type Company } from '@/lib/api';
+import { reachServer, save, type Company } from '@/lib/api';
 import {
   brandingFormPayload,
   footerSizeOptions,
@@ -64,7 +64,11 @@ export function BrandingSettings({
         contentType: file.type,
         size: file.size,
       });
-      const put = await fetch(intent.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+      const put = await reachServer(intent.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
       if (!put.ok) throw new Error('The logo could not be uploaded. Try again.');
       await save(`settings/logo/${intent.id}/complete`, {});
       notify(logo ? 'Logo replaced.' : 'Logo added.');

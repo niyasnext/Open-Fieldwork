@@ -15,7 +15,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { date, money, save } from '@/lib/api';
+import { calendarDate, companyDateKey, date, money, save } from '@/lib/api';
 import { useDebouncedValue, useResource } from '@/lib/hooks';
 import {
   boardQuery,
@@ -43,9 +43,9 @@ import type { User } from '@/lib/api';
 import { NotesCard } from './notes-card';
 import { EditStagesDialog } from './pipeline-stages';
 
-const localToday = () => new Intl.DateTimeFormat('en-CA').format(new Date());
+const localToday = () => companyDateKey(new Date());
 const shortDate = (value: string) => date(value, { month: 'short', day: 'numeric' });
-const dueLabel = (dueOn: string) => date(`${dueOn}T12:00:00Z`, { month: 'short', day: 'numeric' });
+const dueLabel = (dueOn: string) => calendarDate(dueOn, { month: 'short', day: 'numeric' });
 
 /** The Sales Pipeline board, with won and lost totals and the Sales Outcomes report. */
 export function PipelinePage({ refresh, notify, user }: PageProps) {

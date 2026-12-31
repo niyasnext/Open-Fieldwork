@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileImage, FileText, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { api, date, save } from '@/lib/api';
+import { api, date, reachServer, save } from '@/lib/api';
 import { receiptSize } from '@/lib/expense-presentation';
 import type { ExpenseReceipt, ExpenseRecord } from '@/lib/expense-types';
 import { Button, Empty, ErrorMessage, Field, Form, Modal, SectionTitle, value } from '../ui';
@@ -65,7 +65,7 @@ export function ExpenseReceipts({
         setAttempt(next);
       }
       if (!next.uploaded) {
-        const put = await fetch(next.intent!.uploadUrl, {
+        const put = await reachServer(next.intent!.uploadUrl, {
           method: 'PUT',
           headers: { 'Content-Type': next.file.type },
           body: next.file,

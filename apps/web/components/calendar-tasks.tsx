@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { CheckCircle2, ListTodo } from 'lucide-react';
-import { date, save, type User } from '@/lib/api';
+import { calendarDate, date, save, type User } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import type { ScheduleTask } from '@/lib/pipeline';
 import { Button, ErrorMessage, Modal } from './ui';
 
-const dueDay = (dueOn: string) => date(`${dueOn}T12:00:00Z`, { weekday: 'short', month: 'short', day: 'numeric' });
+const dueDay = (dueOn: string) => calendarDate(dueOn, { weekday: 'short', month: 'short', day: 'numeric' });
 const opportunityLabel = (task: ScheduleTask) =>
   task.opportunity.kind === 'quote' ? `Quote #${task.opportunity.number}` : 'Request';
 /** People with pipeline access open the opportunity on the board; others see the task only. */

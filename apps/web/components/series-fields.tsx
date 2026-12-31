@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { date as formatDate, save } from '@/lib/api';
+import { calendarDate, save } from '@/lib/api';
 import {
   choosePreset,
   ordinal,
@@ -19,8 +19,7 @@ import {
 } from '@/lib/recurrence';
 import { Field, Select } from './ui';
 
-export const seriesDay = (day: string) =>
-  formatDate(`${day}T12:00:00Z`, { month: 'short', day: 'numeric', year: 'numeric' });
+export const seriesDay = (day: string) => calendarDate(day, { month: 'short', day: 'numeric', year: 'numeric' });
 
 /**
  * The start date, times or Anytime, Repeats (the preset choices for the start date, or a custom schedule) and Ends

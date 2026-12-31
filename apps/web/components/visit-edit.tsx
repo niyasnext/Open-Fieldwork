@@ -1,9 +1,9 @@
 'use client';
 import { useState } from 'react';
 import {
+  calendarDate,
   companyDateKey,
   companyDateTimeInput,
-  date as formatDate,
   getTimeZone,
   humanize,
   save,
@@ -13,7 +13,7 @@ import {
 import { useResource } from '@/lib/hooks';
 import { can } from '@/lib/permissions';
 import { chosenCrews, CrewChoices } from './crews';
-import { rescheduleNotice } from '@/lib/visit-edit';
+import { chosenTeam, rescheduleNotice } from '@/lib/visit-edit';
 import {
   canNotifySchedule,
   scheduleChanged,
@@ -70,7 +70,11 @@ export function EditVisitDialog({
         onCancel={onClose}
         onSubmit={async (data) => {
           const body = readSchedule(data, kind);
-          const assignedUserIds = data.getAll('assignedUserIds').map(String);
+          const { assignedUserIds } = chosenTeam(data, team);
+          if (future && !assignedUserIds)
+            throw new Error(
+              'The team has not loaded, so the later visits cannot get it. Load the team first, or save only this visit.',
+            );
           const rescheduled = scheduleChanged(visit, body, companyDateKey);
           const before = (visit.assignments ?? [])
             .map((assignment) => assignment.userId)
@@ -78,7 +82,9 @@ export function EditVisitDialog({
             .join();
           // Chosen crews add their members to the people ticked here.
           const crews = chosenCrews(data);
-          const reassigned = !timeOnly && (before !== [...new Set(assignedUserIds)].sort().join() || !!crews.crewIds);
+          const reassigned =
+            !timeOnly &&
+            ((!!assignedUserIds && before !== [...new Set(assignedUserIds)].sort().join()) || !!crews.crewIds);
           // The people added to the team are emailed when asked (only for this visit, not later ones).
           const notifyTeam = reassigned && data.get('notifyTeam') === 'on' ? { notifyTeam: true } : {};
           // The team reminder, sent only when it changed.
@@ -138,7 +144,7 @@ export function EditVisitDialog({
             {preset.note ??
               (preset.kind === 'UNSCHEDULED'
                 ? 'Moving this visit to the unscheduled list removes its date and time.'
-                : `Moving this visit to ${formatDate(`${preset.date}T12:00:00Z`, { weekday: 'long', month: 'short', day: 'numeric' })}. Check the time, then save.`)}
+                : `Moving this visit to ${calendarDate(preset.date!, { weekday: 'long', month: 'short', day: 'numeric' })}. Check the time, then save.`)}
           </p>
         )}
         <VisitScheduleFields

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, History, X } from 'lucide-react';
-import { date, time } from '@/lib/api';
+import { calendarDate, date, time } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import {
   activityQuery,
@@ -18,9 +18,8 @@ import {
 } from '@/lib/request-activity';
 import { Button, Empty, ErrorMessage, Loading, Select } from './ui';
 
-// Calendar dates are formatted at noon UTC so no time zone moves them to another day.
 const format: ActivityFormat = {
-  day: (value) => date(`${value}T12:00:00Z`),
+  day: (value) => calendarDate(value),
   dateTime: (value) => `${date(value)} ${time(value)}`,
   time: (value) => time(value),
 };

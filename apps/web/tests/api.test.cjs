@@ -5,22 +5,11 @@ const vm = require('node:vm');
 const path = require('node:path');
 const ts = require('typescript');
 
-function client(response) {
+function client(response, fetch = async () => response) {
   const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../lib/api.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const context = {
-    exports: {},
-    Intl,
-    Date,
-    Map,
-    Set,
-    Error,
-    fetch: async () => {
-      if (response instanceof Error) throw response;
-      return response;
-    },
-  };
+  const context = { exports: {}, Intl, Date, Map, Set, Error, fetch };
   vm.runInNewContext(compiled, context);
   return context.exports;
 }
@@ -72,12 +61,23 @@ test('a lost connection and a restarting server are told apart from a refusal', 
   const failure = async (response) => {
     const api = client(response);
     const error = await api.api('jobs/job-id').catch((error) => error);
-    return { message: error.message, outOfReach: api.outOfReach(error) };
+    return api.outOfReach(error);
   };
-  const offline = await failure(new TypeError('Failed to fetch'));
-  assert.equal(offline.outOfReach, true);
-  assert.match(offline.message, /^No connection to the server/);
-  assert.equal((await failure(new Response('Bad gateway', { status: 502 }))).outOfReach, true);
-  assert.equal((await failure(new Response('{"message":"Job not found"}', { status: 404 }))).outOfReach, false);
-  assert.equal((await failure(new Response('{"message":"Unexpected"}', { status: 500 }))).outOfReach, false);
+  assert.equal(await failure(new Response('Bad gateway', { status: 502 })), true);
+  assert.equal(await failure(new Response('{"message":"Job not found"}', { status: 404 })), false);
+  assert.equal(await failure(new Response('{"message":"Unexpected"}', { status: 500 })), false);
+});
+
+test('a server that cannot be reached is explained in plain words, not as a refusal', async () => {
+  const api = client(null, async () => {
+    throw new TypeError('Failed to fetch');
+  });
+  for (const attempt of [api.api('clients'), api.save('clients', {}), api.reachServer('/api/v1/clients')])
+    await assert.rejects(
+      attempt,
+      (error) =>
+        error.message === 'The server could not be reached. Check your connection and try again.' &&
+        api.outOfReach(error) &&
+        !(error instanceof api.ApiError),
+    );
 });

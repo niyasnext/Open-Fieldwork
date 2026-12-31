@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Download, FlaskConical, Mail, Pencil, Plus, Trash2 } from 'lucide-react';
-import { date, save, type Client, type User } from '@/lib/api';
+import { calendarDate, date, reachServer, save, type Client, type User } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { can } from '@/lib/permissions';
 import {
@@ -35,7 +35,7 @@ const sortLabels: [TreatmentSort, string][] = [
 ];
 const appliedLabel = (treatment: Treatment) =>
   [
-    date(`${treatment.appliedOn}T12:00:00Z`, { month: 'short', day: 'numeric', year: 'numeric' }),
+    calendarDate(treatment.appliedOn, { month: 'short', day: 'numeric', year: 'numeric' }),
     timeRange(treatment.startTime, treatment.endTime),
   ]
     .filter(Boolean)
@@ -60,7 +60,9 @@ export function ChemicalsPage({ refresh, notify, user }: PageProps) {
   async function download() {
     setDownloadError('');
     try {
-      const response = await fetch(`/api/v1/chemical-treatments/export?sort=${sort}`, { credentials: 'same-origin' });
+      const response = await reachServer(`/api/v1/chemical-treatments/export?sort=${sort}`, {
+        credentials: 'same-origin',
+      });
       if (!response.ok) throw new Error('The treatments could not be downloaded.');
       const link = document.createElement('a');
       link.href = URL.createObjectURL(await response.blob());
@@ -337,7 +339,7 @@ function TreatmentTable({
                   aria-haspopup="dialog"
                   aria-label={`Open the treatment of ${appliedLabel(treatment)}`}
                 >
-                  {date(`${treatment.appliedOn}T12:00:00Z`, { month: 'short', day: 'numeric', year: 'numeric' })}
+                  {calendarDate(treatment.appliedOn, { month: 'short', day: 'numeric', year: 'numeric' })}
                 </button>
                 {(treatment.startTime || treatment.endTime) && (
                   <small className="muted cell-detail">{timeRange(treatment.startTime, treatment.endTime)}</small>
