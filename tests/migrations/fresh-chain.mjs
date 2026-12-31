@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 const output = process.argv[2] ?? 'test-results/evidence/invoice-delivery-fresh-migration.json';
 const expected = readdirSync('packages/database/prisma/migrations').filter((name) => /^\d{12}_/.test(name)).length;
 const container = process.env.MIGRATION_TEST_CONTAINER ?? 'open-fieldwork-postgres-1';
@@ -130,6 +131,7 @@ try {
         ? 'EXACT_DATABASE_DROPPED_AND_ABSENCE_VERIFIED'
         : 'FAILED';
   }
+  mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, JSON.stringify(evidence, null, 2) + '\n');
   console.log(evidence.status, evidence.migrations, evidence.cleanup, evidence.error ?? '');
 }
