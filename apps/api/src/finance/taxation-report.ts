@@ -83,7 +83,7 @@ export async function taxationReport(tx: Tx, companyId: string, query: unknown) 
 
   // Cash: payments by when they were recorded, refunds by their date, deposits by when they were received (voided
   // deposits were never income), as the payments ledger and the business report count money received.
-  const [payments, refunds, deposits] = await Promise.all([
+  const [payments, refunds, deposits, depositRefunds] = await Promise.all([
     tx.payment.findMany({ where: { companyId, createdAt: window }, select: { invoiceId: true, amountCents: true } }),
     tx.paymentRefund.findMany({
       where: { companyId, refundedAt: window },
@@ -94,9 +94,9 @@ export async function taxationReport(tx: Tx, companyId: string, query: unknown) 
       select: {
         amountCents: true,
         applications: { where: { releasedAt: null }, select: { invoiceId: true, amountCents: true } },
-        refunds: { select: { amountCents: true } },
       },
     }),
+    tx.depositRefund.findMany({ where: { companyId, refundedAt: window }, select: { amountCents: true } }),
   ]);
   const ids = new Set(
     [...payments, ...refunds, ...deposits.flatMap((deposit) => deposit.applications)].map((row) => row.invoiceId),
@@ -130,9 +130,12 @@ export async function taxationReport(tx: Tx, companyId: string, query: unknown) 
       take(application.invoiceId, application.amountCents);
       applied += application.amountCents;
     }
-    // Credit returned to the client is no longer held unallocated (it carries no tax either way).
-    unallocatedCents +=
-      deposit.amountCents - applied - deposit.refunds.reduce((sum, refund) => sum + refund.amountCents, 0);
+    unallocatedCents += deposit.amountCents - applied;
+  }
+  // Credit returned to the client was never applied to an invoice, so it lowers the unallocated money.
+  for (const refund of depositRefunds) {
+    unallocatedCents -= refund.amountCents;
+    refundsCents += refund.amountCents;
   }
   const cashTotals = cash.totals();
   const totals = (rows: TaxRows) => {
@@ -158,7 +161,7 @@ export async function taxationReport(tx: Tx, companyId: string, query: unknown) 
         paymentsCents,
         refundsCents,
         depositsCents,
-        entries: payments.length + refunds.length + deposits.length,
+        entries: payments.length + refunds.length + deposits.length + depositRefunds.length,
       },
     },
   };

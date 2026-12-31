@@ -168,7 +168,16 @@ test("part of a partly applied deposit is refunded, and every view of the client
   );
   // A retry (same key) is the same refund; the same key with other details is a conflict.
   assert.equal((await ok('POST', `/deposits/${received.id}/refunds`, body)).refunds.length, 1);
-  assert.equal((await api('POST', `/deposits/${received.id}/refunds`, { ...body, amountCents: 100 })).status, 409);
+  for (const other of [
+    { amountCents: 100 },
+    { note: 'Another reason' },
+    { refundedAt: new Date(Date.now() - 2 * 86400_000).toISOString() },
+  ])
+    assert.equal(
+      (await api('POST', `/deposits/${received.id}/refunds`, { ...body, ...other })).status,
+      409,
+      JSON.stringify(other),
+    );
   const audit = await db.auditLog.findFirstOrThrow({
     where: { companyId: company.id, entityId: received.id, action: 'deposit.refunded' },
   });
@@ -206,14 +215,13 @@ test("part of a partly applied deposit is refunded, and every view of the client
     today(),
     'the deposit shows when it was refunded',
   );
-  const balances = await ok('GET', '/reports/client-balances');
-  // The invoice is still a draft, which this report does not count; the deposit less its refund is paid.
-  assert.deepEqual(
-    (({ invoicedCents, paidCents, balanceCents }) => [invoicedCents, paidCents, balanceCents])(
-      balances.rows.find((item) => item.clientId === client.id),
-    ),
-    [0, 35000, -35000],
-  );
+  // The invoice is still a draft, so neither it nor the part of the deposit held for it counts yet.
+  const balance = async (query = '') => {
+    const row = (await ok('GET', `/reports/client-balances${query}`)).rows.find((item) => item.clientId === client.id);
+    return [row.invoicedCents, row.paidCents, row.balanceCents];
+  };
+  assert.deepEqual(await balance(), [0, 5000, billing.balanceCents]);
+  assert.deepEqual(await balance(`?from=2000-01-01&to=${today()}`), [0, 5000, billing.balanceCents]);
   const after = await ok('GET', `/clients/${client.id}`);
   assert.equal(before.lifetimeValueCents - after.lifetimeValueCents, 15000, 'lifetime value counts money kept');
   const reports = await ok('GET', '/reports');
@@ -274,7 +282,7 @@ test('the refund rules: amounts, dates, voided deposits, voiding, corrections an
       400,
       JSON.stringify(extra),
     );
-  const ahead = await refund(target, 100, { refundedAt: new Date(Date.now() + 3600_000).toISOString() });
+  const ahead = await refund(target, 100, { refundedAt: new Date(Date.now() + 86400_000).toISOString() });
   assert.deepEqual([ahead.status, ahead.data.message], [400, 'A refund cannot be dated in the future']);
   const early = await refund(target, 100, { refundedAt: new Date(Date.now() - 5 * 86400_000).toISOString() });
   assert.deepEqual(
@@ -310,6 +318,11 @@ test('the refund rules: amounts, dates, voided deposits, voiding, corrections an
   const sameDay = await refund(laterToday, 200);
   assert.equal(sameDay.status, 201, JSON.stringify(sameDay.data));
   assert.equal(Date.parse(sameDay.data.refunds[0].refundedAt) - Date.parse(laterToday.receivedAt), 1000);
+  // A time later today is still today: the refund is dated now.
+  const recent = await deposit(client, 300);
+  const tonight = await refund(recent, 300, { refundedAt: `${today()}T23:59:59+05:30` });
+  assert.equal(tonight.status, 201, JSON.stringify(tonight.data));
+  assert.ok(Date.parse(tonight.data.refunds[0].refundedAt) <= Date.now());
   const lines = (await ok('GET', `/clients/${client.id}/statement`)).lines.map((line) => [
     line.kind,
     line.chargeCents || line.creditCents,
@@ -344,4 +357,26 @@ test('the refund rules: amounts, dates, voided deposits, voiding, corrections an
     2000 + 500,
     'the open deposit and what is left of the same-day one',
   );
+});
+
+test('the dashboard counts money received and returned in the company-local month', async () => {
+  const client = await ok(
+    'POST',
+    '/clients',
+    { name: `Month client ${suffix}`, email: `deposit-refund-month-${suffix}@example.invalid` },
+    cookies.outsider,
+  );
+  // 01:30 on the first of the month in Kolkata, still the month before in UTC.
+  const received = await ok(
+    'POST',
+    `/clients/${client.id}/deposits`,
+    { amountCents: 900, method: 'CASH', receivedAt: '2025-03-31T20:00:00Z', idempotencyKey: key() },
+    cookies.outsider,
+  );
+  const returned = await refund(received, 400, { refundedAt: '2025-04-30T20:00:00Z' }, cookies.outsider);
+  assert.equal(returned.status, 201, JSON.stringify(returned.data));
+  assert.deepEqual((await ok('GET', '/dashboard', undefined, cookies.outsider)).revenueByMonth, [
+    { month: '2025-04', amountCents: 900 },
+    { month: '2025-05', amountCents: -400 },
+  ]);
 });

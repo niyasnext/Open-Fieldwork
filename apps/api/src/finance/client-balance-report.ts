@@ -44,7 +44,7 @@ export async function clientBalanceReport(tx: Tx, companyId: string, query: unkn
     input.from && input.to
       ? { gte: localMidnight(input.from, company.timeZone), lt: localMidnight(addDays(input.to, 1), company.timeZone) }
       : undefined;
-  const [invoiced, writtenOff, payments, refunds, deposits, initial, depositRefunds] = await Promise.all([
+  const [invoiced, writtenOff, payments, refunds, deposits, held, initial, depositRefunds] = await Promise.all([
     // Sent invoices (issued or marked as sent), bad debt included; drafts and voided invoices are not owed.
     tx.invoice.groupBy({
       by: ['clientId'],
@@ -67,6 +67,17 @@ export async function clientBalanceReport(tx: Tx, companyId: string, query: unkn
     tx.deposit.groupBy({
       by: ['clientId'],
       where: { companyId, voidedAt: null, ...(window ? { receivedAt: window } : {}) },
+      _sum: { amountCents: true },
+    }),
+    // The share of those deposits held for a draft invoice counts once the invoice is sent, as on statements.
+    tx.depositApplication.groupBy({
+      by: ['clientId'],
+      where: {
+        companyId,
+        releasedAt: null,
+        invoice: { status: 'DRAFT' },
+        ...(window ? { deposit: { receivedAt: window } } : {}),
+      },
       _sum: { amountCents: true },
     }),
     // Standing initial balances, set within the range.
@@ -92,6 +103,7 @@ export async function clientBalanceReport(tx: Tx, companyId: string, query: unkn
   for (const row of payments) add(row.invoice.clientId, 'paidCents', row.amountCents);
   for (const row of refunds) add(row.invoice.clientId, 'paidCents', -row.amountCents);
   for (const row of deposits) add(row.clientId, 'paidCents', row._sum.amountCents ?? 0);
+  for (const row of held) add(row.clientId, 'paidCents', -(row._sum.amountCents ?? 0));
   for (const row of depositRefunds) add(row.deposit.clientId, 'paidCents', -row.amountCents);
   for (const row of initial) add(row.clientId, 'initialCents', row._sum.amountCents ?? 0);
   const clients = await tx.client.findMany({

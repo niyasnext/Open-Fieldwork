@@ -36,13 +36,15 @@ export function validateInterval(start: Date, end: Date, manual: boolean, now: D
   if (manual && elapsed > 86400000) throw new BadRequestException('Manual time entries cannot exceed 24 hours');
   if (end.getTime() > now.getTime() + 60000) throw new BadRequestException('Time entries cannot end in the future');
 }
+// Creating a formatter is slow, and reports work out the day of thousands of records.
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
 export function localDate(instant: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(instant);
+  let format = dayFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    dayFormats.set(timeZone, format);
+  }
+  const parts = format.formatToParts(instant);
   const get = (type: string) => parts.find((p) => p.type === type)!.value;
   return `${get('year')}-${get('month')}-${get('day')}`;
 }

@@ -1,6 +1,6 @@
 # Projected income and aged receivables
 
-- **Invoices:** those awaiting payment (issued or partly paid) with a balance; drafts, paid, void and bad-debt invoices owe nothing here. Days are company-local whole days (the business report's aging totals count from the due instant).
+- **Invoices:** those awaiting payment (issued or partly paid) with a balance; drafts, paid, void and bad-debt invoices owe nothing here. Days are company-local whole days, as in the business report's aging totals.
 - **Projected income:** `GET /reports/projected-income?bucket=` returns `{today, timeZone, currency, bucket, categories, columns, rows}`. `columns` (`{key, label}` after Invoice #) are client, email, phone, subject, issued date, due date, days until due or days late, category, total, balance; aged receivables returns them too.
   - **Categories:** Late, Due within 7 days (today to 6 days), Due in 7 to 30 days, Due in 31 to 60 days, Due in over 60 days, No due date. Each has a count and a balance.
   - **Rows:** invoice number, subject, client name, email and phone, issued and due dates, days until due (negative when late), total, balance and category; late first, then by due date, undated last.

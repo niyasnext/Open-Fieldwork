@@ -15,6 +15,16 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   links and changing two-step sign-in.
 - Several people or uploads that change the same record at the same moment no longer get "Concurrent update" so easily:
   the server waits a moment and tries again.
+- A refund can be dated on the day of its payment, or today before noon. Refund dates now follow the company's time
+  zone.
+- The client balance report no longer counts a deposit that is held for a draft invoice as paid, so it matches the
+  balance on the client's page.
+- The taxation report (cash) counts returned deposit credit in the period in which it was returned, and shows it with
+  the refunds. The figures for a past period no longer change when credit is returned later.
+- The dashboard's monthly chart uses the months of the company's time zone.
+- A client's balance is correct with more than 500 open invoices or deposits.
+- A deposit dated more than a day ahead is refused.
+- Sending a refund again with the same key but another note or date is refused instead of being ignored.
 - When the server is too busy it says so, instead of "Invalid record relationship".
 - A null character in a text is refused with a clear message instead of a server error.
 - When two people edit the same client, property, request, quote, job or draft invoice, the second one is told that the

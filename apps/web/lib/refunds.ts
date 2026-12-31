@@ -27,6 +27,10 @@ export const canRefund = (payment: RefundablePayment, invoiceStatus: string) =>
 export const refundCopy =
   'Record money you have already returned to the client outside Open Fieldwork (cash, check, bank transfer or your card terminal). The payment stays in the history as received, the invoice balance goes back up by the refund, and payment reminders that stopped are not restarted. A refund cannot be undone.';
 
+/** When money was returned: today is recorded at the current time, an earlier day at noon in the company's time zone. */
+export const refundDate = (day: string, today: string, atNoon: (day: string) => string) =>
+  day && day !== today ? atNoon(day) : undefined;
+
 /** The request body for a refund of `amount` (currency units) by `method`, with optional details. */
 export function refundBody(
   input: { amount: number; method: string; reference?: string; note?: string; date?: string; key: string },

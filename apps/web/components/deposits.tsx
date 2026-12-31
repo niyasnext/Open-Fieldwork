@@ -5,7 +5,7 @@ import { StatementDialog } from './client-statement';
 import { ClientPaymentList, RecordClientPaymentDialog } from './client-payment';
 import { companyDateKey, date, localInputToIso, money, save, type Work } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
-import { refundBody } from '@/lib/refunds';
+import { refundBody, refundDate } from '@/lib/refunds';
 import {
   applicationLabel,
   availableDeposits,
@@ -45,7 +45,7 @@ import {
 
 // Deposits and client credit. Every amount comes from the API; recording a deposit is
 // bookkeeping for money already received and never charges a card.
-const today = () => new Date().toLocaleDateString('en-CA');
+const today = () => companyDateKey(new Date());
 // Badge styling with the deposit's own state label (the shared Badge humanizes document statuses).
 const DepositBadge = ({ state }: { state: string }) => (
   <span
@@ -352,14 +352,13 @@ function RefundDepositDialog({
         submitLabel="Record refund"
         onCancel={onClose}
         onSubmit={async (data) => {
-          const day = value(data, 'date');
           const body = refundBody(
             {
               amount: Number(value(data, 'amount')),
               method: value(data, 'method'),
               reference: value(data, 'reference'),
               note: value(data, 'note'),
-              date: day && day !== today() ? localInputToIso(`${day}T12:00:00`) : undefined,
+              date: refundDate(value(data, 'date'), today(), (day) => localInputToIso(`${day}T12:00:00`)),
               key,
             },
             deposit.availableCents,

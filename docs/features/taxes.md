@@ -74,9 +74,9 @@ PDFs, staff pages and the portal show one row per component, for example "CGST (
   - **`accrual.badDebt`:** BAD_DEBT invoices, with `writtenOffCents`.
   - **Left out:** voided and draft invoices.
 - **Cash:** money received in the range, as the payments list counts it.
-  - **Counted:** payments (by `createdAt`), less refunds (by `refundedAt`), plus non-voided deposits (by `receivedAt`).
+  - **Counted:** payments (by `createdAt`), less refunds of payments and of deposit credit (by `refundedAt`), plus non-voided deposits (by `receivedAt`).
   - **Splitting:** each amount is split in the proportions of its invoice (half up; the parts add up exactly). A deposit is split by the invoices it is applied to now.
-  - **`unallocatedCents`:** the part of a deposit that is not applied.
+  - **`unallocatedCents`:** the part of the deposits that is not applied, less the deposit credit returned in the range. It is negative when more credit was returned than received.
   - **Totals:** `collectedCents` = rows total + unallocated, and `received` = `{paymentsCents, refundsCents, depositsCents, entries}`.
 - **CSV:** `GET /reports/taxation/csv?from=&to=&basis=ACCRUAL|CASH` (same access) returns UTF-8 with a BOM and CRLF line endings.
   - **Title line:** the basis, range and time zone.
