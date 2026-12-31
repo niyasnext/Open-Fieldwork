@@ -141,6 +141,18 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   profit. Job and client names that start with -, +, = or @ keep their first character.
 - The revenue goal refuses an amount that is not clear, such as 1234,5, instead of reading it as 12,345.
 - A deposit dated more than a day ahead is refused.
+- An online request that cannot be sent because the connection is lost says so and keeps the answers, instead of doing
+  nothing.
+- When an answer on an earlier step of an online request is refused, the form goes back to that step and shows what to
+  correct, instead of staying on the last step without a word.
+- Adding or removing images in an online request while others are still uploading no longer loses images or brings
+  removed ones back.
+- An online request that cannot be sent because the connection is lost says so and keeps the answers, instead of doing
+  nothing.
+- When an answer on an earlier step of an online request is refused, the form goes back to that step and shows what to
+  correct, instead of staying on the last step without a word.
+- Adding or removing images in an online request while others are still uploading no longer loses images or brings
+  removed ones back.
 - Sending a refund again with the same key but another note or date is refused instead of being ignored.
 - When the server is too busy it says so, instead of "Invalid record relationship".
 - Clearing the due date of a draft invoice now removes it. Before, the old date stayed without a message.

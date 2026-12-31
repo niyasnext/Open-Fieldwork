@@ -130,6 +130,50 @@ test('Image questions take up to ten JPEG or PNG files of at most 10 MB', () => 
   );
 });
 
+test('Several files at once: those that fit are uploaded, and the reason for the rest is told', () => {
+  const file = (name, type = 'image/png') => ({ name, type, size: 1000 });
+  assert.deepEqual(plain(forms.acceptedImages([file('a.png'), file('b.png')], 0)), {
+    accepted: [file('a.png'), file('b.png')],
+    problem: '',
+  });
+  assert.deepEqual(
+    plain(forms.acceptedImages([file('a.png'), file('plan.pdf', 'application/pdf'), file('b.png')], 0)),
+    {
+      accepted: [file('a.png'), file('b.png')],
+      problem: 'plan.pdf: use a JPEG or PNG image',
+    },
+  );
+  assert.deepEqual(
+    plain(forms.acceptedImages([file('ninth.png'), file('tenth.png'), file('eleventh.png')], 8)),
+    { accepted: [file('ninth.png'), file('tenth.png')], problem: 'Add up to 10 images' },
+    'images on their way count too',
+  );
+});
+
+test('A refused submission goes back to the first step that shows an error', () => {
+  const question = (id) => ({ id, type: 'SHORT', label: id, required: false });
+  const paged = {
+    pages: true,
+    booking: { kind: 'ASSESSMENT' },
+    sections: [
+      { id: 'garden', title: 'Garden', questions: [question('lawn'), question('hedge')] },
+      { id: 'other', title: 'Other', questions: [question('notes')] },
+    ],
+  };
+  assert.deepEqual(plain(forms.formPages(paged)), ['contact', 0, 1, 'booking']);
+  const step = (form, refusal) => forms.refusedStep(form, { contact: {}, answers: {}, ...refusal });
+  assert.equal(step(paged, { contact: { phone: 'Enter a valid phone number' }, answers: { hedge: 'x' } }), 0);
+  assert.equal(step(paged, { answers: { notes: 'x', hedge: 'Enter a number' } }), 1, 'the earlier of two');
+  assert.equal(step(paged, { answers: { notes: 'x' } }), 2);
+  assert.equal(step(paged, { booking: 'Choose another time' }), 3);
+  assert.equal(step(paged, { answers: { removed: 'This question is not on the form' } }), -1);
+
+  const short = { ...paged, pages: false };
+  assert.deepEqual(plain(forms.formPages(short)), ['contact', 'booking']);
+  assert.equal(step(short, { answers: { notes: 'x' } }), 0, 'the questions are with the contact details');
+  assert.equal(step({ ...short, booking: null }, { booking: 'x' }), -1);
+});
+
 test('A question names its field, and its help text and error are announced with it', () => {
   const ids = (question, error) => JSON.parse(JSON.stringify(forms.questionIds(question, error)));
   assert.deepEqual(ids({ id: 'size', type: 'SHORT' }), { field: 'question-size', label: 'question-size-label' });

@@ -3,16 +3,17 @@
 import { LegalLinks } from './legal/legal-text';
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Copy, ExternalLink, Image as ImageIcon, Leaf, Pencil, Plus, Trash2 } from 'lucide-react';
-import { api, save, type Work } from '@/lib/api';
+import { api, ApiError, save, type Work } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import {
+  acceptedImages,
   allKeys,
   answerText,
   bySection,
   contactProblems,
   emptyContact,
   formLink,
-  imageProblem,
+  formPages,
   IMAGE_LIMITS,
   isChoice,
   missing,
@@ -21,6 +22,7 @@ import {
   newKey,
   newQuestion,
   questionTypes,
+  refusedStep,
   submissionAnswers,
   type Answer,
   type AreaValue,
@@ -501,7 +503,7 @@ function FormBuilder({
 /** The public form at /request/<slug>, without an account. Its booking step and service-area check. */
 export function PublicRequestForm({ slug }: { slug: string }) {
   const [form, setForm] = useState<PublicForm | null>(null);
-  const [loadError, setLoadError] = useState('');
+  const [loadError, setLoadError] = useState<'' | 'gone' | 'failed'>('');
   const [contact, setContact] = useState<Contact>(emptyContact());
   const [values, setValues] = useState<Record<string, Value>>({});
   const [consent, setConsent] = useState(false);
@@ -532,8 +534,19 @@ export function PublicRequestForm({ slug }: { slug: string }) {
   useEffect(() => {
     api<PublicForm>(`public/request-forms/${encodeURIComponent(slug)}`)
       .then(setForm)
-      .catch((error) => setLoadError(error instanceof Error ? error.message : 'This form is not available.'));
+      .catch((error) => setLoadError(error instanceof ApiError && error.status === 404 ? 'gone' : 'failed'));
   }, [slug]);
+  if (loadError === 'failed')
+    return (
+      <div className="public-form-shell">
+        <div className="card public-form">
+          <ErrorMessage
+            message="This form could not be loaded. Check your connection."
+            retry={() => window.location.reload()}
+          />
+        </div>
+      </div>
+    );
   if (loadError)
     return (
       <div className="public-form-shell">
@@ -575,16 +588,13 @@ export function PublicRequestForm({ slug }: { slug: string }) {
       </div>
     );
   // The contact details come first; a booking form ends with its own step to pick a time.
-  const pages: ('contact' | 'booking' | number)[] = [
-    ...(form.pages ? ['contact' as const, ...form.sections.map((_, index) => index)] : ['contact' as const]),
-    ...(form.booking ? ['booking' as const] : []),
-  ];
+  const pages = formPages(form);
   const page = pages[step];
   const current =
     page === 'booking' ? [] : form.pages ? (typeof page === 'number' ? [form.sections[page]] : []) : form.sections;
   const last = step === pages.length - 1;
-  const setValue = (id: string, value: Value) => {
-    setValues((existing) => ({ ...existing, [id]: value }));
+  const setValue = (id: string, value: ValueChange) => {
+    setValues((existing) => ({ ...existing, [id]: typeof value === 'function' ? value(existing[id]) : value }));
     setErrors((existing) => {
       const next = { ...existing };
       delete next[id];
@@ -671,10 +681,16 @@ export function PublicRequestForm({ slug }: { slug: string }) {
           ...(body.answers ?? {}),
           ...(body.booking ? { booking: body.booking } : {}),
         });
-        if (Object.keys(body.contact ?? {}).length) setStep(0);
+        const refused = refusedStep(form!, body);
+        if (refused >= 0) setStep(refused);
+        else setErrors({ form: 'This form has changed. Reload the page to fill in the current one.' });
         return;
       }
       setErrors({ form: body?.message ?? 'The request could not be sent. Please try again.' });
+    } catch {
+      setErrors({
+        form: 'The request could not be sent. Check your connection and try again; your answers are still here.',
+      });
     } finally {
       setBusy(false);
     }
@@ -851,6 +867,10 @@ export function PublicRequestForm({ slug }: { slug: string }) {
   );
 }
 
+/** A new answer, or how it follows from the one there is when it is set: an image is added when its upload ends. */
+type ValueChange = Value | ((current: Value) => Value);
+const imagesOf = (value: Value) => (Array.isArray(value) ? value : []) as ImageValue[];
+
 function QuestionField({
   slug,
   question,
@@ -865,7 +885,7 @@ function QuestionField({
   value: Value;
   error?: string;
   leadSources: { id: string; name: string }[];
-  onChange: (value: Value) => void;
+  onChange: (value: ValueChange) => void;
   onUploading: (delta: number) => void;
 }) {
   const label = `${question.label}${question.required ? ' *' : ''}`;
@@ -1035,8 +1055,8 @@ function QuestionField({
         <RequestImageField
           slug={slug}
           question={question}
-          images={Array.isArray(value) ? (value as ImageValue[]) : []}
-          onChange={onChange}
+          images={imagesOf(value)}
+          onChange={(change) => onChange((current) => change(imagesOf(current)))}
           onUploading={onUploading}
           group={group}
         />
@@ -1088,7 +1108,7 @@ function RequestImageField({
   slug: string;
   question: Question;
   images: ImageValue[];
-  onChange: (value: Value) => void;
+  onChange: (change: (images: ImageValue[]) => ImageValue[]) => void;
   onUploading: (delta: number) => void;
   group: React.HTMLAttributes<HTMLDivElement>;
 }) {
@@ -1101,8 +1121,12 @@ function RequestImageField({
     },
     [previews],
   );
+  const send = (url: string, init: RequestInit) =>
+    fetch(url, init).catch(() => {
+      throw new Error('The image could not be uploaded. Check your connection and add it again.');
+    });
   const post = async <T,>(path: string, body: unknown): Promise<T> => {
-    const response = await fetch(`/api/v1/public/request-forms/${encodeURIComponent(slug)}/${path}`, {
+    const response = await send(`/api/v1/public/request-forms/${encodeURIComponent(slug)}/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -1113,16 +1137,11 @@ function RequestImageField({
     return data as T;
   };
   async function add(files: File[]) {
-    setProblem('');
-    let added = [...images];
-    for (const file of files) {
-      const reason = imageProblem(file, added.length + pending.length);
-      if (reason) {
-        setProblem(reason);
-        continue;
-      }
-      setPending((names) => [...names, file.name]);
-      onUploading(1);
+    const { accepted, problem } = acceptedImages(files, images.length + pending.length);
+    setProblem(problem);
+    setPending((names) => [...names, ...accepted.map((file) => file.name)]);
+    onUploading(accepted.length);
+    for (const file of accepted) {
       try {
         const started = await post<{ id: string; token: string; uploadUrl: string }>('images', {
           questionId: question.id,
@@ -1130,16 +1149,15 @@ function RequestImageField({
           contentType: file.type,
           size: file.size,
         });
-        const sent = await fetch(started.uploadUrl, {
+        const sent = await send(started.uploadUrl, {
           method: 'PUT',
           headers: { 'Content-Type': file.type },
           body: file,
         });
         if (!sent.ok) throw new Error(`${file.name} could not be uploaded`);
         await post(`images/${encodeURIComponent(started.id)}/complete`, { token: started.token });
-        added = [...added, { id: started.id, token: started.token, fileName: file.name }];
         setPreviews((urls) => ({ ...urls, [started.id]: URL.createObjectURL(file) }));
-        onChange(added);
+        onChange((current) => [...current, { id: started.id, token: started.token, fileName: file.name }]);
       } catch (cause) {
         setProblem(cause instanceof Error ? cause.message : `${file.name} could not be uploaded`);
       } finally {
@@ -1164,7 +1182,7 @@ function RequestImageField({
                 type="button"
                 className="icon-button"
                 aria-label={`Remove ${image.fileName}`}
-                onClick={() => onChange(images.filter((item) => item.id !== image.id))}
+                onClick={() => onChange((current) => current.filter((item) => item.id !== image.id))}
               >
                 <Trash2 size={14} />
               </button>
