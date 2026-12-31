@@ -43,5 +43,12 @@ test('Bars and the monthly target line share one scale', () => {
 test('A goal is a positive amount with at most two decimals', () => {
   assert.equal(goals.goalCents('250000'), 25000000);
   assert.equal(goals.goalCents(' 2,50,000.50 '), 25000050);
+  assert.equal(goals.goalCents('250,000'), 25000000);
+  assert.equal(goals.goalCents('1,234.5'), 123450);
   for (const bad of ['0', '-5', 'abc', '1.234', '', '20000001']) assert.equal(goals.goalCents(bad), null, bad);
+});
+
+test('A comma that does not separate thousands is refused, not dropped', () => {
+  for (const unclear of ['1234,5', '1234,50', '1,50', '1234,500', ',500', '1,', '1,,000', '1.234,50'])
+    assert.equal(goals.goalCents(unclear), null, unclear);
 });

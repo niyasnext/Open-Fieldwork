@@ -151,7 +151,7 @@ function ManageGoal({
           onCancel={onClose}
           onSubmit={async (form) => {
             const amountCents = goalCents(String(form.get('amount') || ''));
-            if (!amountCents) throw new Error('Enter a goal greater than zero, with at most two decimals.');
+            if (!amountCents) throw new Error('Enter a goal greater than zero, such as 250000 or 250,000.50.');
             await save(`revenue-goals/${data.year}`, { amountCents }, 'PUT');
             onSaved();
           }}
