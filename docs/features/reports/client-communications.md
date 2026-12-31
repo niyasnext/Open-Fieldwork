@@ -6,4 +6,4 @@
 - **Summary:** emails, sent, not sent and failed.
 - **Not supported:** open tracking, bounces and complaints (Amazon SES feedback is shown elsewhere, see [email-feedback.md](../email-feedback.md)), and columns for the sender, CC, BCC and attachments.
 - **CSV:** `GET /reports/client-communications/csv` with the same range and `columns` (`client-communications-report.csv`).
-- **Web:** a **Client communications** card after Client contact info with "Sent within" ranges (This week, This month, Last 12 months, Last 30 days, Last 90 days, This calendar year, A custom range), Columns, both exports, the four totals and the table.
+- **Web:** a **Client communications** page with "Sent within" ranges (This week, This month, Last 12 months, Last 30 days, Last 90 days, This calendar year, A custom range), Columns, both exports, the four totals and the table.

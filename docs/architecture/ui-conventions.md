@@ -17,13 +17,16 @@ How screens in `apps/web` look and behave. What a particular screen must do is o
 
 Use the shared controls in `apps/web/components/ui.tsx` before you write a new one:
 
-| Component                                   | For                                                                               |
-| ------------------------------------------- | --------------------------------------------------------------------------------- |
-| `Button`, `Badge`, `SectionTitle`           | Actions, states and headings                                                      |
-| `Form`, `Field`, `Select`, `SearchField`    | Forms: labels, a disabled state while saving, and the error message               |
-| `NumberInput`                               | A number kept in state (price, quantity, rate): the text stays as typed           |
-| `Modal`                                     | Dialogs: keeps the focus inside, asks before changes are lost, closes with Escape |
-| `Loading`, `ErrorMessage`, `Empty`, `Toast` | Every list and page has a loading, an error (with "Try again") and an empty state |
+| Component                                   | For                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `Button`, `Badge`, `SectionTitle`           | Actions, states and headings                                                         |
+| `Form`, `Field`, `Select`, `SearchField`    | Forms: labels, a disabled state while saving, and the error message                  |
+| `NumberInput`                               | A number kept in state (price, quantity, rate): the text stays as typed              |
+| `Modal`                                     | Dialogs: keeps the focus inside, asks before changes are lost, closes with Escape    |
+| `MoreActions`                               | Actions that are used rarely, behind one **More** button; empty when none is allowed |
+| `MoreFilters`                               | Filters that are used rarely, behind **Filters (n)**; it counts the active ones      |
+| `DateRange`                                 | A period: it applies as soon as it is valid, and says what is wrong with it          |
+| `Loading`, `ErrorMessage`, `Empty`, `Toast` | Every list and page has a loading, an error (with "Try again") and an empty state    |
 
 Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dates and times with the helpers in
 `apps/web/lib/api.ts`, which know the company's currency, time zone and formats.
@@ -43,6 +46,21 @@ Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dat
 - **Say what happened, not what was asked for.** "Queued" is not "sent", and "recorded" is not "paid".
 - **Numbers come from the API.** The browser does not calculate totals; a preview is labeled as such.
 - **Words:** sentence case, short sentences, no jargon. Say "client", "team member", "visit", "quote" and "invoice".
+
+## Pages, lists and forms
+
+- **Order:** what people come for is first. A job starts with its visits, a client with their work, Home with today.
+- **Actions of a record:** the next step is the one filled button, two or three others stand beside it, and the rest is
+  under **More**. An action that opens a dialog of its own component stays outside, because closing the list would close it.
+- **Figures** above a list are one row of text (`components/lists.css`), not a row of tiles.
+- **Lists on a phone:** `<table className="stack">` turns each row into a small card. `cell-main` is the name, `cell-end`
+  the amount, `data-label` the word before a value, `cell-actions` the buttons, `cell-later` what comes last. A table whose columns people
+  choose stays a table and scrolls inside its box.
+- **Empty parts** of a record take one line: what is missing and what it is for.
+- **Long forms:** the buttons (`form-footer`) stay at the bottom of the dialog, and an `ErrorMessage` right before them stays
+  above them.
+- **One subject at a time:** a page longer than about three screens becomes a list with a page for each topic, or tabs.
+- **Sizes:** text is at least 12 pixels, and on a phone a button or field is 44 pixels high.
 
 ## Navigation
 

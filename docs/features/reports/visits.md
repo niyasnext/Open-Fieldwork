@@ -9,4 +9,4 @@
   - **Visit based:** for recurring jobs billed per visit, the visit's own price (its lines). Fixed-period recurring jobs show neither.
 - **Totals:** one-off jobs (each job with a listed visit once, at its whole value), recurring jobs (the per-visit prices) and their sum, with the number of visits. The client filter narrows the rows but not the totals; every other filter changes both.
 - **CSV:** `GET /reports/visits/csv` with the same filters and `columns` (`visits-report.csv`), ending with a Totals line.
-- **Web:** a **Visits** card after Requests: "Start within | Unscheduled", the range (start within only), client, line item, "All visits | Completed | Not completed" and "Anyone | Unassigned | <member>" filters, Columns, both exports, four totals and the table.
+- **Web:** a **Visits** page: "Start within | Unscheduled", the range (start within only), client, line item, "All visits | Completed | Not completed" and "Anyone | Unassigned | <member>" filters, Columns, both exports, four totals and the table.

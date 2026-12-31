@@ -40,7 +40,7 @@ All days are company-local, and "the last 30 days" and "the last 90 days" includ
 
 ## Web
 
-The **Insights** page has these sections:
+The **Insights** page starts with the overview. Below it, tabs show one subject at a time: Revenue, Profit (with Job costing), Cashflow, Lead conversion and Jobs.
 
 - **Overview:** Month to date, Last month, Year to date or Custom. Custom dates must both be chosen. The metric cards show the trend chip and last year's value.
 - **Revenue:**
@@ -49,7 +49,7 @@ The **Insights** page has these sections:
 - **Cashflow:** four cards, plus a period switch on payment methods.
 - **Lead conversion:** three cards. For times, a fall is shown as good news.
 
-Each card links to Business reports.
+Each card links to the report it names.
 
 ## Jobs, and Profit and loss
 
@@ -73,7 +73,7 @@ Routes need the Reports switch:
   - **Completed:** revenue, cost, profit and profit percentage. With a profit margin alert ([job-costing.md](job-costing.md)), each row is marked below it or not.
   - **Active:** costs so far, without a percentage.
 
-**Web:** Insights adds **Profit and loss** after Revenue for users with Job costing, with a Completed / Active switch. Rows below the alert are tinted and give the alert text, and a note says "Set a profit margin alert in job costing to highlight jobs below it." when none is set. **Jobs** closes the page:
+**Web:** Insights has the subject **Profit** for users with Job costing, with a Completed / Active switch. Rows below the alert are tinted and give the alert text, and a note says "Set a profit margin alert in job costing to highlight jobs below it." when none is set. The subject **Jobs**:
 
 - Scheduled job value with a range menu, bars and "average week (last 4 weeks)". On phones, every other day label shows.
 - Recurring vs one-off shares.
@@ -95,7 +95,7 @@ Sent invoice value by the postal area of the invoice's service address, last mon
   - other countries: the whole postal code, spaces and punctuation ignored.
 - **Place:** each area is drawn as a circle at the middle of its invoices' property pins, sized by value (its area follows the value), rather than shading postal boundaries, which are not available everywhere. An area with no pin is listed without a place.
 - **Apart:** invoices without a single service address (combined invoices, or none) or without a usable postal code. They are counted and listed below the map.
-- **Web:** a **Revenue heatmap** card under Revenue with the four periods, the map (Google Maps, the labeled test grid, or none with maps off), and a table of areas with invoices, value and share. Pointing at a row picks out its circle.
+- **Web:** a **Revenue heatmap** card in the subject Revenue with the four periods, the map (Google Maps, the labeled test grid, or none with maps off), and a table of areas with invoices, value and share. Pointing at a row picks out its circle.
 
 ## Not supported
 

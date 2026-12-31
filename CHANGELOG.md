@@ -23,6 +23,19 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   topic asks before typed text is lost.
 - The menu can be folded to icons. The header is one line and stays in view, and the slogans, date and footer are gone, so
   every page starts about 170 pixels higher.
+- **Reports** is a list with a search, and each report has its own page and address, such as `/reports/taxation`. Before,
+  all 23 were on one page of 15,500 pixels. Links from Insights open the report they name, and Insights shows one subject
+  at a time.
+- **Home** shows the visits by day, with today's always on it, the open work, the money received and what happened, in
+  plain words. The activity log reads the same way and leads to the records.
+- **Records:** a job starts with its visits and a client with their work. The next step is one button, and rare actions are
+  under **More**. Parts without entries take one line.
+- **Phones:** lists are cards that show the status and the amount without scrolling sideways, also in the client hub.
+  Buttons are 44 pixels high, and phone numbers and email addresses can be tapped.
+- The buttons of a long form stay in view, and an error stays right above them.
+- Schedule has one **Add** list for visits, assessments, tasks and events. Expenses and To invoice filter by date at once.
+- No text is smaller than 12 pixels, and dialogs say what happens instead of slogans.
+- `GET /dashboard` returns at most three late visits before the coming ones. Until now, twelve late visits hid today's.
 - A list that a person may not see says so, instead of showing an error of the server.
 
 ## [0.3.0] - 2026-12-31

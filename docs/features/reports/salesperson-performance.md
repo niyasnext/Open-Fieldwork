@@ -6,4 +6,4 @@
   - **Issued invoices:** sent invoices (issued, partly paid, paid or bad debt) issued in the range that name the salesperson, with their totals.
 - **Summary:** salespeople, sent, converted, drafted and issued values, and the overall conversion rate.
 - **CSV:** `GET /reports/salesperson-performance/csv` with the same range and `columns` (`salesperson-performance-report.csv`).
-- **Web:** a **Salesperson performance** card after Team productivity with "Drafted within" (default Last 30 days), Columns, Export CSV, four totals and the table.
+- **Web:** a **Salesperson performance** page with "Drafted within" (default Last 30 days), Columns, Export CSV, four totals and the table.

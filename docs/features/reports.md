@@ -12,7 +12,11 @@ Each report has a page here and a file with the same name in `apps/web/component
 - **Clients:** [Clients](reports/clients.md), [Client re-engagement](reports/client-reengagement.md), [Client contact info and property list](reports/contact-info.md), [Client communications](reports/client-communications.md).
 - **Records:** [Delete log](reports/delete-log.md).
 
-The Reports page also lists **Job profitability**. Its CSV has the jobs shown and is written in the browser (`apps/web/lib/csv.ts`) with the rules of the other files: amounts are decimals, a loss is a negative number, and text that could start a formula gets an apostrophe in front.
+## The pages
+
+`/reports` shows what was invoiced and received, a search, the list of reports by subject (Money, Work, New business, Clients, Team) and the revenue goal. It lists only what the person may see. Each report has its own address, `/reports/<key>`, such as `/reports/taxation`, with a field to go to the next report. The list and its search words are in `apps/web/lib/report-list.ts`.
+
+**Taxation**, **Invoice aging and bad debt**, **Job follow-ups** and **Job profitability** are in the list too. The CSV of Job profitability has the jobs shown and is written in the browser (`apps/web/lib/csv.ts`) with the rules of the other files: amounts are decimals, a loss is a negative number, and text that could start a formula gets an apostrophe in front.
 
 ## Access
 

@@ -13,4 +13,4 @@ Office users with Reports and everyone's timesheets, and administrators.
   - **Web:** the card has **List**, **Growth** and **Cumulative**, and Day and Week for the charts. The SVG line chart shows both series with a legend, a rounded hours axis, spaced date labels, a tooltip per point (created and approved hours) and a description for screen readers.
   - **Tests:** `apps/api/src/time/timesheet-chart.test.ts`, `apps/web/tests/timesheet-chart.test.cjs`, and the timesheets scenario in `tests/integration/invoices-report.test.mjs`.
 - **CSV:** `GET /reports/timesheets/csv` with the same range and `columns` (`timesheets-report.csv`).
-- **Web:** a **Timesheets** card after Salesperson performance with the same ranges as Client communications (default This week), per-person and total hours, Columns, both exports and the table.
+- **Web:** a **Timesheets** page with the same ranges as Client communications (default This week), per-person and total hours, Columns, both exports and the table.

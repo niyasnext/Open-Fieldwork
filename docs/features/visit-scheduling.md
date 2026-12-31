@@ -223,7 +223,7 @@ Web only, apart from `GET /auth/me` returning the company's `businessHours`.
 
 - **Data:** `User.scheduleSettings` (JSON, null = the defaults) holds `appointmentLayout` (NESTED|STACKED), `completedStyle` (GRAYED|STRIKETHROUGH), `dayOrientation` (VERTICAL|HORIZONTAL) and `showWeekends` (boolean), all four or none (`User_schedule_settings_check`).
 - **Routes:** `GET /schedule-settings` returns the signed-in person's settings (the defaults until saved: nested, grayed out, vertical, weekends shown). `PUT /schedule-settings` saves all four (400 for anything else) for that person only. Every role uses them, field users included. Changes are not recorded in the activity log.
-- **Web:** a **Schedule settings** button (gear) in the schedule toolbar opens the four choices.
+- **Web:** **More → Schedule settings** on the schedule opens the four choices.
   - **Stacked:** the Week view's overlapping appointments take the full width, each later one indented on top.
   - **Strikethrough:** completed appointments keep their colors with the title struck through, instead of graying out.
   - **Horizontal:** the Day view lays the day out as a timeline (hours across, an Anytime column, overlapping appointments in lanes), where a visit's right edge resizes it and drops follow the time across.
@@ -265,7 +265,7 @@ Staff choose several appointments on the schedule and move them to one day or to
   - **Audit:** each change is audited like a single edit with `bulk: true` (visits: from/to and team; assessments: schedule and assignee changes), plus one `schedule.bulk_updated` summary.
   - **Repeats:** applying the same change again changes nothing.
   - **Response:** `{visits, assessments, unchanged}` (ids changed, and how many were already up to date).
-- **Web:** **Reschedule & reassign** in the schedule toolbar (everyone's schedule) opens a panel above the calendar.
+- **Web:** **More → Reschedule & reassign** on the schedule (everyone's schedule) opens a panel above the calendar.
   - **Choosing:** while it is open, visit and assessment cards are buttons that select and deselect, with a check and an outline. Other appointments are faded and disabled. The schedule can still be navigated, filtered and switched between views, and the choice is kept.
   - **Panel:** shows "2 visits and 1 assessment selected", **Reschedule to** (Keep their days, A new day, Unscheduled), **Reassign to** (Replace their team with, team members) and **Confirm for N**.
   - **Before sending:** problems are named ("Choose a new day or a new team.", "Choose at least one team member.").
