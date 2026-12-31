@@ -1,7 +1,7 @@
-// Section names for the browser tab title, keyed by the first address segment.
+// The names of the pages, for headings and the browser tab title, keyed by the first address segment.
 const sections: Record<string, string> = {
-  '': 'Overview',
-  properties: 'Service properties',
+  '': 'Home',
+  properties: 'Properties',
   clients: 'Clients',
   requests: 'Requests',
   quotes: 'Quotes',
@@ -15,11 +15,11 @@ const sections: Record<string, string> = {
   time: 'Time tracking',
   expenses: 'Expenses',
   payments: 'Payments',
-  pipeline: 'Sales pipeline',
-  chemicals: 'Chemical tracking',
+  pipeline: 'Pipeline',
+  chemicals: 'Chemicals',
   insights: 'Insights',
   reports: 'Reports',
-  settings: 'Company settings',
+  settings: 'Settings',
   audit: 'Activity log',
   account: 'Account security',
   portal: 'Client portal',
@@ -32,6 +32,10 @@ const sections: Record<string, string> = {
   'reset-password': 'Reset password',
 };
 
+/** The name of a page, or undefined for an address that does not exist. */
+export const pageName = (page: string): string | undefined =>
+  Object.hasOwn(sections, page) ? sections[page] : undefined;
+
 /**
  * Turns an address into a browser tab title: the section name first, then the app name.
  * The client portal passes the company name so its tabs name the business, not Open Fieldwork.
@@ -39,7 +43,7 @@ const sections: Record<string, string> = {
 export function pageTitle(address: string, appName = 'Open Fieldwork'): string {
   const path = address.split(/[?#]/)[0] ?? '';
   const page = path.split('/').filter(Boolean)[0] ?? '';
-  const section = sections[page];
+  const section = pageName(page);
   const name = appName.trim() || 'Open Fieldwork';
   return `${section ?? 'Page not found'} · ${name}`;
 }

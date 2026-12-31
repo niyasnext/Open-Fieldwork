@@ -5,7 +5,7 @@ How screens in `apps/web` look and behave. What a particular screen must do is o
 
 ## Look
 
-- Colors, shadow and the sidebar width are CSS variables at the top of `apps/web/app/globals.css` (`--forest`, `--green`,
+- Colors and shadow are CSS variables at the top of `apps/web/app/globals.css` (`--forest`, `--green`,
   `--mint`, `--lime`, `--canvas`, `--surface`, `--ink`, `--muted`, `--line`, `--red`). Use them instead of new values.
 - Text needs a contrast of at least 4.5:1. `--muted` reaches that on white and on the canvas; use `--muted-strong` on tinted
   backgrounds, and `--red-text`, `--amber-text`, `--blue-text` or `--purple-text` for colored text.
@@ -43,6 +43,23 @@ Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dat
 - **Say what happened, not what was asked for.** "Queued" is not "sent", and "recorded" is not "paid".
 - **Numbers come from the API.** The browser does not calculate totals; a preview is labeled as such.
 - **Words:** sentence case, short sentences, no jargon. Say "client", "team member", "visit", "quote" and "invoice".
+
+## Navigation
+
+The menu, the tabs and the lists under "New" come from `apps/web/lib/navigation.ts`, which leaves out what a person may
+not use; `components/navigation.tsx` draws them.
+
+- **Menu:** one entry for each kind of work, in the order of the work, and the whole menu fits a screen 720 pixels high.
+  Before you add an entry, look for the entry it belongs to.
+- **Tabs:** pages that show the same work share an entry and are tabs in the header: Requests and Pipeline; Invoices, To
+  invoice and Payments; Insights and Reports. Each keeps its own address.
+- **Header:** the name of the page or the way back to its list, the tabs, **New** and the bell. It stays in view. A page does
+  not repeat its name below it, and has no slogan.
+- **New** opens the form of a record from any page through its address, such as `/quotes?new=1` (`useCreateForm`).
+- **Profile menu:** what is not daily work. For administrators Settings and the activity log; for everyone account security
+  and signing out. At the bottom of the sidebar, and at the top right on a phone.
+- **Phones:** a bar at the bottom with the four most used pages and **More**. A menu of up to five entries fits completely.
+- **Folded menu:** icons only, chosen on each device; a tablet starts with it.
 
 ## Phones and offline
 

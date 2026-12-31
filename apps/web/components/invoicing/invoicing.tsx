@@ -87,12 +87,6 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
   return (
     <div className="invoicing-workspace">
       <div className="invoicing-toolbar">
-        <div className="segmented invoicing-tabs">
-          <Link href="/invoices">Invoices</Link>
-          <Link href="/invoicing" className="selected" aria-current="page">
-            To invoice
-          </Link>
-        </div>
         <div className="invoicing-actions">
           <Button type="button" variant="ghost" busy={resource.loading} onClick={resource.reload}>
             <RefreshCw size={14} />

@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { api, apiAll, apiCollection, outOfReach } from './api';
 
 /**
@@ -55,4 +56,27 @@ export function useDebouncedValue<T>(value: T, delay = 250) {
     return () => clearTimeout(timer);
   }, [value, delay]);
   return debounced;
+}
+
+/**
+ * A form that an address can open: `?new=1` comes from "New" in the header and from links on client and property pages.
+ * Closing the form takes the word out of the address, so that reloading does not open it again and the link works twice.
+ */
+export function useCreateForm(allowed = true) {
+  const asked = useSearchParams().get('new') === '1' && allowed;
+  const [open, setOpen] = useState(asked);
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) {
+    setSeen(asked);
+    if (asked) setOpen(true);
+  }
+  const change = useCallback((next: boolean) => {
+    setOpen(next);
+    if (next) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('new')) return;
+    for (const key of ['new', 'clientId', 'propertyId']) url.searchParams.delete(key);
+    window.history.replaceState(null, '', url);
+  }, []);
+  return [open, change] as const;
 }

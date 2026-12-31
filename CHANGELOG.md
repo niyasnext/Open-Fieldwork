@@ -9,6 +9,19 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ## [Unreleased]
 
+### Changed
+
+- **New navigation.** The menu has 12 entries instead of 21, in the order of the work, and fits a small laptop without
+  scrolling. Pages that belong together are tabs: Requests and Pipeline; Invoices, To invoice and Payments; Insights and
+  Reports. All addresses stay the same.
+- Settings, Activity log, Account security and Sign out are in the profile menu at the bottom left, or at the top right on
+  a phone.
+- **New** in the header starts a client, request, quote, job, invoice or expense from any page.
+- Phones have a bar with the most used pages at the bottom. For field workers it holds every page.
+- The menu can be folded to icons. The header is one line and stays in view, and the slogans, date and footer are gone, so
+  every page starts about 170 pixels higher.
+- A list that a person may not see says so, instead of showing an error of the server.
+
 ## [0.3.0] - 2026-12-31
 
 This version corrects problems with permissions, changes that got lost, amounts and outgoing email, so please upgrade.

@@ -87,7 +87,7 @@ Two-step sign-in with an authenticator app (RFC 6238: SHA-1, 6 digits, 30-second
 
 ### Turning it on
 
-The person opens Account security (sidebar):
+The person opens **Account security** from the profile menu (bottom left; at the top right on a phone):
 
 1. `POST /account/mfa/setup {currentPassword}` confirms their password (five wrong tries lock it for 15 minutes). It makes a 160-bit secret, stores it sealed as a pending enrollment for 10 minutes, and returns the key and an `otpauth://` link once (audit `auth.mfa_setup_started`). The screen shows the key in groups of four to type into the app.
 2. `POST /account/mfa/enable {code}` checks a code from the app against the pending key. It turns two-step sign-in on and returns 10 recovery codes once (audit `auth.mfa_enabled`). The current session stays signed in.

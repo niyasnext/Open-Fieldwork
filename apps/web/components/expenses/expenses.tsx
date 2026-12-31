@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileDown, History, Plus, Receipt, Settings2, Wallet } from 'lucide-react';
 import { companyDateKey, money } from '@/lib/api';
-import { useDebouncedValue, useResource } from '@/lib/hooks';
+import { useCreateForm, useDebouncedValue, useResource } from '@/lib/hooks';
 import { dateLabel, shiftDate } from '@/lib/time-presentation';
 import type { ExpenseOptions, ExpensePage, ExpenseRecord } from '@/lib/expense-types';
 import { Button, Empty, ErrorMessage, Field, Loading, SearchField, Select } from '../ui';
@@ -48,7 +48,8 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
     [to, setTo] = useState(today);
   const [range, setRange] = useState({ from: shiftDate(today, -30), to: today }),
     [rangeError, setRangeError] = useState('');
-  const [dialog, setDialog] = useState<'new' | 'codes' | 'payroll' | 'history' | null>(null);
+  const [dialog, setDialog] = useState<'codes' | 'payroll' | 'history' | null>(null);
+  const [create, setCreate] = useCreateForm();
   const debounced = useDebouncedValue(search),
     router = useRouter();
   const options = useResource<ExpenseOptions>('expense-options', refresh);
@@ -101,7 +102,7 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
               </Button>
             </>
           )}
-          <Button onClick={() => setDialog('new')}>
+          <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
             Add expense
           </Button>
@@ -330,12 +331,12 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
           </div>
         </div>
       </section>
-      {dialog === 'new' && (
+      {create && (
         <ExpenseEditor
           user={user}
-          onClose={() => setDialog(null)}
+          onClose={() => setCreate(false)}
           onSaved={(expense) => {
-            setDialog(null);
+            setCreate(false);
             notify('Expense recorded.');
             router.push(`/expenses/${expense.id}`);
           }}

@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, Fragment, useEffect } from 'react';
 import {
   Archive,
-  ArrowLeft,
   CalendarClock,
   ArrowUpRight,
   ChevronLeft,
@@ -61,7 +60,7 @@ import {
   moveSection,
   type ClientSection,
 } from '@/lib/client-layout';
-import { useCollection, useDebouncedValue, useResource } from '@/lib/hooks';
+import { useCreateForm, useCollection, useDebouncedValue, useResource } from '@/lib/hooks';
 import { Badge, Button, Empty, ErrorMessage, Loading, SearchField, SectionTitle, Select, Modal } from './ui';
 import { ClientForm, ClassificationManager, ContactForm, PropertyForm } from './crm-forms';
 import { nameDetail } from '@/lib/client-names';
@@ -87,7 +86,8 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [tagMode, setTagMode] = useState('any');
   const [page, setPage] = useState(0);
-  const [modal, setModal] = useState<'client' | 'labels' | 'import' | 'export' | null>(null);
+  const [modal, setModal] = useState<'labels' | 'import' | 'export' | null>(null);
+  const [create, setCreate] = useCreateForm(can(user, { area: 'clients', level: 'EDIT' }));
   const router = useRouter();
   const pageSize = 25;
   const query = new URLSearchParams({
@@ -211,7 +211,7 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
               </Button>
             )}
             {listed && can(user, { area: 'clients', level: 'EDIT' }) && (
-              <Button onClick={() => setModal('client')}>
+              <Button onClick={() => setCreate(true)}>
                 <Plus size={16} />
                 New client
               </Button>
@@ -472,7 +472,7 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
             text={canEdit ? 'Try another filter or add a new client to your directory.' : 'Try another filter.'}
             action={
               canEdit && (
-                <Button variant="secondary" onClick={() => setModal('client')}>
+                <Button variant="secondary" onClick={() => setCreate(true)}>
                   <Plus size={15} />
                   Add client
                 </Button>
@@ -508,12 +508,12 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
           </div>
         </div>
       </section>
-      {modal === 'client' && (
+      {create && (
         <ClientForm
           canAddField={user.role === 'ADMIN'}
-          onClose={() => setModal(null)}
+          onClose={() => setCreate(false)}
           onSaved={(client) => {
-            setModal(null);
+            setCreate(false);
             notify('Client created.');
             router.push(`/clients/${client.id}`);
           }}
@@ -792,10 +792,6 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
   };
   return (
     <>
-      <Link className="back-link" href="/clients">
-        <ArrowLeft size={16} />
-        All clients
-      </Link>
       <div className="detail-heading">
         <div className="detail-identity">
           <span className="avatar large">{initials(client.name)}</span>

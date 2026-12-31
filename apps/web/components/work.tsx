@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
   BadgeCheck,
   CalendarDays,
@@ -37,7 +36,7 @@ import { catalogLine, itemImageSrc } from '@/lib/item-images';
 import { AddToCatalog } from './add-to-catalog';
 import { InvoiceClientView } from './invoice-client-view';
 import { catalogEditorRule } from '@/lib/catalog';
-import { useResource } from '@/lib/hooks';
+import { useCreateForm, useResource } from '@/lib/hooks';
 import {
   Badge,
   Button,
@@ -134,7 +133,8 @@ export function WorkList({ kind, refresh, notify, user }: PageProps & { kind: Wo
   const resource = useResource<Work[]>(kind, refresh);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
-  const [create, setCreate] = useState(false);
+  const creates = canCreate(user, kind);
+  const [create, setCreate] = useCreateForm(creates);
   const [deliver, setDeliver] = useState(false);
   const [templates, setTemplates] = useState(false);
   const delivered = useRef(false);
@@ -143,7 +143,6 @@ export function WorkList({ kind, refresh, notify, user }: PageProps & { kind: Wo
   useEffect(() => {
     setSearch('');
     setStatus(new URLSearchParams(window.location.search).get('status') || 'all');
-    setCreate(new URLSearchParams(window.location.search).get('new') === '1');
   }, [kind]);
   const records = resource.data || [];
   // Requests filter and display by the status they show (Unscheduled, Today, Upcoming, Overdue …).
@@ -156,18 +155,9 @@ export function WorkList({ kind, refresh, notify, user }: PageProps & { kind: Wo
   );
   const rows = kind === 'jobs' ? sortJobs(filtered, jobSort, new Date()) : filtered;
   const attention = kind === 'requests' ? requestAttention(records) : null;
-  const creates = canCreate(user, kind);
   const jobsAttention = kind === 'jobs' && user.role !== 'FIELD' ? jobAttention(records) : null;
   return (
     <>
-      {kind === 'invoices' && user.role !== 'FIELD' && (
-        <div className="segmented invoicing-tabs">
-          <Link href="/invoices" className="selected" aria-current="page">
-            Invoices
-          </Link>
-          <Link href="/invoicing">To invoice</Link>
-        </div>
-      )}
       <div className="summary-strip">
         <div>
           <span className="summary-icon">
@@ -949,10 +939,6 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
   }
   return (
     <>
-      <Link className="back-link" href={`/${kind}`}>
-        <ArrowLeft size={16} />
-        All {kind}
-      </Link>
       <div className="detail-heading">
         <div>
           <div className="eyebrow">

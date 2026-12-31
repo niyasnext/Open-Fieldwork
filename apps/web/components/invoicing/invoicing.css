@@ -27,26 +27,6 @@
 .invoicing-toolbar .invoicing-actions {
   margin: 0;
 }
-.invoicing-tabs {
-  width: max-content;
-  max-width: 100%;
-  margin: 0 0 22px;
-}
-.invoicing-toolbar .invoicing-tabs {
-  margin: 0;
-}
-.invoicing-tabs > a {
-  font-size: 12px;
-  color: var(--muted-strong);
-  padding: 9px 15px;
-  border-radius: 5px;
-}
-.invoicing-tabs > a.selected {
-  background: #fff;
-  box-shadow: 0 1px 4px #26402d12;
-  color: #36533e;
-  font-weight: 600;
-}
 .invoicing-notice {
   display: flex;
   align-items: flex-start;

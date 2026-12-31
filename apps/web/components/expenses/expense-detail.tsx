@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowLeft, FilePenLine, History, Pencil, Trash2, Wallet } from 'lucide-react';
+import { FilePenLine, History, Pencil, Trash2, Wallet } from 'lucide-react';
 import { date, money, save, time } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { dateLabel } from '@/lib/time-presentation';
@@ -34,10 +34,6 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
   };
   return (
     <div className="expense-workspace">
-      <Link className="back-link" href="/expenses">
-        <ArrowLeft size={16} />
-        All expenses
-      </Link>
       <div className="detail-heading">
         <div>
           <div className="eyebrow">{expense.source === 'ADJUSTMENT' ? 'LINKED ADJUSTMENT' : 'EXPENSE RECORD'}</div>

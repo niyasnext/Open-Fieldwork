@@ -6,7 +6,7 @@ Sections: Overview, Revenue (revenue, revenue by lead source, revenue heatmap), 
 
 ## Who
 
-Office users with the **Reports** switch, and administrators. The clients who owe most (Cashflow) and Profit and loss need more, as described below. The page is in the side navigation as **Insights** next to Reports for the same people. Field users, viewers and anyone without Reports get 403; signed-out callers get 401. Every figure is for the caller's company only. Each widget reads one snapshot (`RepeatableRead`).
+Office users with the **Reports** switch, and administrators. The clients who owe most (Cashflow) and Profit and loss need more, as described below. The menu entry **Reports** opens it for the same people, with **Insights** and **Reports** as tabs. Field users, viewers and anyone without Reports get 403; signed-out callers get 401. Every figure is for the caller's company only. Each widget reads one snapshot (`RepeatableRead`).
 
 ## Rules
 

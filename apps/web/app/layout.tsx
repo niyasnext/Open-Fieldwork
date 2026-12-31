@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import '@/components/navigation.css';
 import '@/components/reminders/reminders.css';
 import '@/components/invoicing/invoicing.css';
 
