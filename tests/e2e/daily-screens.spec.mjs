@@ -1,0 +1,104 @@
+// The screens of daily work: lists on a phone, filters, the actions of a record, Reports and Home.
+import { randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { admin, api, signIn } from './helpers/app.mjs';
+
+const word = () => randomUUID().slice(0, 8);
+
+test('a list on a phone shows the status and the amount of every record without scrolling sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page, admin);
+  const client = await api(page.context(), 'POST', '/clients', { firstName: 'Mina', lastName: 'Lake' });
+  const title = `Patio ${word()}`;
+  await api(page.context(), 'POST', '/jobs', {
+    clientId: client.id,
+    title,
+    lineItems: [{ name: 'Cleaning', quantity: 2, unitPriceCents: 4500 }],
+  });
+  await page.goto('/jobs');
+  await page.getByPlaceholder('Search jobs…').fill(title);
+  const row = page.getByRole('row').filter({ hasText: title });
+  await expect(row).toHaveCount(1);
+  for (const part of [row.getByText('Mina Lake'), row.locator('.badge'), row.locator('.cell-end')]) {
+    await expect(part).toBeVisible();
+    const box = await part.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  }
+  // Buttons are high enough for a thumb.
+  const button = await page.getByRole('button', { name: 'New job' }).boundingBox();
+  expect(button.height).toBeGreaterThanOrEqual(44);
+});
+
+test('rarely used actions of a record are under More, and Escape gives the focus back', async ({ page }) => {
+  await signIn(page, admin);
+  const client = await api(page.context(), 'POST', '/clients', { firstName: 'Mina', lastName: word() });
+  const job = await api(page.context(), 'POST', '/jobs', {
+    clientId: client.id,
+    title: `Fence ${word()}`,
+    lineItems: [{ name: 'Repair', quantity: 1, unitPriceCents: 9000 }],
+  });
+  await page.goto(`/jobs/${job.id}`);
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  await expect(page.getByRole('button', { name: 'Edit job' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete job' })).toHaveCount(0);
+  await more.click();
+  await expect(page.getByRole('button', { name: 'Create similar' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Create similar' })).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await more.click();
+  await page.getByRole('button', { name: /^Delete/ }).click();
+  const question = page.getByRole('dialog');
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(more).toBeFocused();
+  // The visits, which the crew comes for, are the first thing on the page.
+  await expect(page.locator('.detail-main h2').first()).toHaveText('Visits');
+});
+
+test('a report is found by a word, has its own address and leads to the next one', async ({ page }) => {
+  await signIn(page, admin);
+  await page.goto('/reports');
+  await page.getByPlaceholder('Search reports…').fill('payroll');
+  await page.getByRole('link', { name: /^Timesheets/ }).click();
+  await expect(page).toHaveURL(/\/reports\/timesheets$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Timesheets' })).toBeVisible();
+  await page.getByLabel('Report', { exact: true }).selectOption({ label: 'Taxation' });
+  await expect(page).toHaveURL(/\/reports\/taxation$/);
+  await expect(page).toHaveTitle(/^Taxation/);
+  await page.goto('/reports/nothing-here');
+  await expect(page.getByRole('heading', { name: 'This report does not exist' })).toBeVisible();
+  await page.getByRole('link', { name: 'All reports' }).click();
+  await expect(page.getByPlaceholder('Search reports…')).toBeVisible();
+});
+
+test('expenses filter by date at once and say what is wrong with a period', async ({ page }) => {
+  await signIn(page, admin);
+  await page.goto('/expenses');
+  const asked = page.waitForRequest((request) => /\/expenses\?.*from=2031-01-01/.test(request.url()));
+  await page.getByLabel('Through').fill('2031-02-01');
+  await page.getByLabel('From', { exact: true }).fill('2031-01-01');
+  await asked;
+  await page.getByLabel('From', { exact: true }).fill('2031-03-01');
+  await expect(page.getByText('The last date must be on or after the first.')).toBeVisible();
+  await page.getByRole('button', { name: 'All dates' }).click();
+  await expect(page.getByText('The last date must be on or after the first.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByLabel('Expense scope').selectOption('GENERAL');
+  await expect(page.getByRole('button', { name: 'Filters (1)' })).toBeVisible();
+});
+
+test('Home starts with the visits of today and says what happened in plain words', async ({ page }) => {
+  await signIn(page, admin);
+  await api(page.context(), 'POST', '/clients', { firstName: 'Mina', lastName: word() });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 3, name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Client created' }).first()).toBeVisible();
+  await expect(page.getByText('Signed in')).toHaveCount(0);
+  await page.goto('/audit');
+  await expect(page.getByText('Signed in').first()).toBeVisible();
+});
