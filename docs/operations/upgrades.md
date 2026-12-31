@@ -4,7 +4,7 @@ Open Fieldwork upgrades are forward-only: each release adds database migrations 
 the new API starts. Migrations are never edited after release, and none of them deletes business data without an
 explicit, documented reason in the release notes.
 
-Coming from 0.1.0? Read [From 0.1.0](#from-010) as well.
+Read [From 0.2.0](#from-020) or [From 0.1.0](#from-010) as well, depending on the version you have now.
 
 ## Before you upgrade
 
@@ -50,9 +50,20 @@ migration files to get past an error; ask in the issue tracker if a migration fa
 
 ## From 0.2.0
 
-The migration `202612310117_lookup_indexes` adds indexes to six tables and changes no data. A table cannot be changed while
-its index is built, but that is short: with 20,000 jobs, 60,000 invoice lines and 100,000 time entries, all six took less
-than a second together.
+Upgrade as described above. No setting has to change.
+
+- **Pages that were open during the upgrade:** reload the page once. Signing a job, and answering a quote in the client
+  portal, are refused from a page of the old version.
+- **After a restart of the server** the containers now start again by themselves, if Docker does. This applies from the
+  next `up -d`.
+- **On a Linux server, reserve the ports of the containers** once, as
+  [step 2 of the self-hosting guide](../getting-started/self-hosting.md#2-get-the-images-and-start) shows. Without it, a
+  container can fail to start because another program holds its port by chance.
+- **Programs that use the API:** three calls need one or two more fields. See the entries marked "Breaking" in the
+  [changelog](../../CHANGELOG.md).
+- **Database:** three small migrations change no existing rows. The last one adds indexes to six tables. A table cannot be
+  changed while its index is built, but that is short: with 20,000 jobs, 60,000 invoice lines and 100,000 time entries, all
+  six took less than a second together.
 
 ## From 0.1.0
 

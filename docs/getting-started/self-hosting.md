@@ -57,7 +57,7 @@ administrator). Choose one of two ways to get them.
 Add the version you checked out to `.env`, without the `v` of the tag:
 
 ```dotenv
-DEPLOY_IMAGE_TAG=0.2.0
+DEPLOY_IMAGE_TAG=0.3.0
 ```
 
 ```bash
@@ -74,13 +74,16 @@ docker compose -f compose.yaml -f deploy/compose.app.yaml --profile app up -d --
 Both ways start PostgreSQL, storage and Mailpit, apply all database migrations with the one-shot `migrate` container,
 then start the API and the web app. Containers run as a non-root user with dropped capabilities; the API filesystem is read-only.
 
+After a restart of the server the containers start again by themselves, if Docker does (`systemctl is-enabled docker` says
+so on most Linux servers).
+
 ### Check where an image comes from
 
 The published images carry a signed statement of the commit and the workflow that built them. With the
 [GitHub CLI](https://cli.github.com):
 
 ```bash
-gh attestation verify oci://ghcr.io/niyasnext/open-fieldwork-api:0.2.0 --repo niyasnext/Open-Fieldwork
+gh attestation verify oci://ghcr.io/niyasnext/open-fieldwork-api:0.3.0 --repo niyasnext/Open-Fieldwork
 ```
 
 ## 3. Create the first administrator

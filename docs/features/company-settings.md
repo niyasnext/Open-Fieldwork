@@ -156,7 +156,7 @@ Legal documents (Privacy Policy, Client Hub Terms, Data Retention and Deletion P
 
 ## Time zone
 
-`timeZone` is an IANA name such as `America/New_York`; dates, the schedule and reminders are worked out in it. The API refuses a name it does not know.
+`timeZone` is an IANA name such as `America/New_York`; dates, the schedule and reminders are worked out in it. The API refuses a name it does not know. Choose it before you plan work: existing visits keep their moment in time, so after a change they show another time, and a visit without a time can show on the day before or after.
 
 - **Web:** Company settings has **Company time zone**, a text field with the zones the browser knows and UTC as suggestions; typing a part of the name searches them. A stored zone that the browser does not list stays in the field and in the list (`apps/web/lib/time-zones.ts`). The schedule uses the new zone as soon as the settings are saved.
 
