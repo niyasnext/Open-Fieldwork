@@ -17,6 +17,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ### Fixed
 
+- The very first start of the database could stop with "Can't reach database server", because its container was reported as
+  healthy a moment too early.
 - One reminder that cannot be prepared no longer stops the other emails. Password resets, invoices and quotes still go
   out.
 - When the mail server refuses one address of an email, the others receive it once instead of up to five times. The
