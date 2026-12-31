@@ -467,6 +467,43 @@ test('appointment reminders', async (t) => {
     },
   );
 
+  await t.test('the portal shows the next visits first, then the latest others, however many there are', async () => {
+    const regular = await ok('POST', '/clients', {
+      name: `Regular ${suffix}`,
+      email: `regular-${suffix}@example.invalid`,
+    });
+    const { id: jobId } = await ok('POST', '/jobs', {
+      clientId: regular.id,
+      title: 'Daily rounds',
+      lineItems: [{ name: 'Visit', quantity: 1, unitPriceCents: 1000 }],
+    });
+    // One visit a day: 205 completed from 2001-01-01, 205 planned from 2061-01-01, and one cancelled after those.
+    const row = (first, n, status) => {
+      const startAt = new Date(Date.parse(first) + n * 86400000);
+      return { companyId: company.id, jobId, startAt, endAt: new Date(startAt.getTime() + 3600000), status };
+    };
+    const count = 205,
+      days = Array.from({ length: count }, (_, n) => n);
+    await db.visit.createMany({
+      data: [
+        ...days.map((n) => row('2001-01-01T04:30:00.000Z', n, 'COMPLETED')),
+        ...days.map((n) => row('2061-01-01T04:30:00.000Z', n, 'SCHEDULED')),
+        row('2062-01-01T04:30:00.000Z', 0, 'CANCELLED'),
+      ],
+    });
+    const link = await ok('POST', `/clients/${regular.id}/portal-access`, {});
+    const token = new URLSearchParams(new URL(link.url).hash.slice(1)).get('token');
+    const seen = await api('GET', '/portal', undefined, null, { 'x-portal-token': token });
+    assert.equal(seen.status, 200);
+    const starts = seen.data.visits.map((item) => item.startAt),
+      expected = (first, order) => order.map((n) => row(first, n).startAt.toISOString());
+    assert.deepEqual(starts.slice(0, 200), expected('2061-01-01T04:30:00.000Z', days.slice(0, 200)));
+    assert.deepEqual(starts.slice(200), [
+      '2062-01-01T04:30:00.000Z',
+      ...expected('2001-01-01T04:30:00.000Z', days.slice(6).reverse()),
+    ]);
+  });
+
   await t.test(
     'editing one visit keeps the old and new time and team; the reschedule notice uses reminder variables',
     async () => {

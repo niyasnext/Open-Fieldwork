@@ -26,6 +26,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   (`202612310117_lookup_indexes`). No data changes, and adding them takes less than a second for a company of that
   size.
 - Expired sign-in sessions are deleted from the database, up to 1000 a minute.
+- `GET /clients/:id/schedule-tasks` accepts `limit` and `offset` and returns the number of all matching tasks in
+  `X-Total-Count`. Before, it stopped at 200 tasks without saying so.
 
 ### Fixed
 
@@ -69,6 +71,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - Changing an older monthly series that started on the 31st keeps its visits on the last day of each month instead of
   skipping the shorter months.
 - The Team productivity report for all time no longer fails for companies with more than about 32,000 visits.
+- The client page shows the next visits of a client with more than 200 planned visits. Before, it could show only the
+  visits furthest away.
 - A job's repeating schedule follows the same access rules everywhere.
 - A refund can be dated on the day of its payment, or today before noon. Refund dates now follow the company's time
   zone.

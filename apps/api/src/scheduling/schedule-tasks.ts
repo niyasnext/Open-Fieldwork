@@ -65,7 +65,9 @@ export const taskListQuery = z
   .object({ from: date, to: date, crewId: id.optional(), ...pageFields(1000) })
   .strict()
   .refine((value) => new Date(value.to) > new Date(value.from), 'Invalid date range');
-export const clientTaskQuery = z.object({ status: z.enum(['open', 'all']).default('open') }).strict();
+export const clientTaskQuery = z
+  .object({ status: z.enum(['open', 'all']).default('open'), ...pageFields(200) })
+  .strict();
 export const deleteTaskInput = z.object({ scope: z.enum(['ONE', 'LATER']).default('ONE') }).strict();
 
 export const taskSelect = {
@@ -171,21 +173,23 @@ export async function listTasks(
   return { total: await tx.scheduleTask.count({ where }), tasks: rows.map(taskView) };
 }
 
-export async function clientTasks(tx: Tx, actor: Actor, clientId: string, status: 'open' | 'all') {
+export async function clientTasks(tx: Tx, actor: Actor, clientId: string, input: z.infer<typeof clientTaskQuery>) {
   if (!(await tx.client.count({ where: { id: clientId, companyId: actor.companyId } })))
     throw new NotFoundException('Client not found');
+  const where: Prisma.ScheduleTaskWhereInput = {
+    companyId: actor.companyId,
+    clientId,
+    ...(input.status === 'open' ? { completedAt: null } : {}),
+    ...(ownScheduleOnly(actor) ? { assignments: { some: { userId: actor.id } } } : {}),
+  };
   const rows = await tx.scheduleTask.findMany({
-    where: {
-      companyId: actor.companyId,
-      clientId,
-      ...(status === 'open' ? { completedAt: null } : {}),
-      ...(ownScheduleOnly(actor) ? { assignments: { some: { userId: actor.id } } } : {}),
-    },
+    where,
     select: taskSelect,
     orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
-    take: 200,
+    skip: input.offset,
+    take: input.limit,
   });
-  return rows.map(taskView);
+  return { total: await tx.scheduleTask.count({ where }), tasks: rows.map(taskView) };
 }
 
 export async function createTasks(tx: Tx, actor: Actor, input: z.infer<typeof taskInput>, timeZone: string) {

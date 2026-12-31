@@ -28,6 +28,7 @@ Tasks schedule time for work that will not be invoiced: errands, picking up supp
 - `PATCH /schedule-tasks/:id` changes one task: title, instructions, client, times, assignees, reminder; `emailTeam` emails only the people added. Fields that are not sent stay as they are; empty instructions clear them.
 - `POST /schedule-tasks/:id/complete` and `/reopen` (doing it again changes nothing).
 - `DELETE /schedule-tasks/:id` `{scope: ONE | LATER}`: this task, or this and the later tasks of its series (400 for a single task).
+- **Long client lists:** an answer of `GET /clients/:id/schedule-tasks` holds at most 200 tasks, oldest first. `X-Total-Count` has the total, and `limit` and `offset` read the others.
 - **Refusals:** an end before the start, over seven days, no date, a reminder on an all-day task, a repeat outside 2-52 or another company's person are 400; an unknown client is 404. Audited as `schedule_task.created`, `.updated`, `.completed`, `.reopened` and `.deleted`.
 
 ### Email and reminders

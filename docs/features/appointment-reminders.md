@@ -54,6 +54,8 @@ The outbox worker calls `dispatchOnce`, which looks at every SCHEDULED visit and
 
 ### Visits
 
+`GET /portal` lists the client's visits with a date: up to 200 open visits that have not ended, soonest first, then up to 200 others (past, completed or cancelled), latest first.
+
 `POST /portal/visits/:id/confirm` lets the client confirm an upcoming SCHEDULED visit of their own (other clients' visits are 404, others 409). Repeating keeps the first confirmation. Audit: `visit.portal_confirmed`. Portal visits and staff views show `clientConfirmedAt`.
 
 A confirmation applies to the time the client saw, so `PATCH /visits/:id` with a new start or end clears `clientConfirmedAt`; a team-only change keeps it.
