@@ -2,15 +2,16 @@
 // user in this browser.
 export type ClientSection =
   'billing' | 'properties' | 'contacts' | 'notes' | 'schedule' | 'treatments' | 'customFields' | 'work';
+/** The usual order: what is going on with the client first, then money, then details. */
 export const clientSections: { key: ClientSection; label: string }[] = [
+  { key: 'work', label: 'Client work history' },
+  { key: 'schedule', label: 'Client schedule' },
   { key: 'billing', label: 'Billing and credit' },
   { key: 'properties', label: 'Service properties' },
   { key: 'contacts', label: 'Additional contacts' },
   { key: 'notes', label: 'Notes' },
-  { key: 'schedule', label: 'Client schedule' },
   { key: 'treatments', label: 'Chemical treatments' },
   { key: 'customFields', label: 'Custom fields' },
-  { key: 'work', label: 'Client work history' },
 ];
 export const defaultClientLayout = clientSections.map((section) => section.key);
 export const clientLayoutKey = (userId: string) => `open-fieldwork.clientLayout.${userId}`;
