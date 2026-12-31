@@ -779,6 +779,10 @@ model JobSignature {
   snapshot Json
   signedAt DateTime @default(now())
   recordedById String
+  /// Set by the dialog, so that a request sent twice records one signature. Null on signatures from before migration 116.
+  idempotencyKey String?
+  fingerprint String?
+  @@unique([companyId,idempotencyKey])
   @@index([companyId,jobId])
 }
 /// Email Replies and Notifications: where replies to one type of client email go,

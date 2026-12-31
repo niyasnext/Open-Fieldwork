@@ -1585,6 +1585,7 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
           {kind === 'jobs' && user.role !== 'FIELD' && pricing && (
             <JobSignatures
               job={record}
+              reload={resource.reload}
               refresh={refresh}
               notify={notify}
               canSign={edits}

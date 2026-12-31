@@ -20,7 +20,7 @@ The Prisma client is generated with `pnpm db:generate` (`prisma generate`); buil
 
 ### Naming
 
-Each migration directory is named `<date><sequence>_<name>`, for example `202612310114_baseline`: an eight-digit date followed by a four-digit sequence number that increases across the whole chain. The next one is number 115. Documentation refers to migrations by that sequence number ("migration 113").
+Each migration directory is named `<date><sequence>_<name>`, for example `202612310114_baseline`: an eight-digit date followed by a four-digit sequence number that increases across the whole chain. The next one is number 117. Documentation refers to migrations by that sequence number ("migration 113").
 
 ### The baseline
 

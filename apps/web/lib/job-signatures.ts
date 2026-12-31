@@ -8,3 +8,10 @@ export function signatureFileProblem(file: { type: string; size: number }) {
   if (file.size === 0) return 'The signature image is empty.';
   return null;
 }
+
+/** The refusal of a signature for a job that changed after the page showed it. */
+export function isJobUpdated(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const { status, body } = error as { status?: unknown; body?: unknown };
+  return status === 409 && !!body && typeof body === 'object' && (body as { code?: unknown }).code === 'JOB_UPDATED';
+}

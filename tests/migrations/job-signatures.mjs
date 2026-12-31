@@ -98,9 +98,11 @@ try {
       image = png,
       snap = `'{"number":1,"totalCents":1000}'`,
       recorder = 'u-a',
+      key = null,
+      fingerprint = key && 'f'.repeat(64),
     } = {},
   ) =>
-    `INSERT INTO "JobSignature" (id,"companyId","jobId","signerName",image,"imageType",snapshot,"recordedById") VALUES (${quote(id)},${quote(company)},${quote(job)},${quote(name)},${image},${quote(type)},${snap},${quote(recorder)});`;
+    `INSERT INTO "JobSignature" (id,"companyId","jobId","signerName",image,"imageType",snapshot,"recordedById","idempotencyKey",fingerprint) VALUES (${quote(id)},${quote(company)},${quote(job)},${quote(name)},${image},${quote(type)},${snap},${quote(recorder)},${key === null ? 'NULL' : quote(key)},${fingerprint === null ? 'NULL' : quote(fingerprint)});`;
   sql(signature('sig-1'));
   evidence.checks.push('A PNG signature with a job snapshot commits');
   const rejected = [];
@@ -129,6 +131,18 @@ try {
     'JobSignature_content_check',
   );
   reject('a snapshot object', signature('x7', { snap: `'[1,2]'` }), 'JobSignature_content_check');
+  reject('a key of 8 characters', signature('x10', { key: 'short' }), 'JobSignature_idempotency_check');
+  reject(
+    'a key with a fingerprint',
+    signature('x11', { key: 'signature-1', fingerprint: null }),
+    'JobSignature_idempotency_check',
+  );
+  sql(`BEGIN; ${signature('sig-key', { key: 'signature-1' })} ROLLBACK;`);
+  reject(
+    'one signature for a key',
+    `BEGIN; ${signature('sig-key', { key: 'signature-1' })} ${signature('x12', { key: 'signature-1' })} COMMIT;`,
+    'JobSignature_companyId_idempotencyKey_key',
+  );
   reject('a job of the same company', signature('x8', { job: 'job-b' }), 'JobSignature_job_scope_fkey');
   reject('a recorder of the same company', signature('x9', { recorder: 'u-b' }), 'JobSignature_recorder_scope_fkey');
   reject(

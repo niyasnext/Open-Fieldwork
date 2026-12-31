@@ -16,6 +16,9 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   with `code: "QUOTE_UPDATED"`. A client page that was open during the upgrade needs to be reloaded once.
 - `GET /visits`, `/assessments`, `/schedule-tasks` and `/schedule-events` accept `limit` and `offset` and return the
   number of all matching entries in `X-Total-Count`.
+- **Breaking for API users:** `POST /jobs/:id/signatures` requires `expectedUpdatedAt`, the `updatedAt` of the job the
+  client looked at, and `idempotencyKey`. A job that changed since then answers 409 with `code: "JOB_UPDATED"`. A job
+  page that was open during the upgrade needs to be reloaded once.
 
 ### Fixed
 
@@ -43,6 +46,9 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   links and changing two-step sign-in.
 - When a quote is updated while a client has it open, the client page now shows the current version and asks the
   client to look at it before they approve it or request changes.
+- When a job is changed while a client is signing it, the dialog now shows the current version and asks the client to
+  sign that one.
+- Saving a signature twice, for example after a lost connection, records it once and sends one copy.
 - Several people or uploads that change the same record at the same moment no longer get "Concurrent update" so easily:
   the server waits a moment and tries again.
 - The schedule shows every visit, assessment, task and event of a busy week or month. Before, it left out everything
