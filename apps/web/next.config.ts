@@ -18,6 +18,8 @@ export const securityHeaders = [
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // `next dev` would add upgrade reminders to apps/web/AGENTS.md in every working copy. Updates come through Dependabot.
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
