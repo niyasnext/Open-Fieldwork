@@ -31,6 +31,8 @@ import {
 import {
   api,
   ApiError,
+  date,
+  greeting,
   initials,
   save,
   setCurrency,
@@ -399,7 +401,7 @@ export function Workspace() {
             <div className="topbar-right">
               <MentionsBell user={user} />
               <span className="today-label">
-                {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                {date(new Date().toISOString(), { weekday: 'short', month: 'short', day: 'numeric' })}
               </span>
               <ConnectionLabel />
               <span className="avatar small">{initials(user.name)}</span>
@@ -411,9 +413,7 @@ export function Workspace() {
               <div className="page-heading">
                 <div>
                   <div className="eyebrow">
-                    {page
-                      ? 'YOUR WORK, CONNECTED'
-                      : `${new Date().getHours() < 12 ? 'GOOD MORNING' : new Date().getHours() < 18 ? 'GOOD AFTERNOON' : 'GOOD EVENING'}, ${user.name.split(' ')[0].toUpperCase()}`}
+                    {page ? 'YOUR WORK, CONNECTED' : `${greeting()}, ${user.name.split(' ')[0]}`.toUpperCase()}
                   </div>
                   <h1>{meta?.title || 'Page not found'}</h1>
                   <p>{meta?.description || 'This page is not part of your workspace.'}</p>

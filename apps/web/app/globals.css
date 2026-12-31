@@ -12265,6 +12265,14 @@ th.numeric .sort-header {
   display: grid;
   grid-template-columns: var(--gutter) repeat(var(--days), minmax(0, 1fr));
 }
+/* The hours stay in view while a week wider than the screen scrolls. */
+.time-grid .tg-gutter,
+.tg-hours {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  background: #fff;
+}
 .tg-gutter {
   font-size: 9px;
   color: var(--muted);
@@ -12316,9 +12324,6 @@ th.numeric .sort-header {
   outline: 2px dashed #83af73;
   outline-offset: -3px;
   background: #f3f8ee;
-}
-.tg-hours {
-  position: relative;
 }
 .tg-hours span {
   position: absolute;

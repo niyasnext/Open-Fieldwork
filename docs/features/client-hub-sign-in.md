@@ -24,13 +24,14 @@ Each company has a public client hub sign-in page. Clients enter their email add
 ### Expired or replaced links
 
 - `GET /portal` (and every portal call) with a link that once worked but has expired or been replaced returns 401 `{ code: "PORTAL_LINK_EXPIRED", message, signIn: <key> }`.
-- An unknown link still returns the plain 401 "Portal link is invalid or expired. Ask the company for a new link.", so it reveals no company.
+- An unknown link, and text that is not a complete link (for example one that was cut off), returns the plain 401 "Portal link is invalid or expired. Ask the company for a new link.", so it reveals no company.
 - The portal page shows **This link no longer works** with **Get a new link**, which opens that company's sign-in page.
 
 ## Web
 
 - `/client-hub/<key>` (`apps/web/components/client-hub-sign-in.tsx`, `apps/web/lib/client-hub-sign-in.ts`): company name, logo and brand color as on public request forms; an email field; and the generic confirmation with **Use another email address**. A retired address says to use the website link or a link from an email.
-- Portal: the expired-link prompt replaces the error message when the refusal carries `signIn`.
+- Portal: the expired-link prompt replaces the error message when the refusal carries `signIn`. A link that is refused has no **Try again**; other failures, such as a lost connection, have it.
+- Another portal link opened in the same tab starts the portal again with that link. Nothing of the link before stays on the screen, also when the new link is refused.
 
 ## Limits
 

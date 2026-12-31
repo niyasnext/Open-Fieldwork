@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import {
+  calendarDate,
   companyDateKey,
-  date as formatDate,
   getTimeZone,
   humanize,
   localInputToIso,
@@ -316,7 +316,7 @@ export function VisitForm({
                     {dates.map((day) => (
                       <li key={day}>
                         <span>
-                          {formatDate(`${day}T12:00:00Z`, {
+                          {calendarDate(day, {
                             weekday: 'short',
                             month: 'short',
                             day: 'numeric',

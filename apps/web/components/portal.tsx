@@ -26,8 +26,10 @@ import { discountLabel } from '@/lib/discounts';
 import { taxRows } from '@/lib/taxes';
 import {
   api,
+  ApiError,
   date,
   money,
+  reachServer,
   save,
   setCurrency,
   setRegionalFormat,
@@ -62,7 +64,7 @@ import { PortalQuoteNotes } from './quote-details';
 import { canConfirmVisit } from '@/lib/appointment-reminders';
 import type { PublicCustomField } from '@/lib/custom-fields';
 import { previewNotice, previewTarget, type PreviewTarget } from '@/lib/portal-preview';
-import { expiredLinkKey, signInPath } from '@/lib/client-hub-sign-in';
+import { expiredLinkKey, onNextPortalLink, portalLinkCode, signInPath } from '@/lib/client-hub-sign-in';
 import {
   Badge,
   Button,
@@ -221,6 +223,8 @@ export function Portal() {
   const paymentOptions = usePaymentOptions(preview ? '' : token);
   // An expired or replaced link leads to the company's sign-in page for a new one.
   const [signIn, setSignIn] = useState<string | null>(null);
+  // A link that is not accepted stays so; only other failures are worth another try.
+  const [refused, setRefused] = useState(false);
   useEffect(() => {
     const target = previewTarget(window.location.search);
     if (target) {
@@ -228,7 +232,7 @@ export function Portal() {
       void load('', target);
       return;
     }
-    const current = new URLSearchParams(window.location.hash.slice(1)).get('token');
+    const current = portalLinkCode(window.location.hash);
     const saved = current || sessionStorage.getItem('open-fieldwork.portal.token') || '';
     if (current) {
       sessionStorage.setItem('open-fieldwork.portal.token', current);
@@ -242,10 +246,12 @@ export function Portal() {
     // Reads the address once, when the page opens. `load` gets what it needs as arguments.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => onNextPortalLink(window, () => window.location.reload()), []);
   async function load(current = token, target = preview) {
     setLoading(true);
     setError('');
     setSignIn(null);
+    setRefused(false);
     try {
       const result = target
         ? await api<PortalData>(
@@ -270,6 +276,7 @@ export function Portal() {
       return result;
     } catch (error) {
       setSignIn(target ? null : expiredLinkKey(error));
+      setRefused(!target && error instanceof ApiError && error.status === 401);
       setError(error instanceof Error ? error.message : 'Unable to open this portal.');
     } finally {
       setLoading(false);
@@ -321,7 +328,7 @@ export function Portal() {
     setDownloading(path);
     setDownloadError('');
     try {
-      const response = await fetch(
+      const response = await reachServer(
         `/api/v1/${path}`,
         preview ? { credentials: 'include' } : { headers: { 'x-portal-token': token } },
       );
@@ -447,7 +454,7 @@ export function Portal() {
             </a>
           </div>
         ) : error ? (
-          <ErrorMessage message={error} retry={token ? () => void load() : undefined} />
+          <ErrorMessage message={error} retry={token && !refused ? () => void load() : undefined} />
         ) : (
           data && (
             <>

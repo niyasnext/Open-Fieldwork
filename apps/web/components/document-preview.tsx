@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import { reachServer } from '@/lib/api';
 import { previewKinds, previewRequest, previewTitle, type PreviewKind } from '@/lib/document-preview';
 import { Button, ErrorMessage, Select } from './ui';
 
@@ -35,7 +36,7 @@ export function DocumentPreview({
       setBusy(true);
       setError('');
       try {
-        const response = await fetch('/api/v1/settings/document-preview', {
+        const response = await reachServer('/api/v1/settings/document-preview', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', Accept: 'application/pdf' },

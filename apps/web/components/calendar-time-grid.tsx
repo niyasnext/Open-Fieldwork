@@ -123,6 +123,15 @@ function useResize(axis: 'y' | 'x') {
   return { resizing, handle };
 }
 
+/** In a week that is wider than the screen, brings today beside the hours unless it is in view. */
+export function showToday(scroller: HTMLElement | null) {
+  const today = scroller?.querySelector('.tg-day-head.is-today')?.getBoundingClientRect(),
+    hours = scroller?.querySelector('.tg-gutter')?.getBoundingClientRect();
+  if (!scroller || !today || !hours) return;
+  if (today.left < hours.right || today.right > scroller.getBoundingClientRect().right)
+    scroller.scrollLeft += today.left - hours.right;
+}
+
 /**
  * The day and week views as a time grid. Business hours are white and other hours muted; the grid fits them and
  * widens to every appointment. Overlapping appointments share the width (or, stacked, indent). Anytime and all-day

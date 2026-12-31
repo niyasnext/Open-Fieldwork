@@ -15,6 +15,21 @@ export function expiredLinkKey(error: unknown): string | null {
   return code === 'PORTAL_LINK_EXPIRED' && typeof signIn === 'string' && /^[0-9a-f]{32}$/.test(signIn) ? signIn : null;
 }
 
+/** The access code in the address of a private portal link ("#token=..."), or null. */
+export const portalLinkCode = (hash: string) => new URLSearchParams(hash.replace(/^#/, '')).get('token') || null;
+
+/**
+ * Another portal link opened in the same tab changes only the end of the address, and the browser keeps the page. It
+ * has to start again, so that nothing of the link before stays on the screen. Returns how to stop watching.
+ */
+export function onNextPortalLink(page: Window, open: () => void) {
+  const changed = () => {
+    if (portalLinkCode(page.location.hash)) open();
+  };
+  page.addEventListener('hashchange', changed);
+  return () => page.removeEventListener('hashchange', changed);
+}
+
 /** A quick check before sending; the API decides. */
 export function emailProblem(value: string) {
   const email = value.trim();

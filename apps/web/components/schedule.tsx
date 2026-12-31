@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock,
   CalendarRange,
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import {
   time,
-  localInputToIso,
+  dayStartIso,
   companyDateKey,
   companyDateTimeInput,
   localDateInput,
@@ -30,7 +30,7 @@ import {
 } from '@/lib/api';
 import { defaultScheduleSettings, inputAt, isWeekend, movedTo, type ScheduleSettings } from '@/lib/calendar-time';
 import { ScheduleSettingsDialog } from './schedule-settings';
-import { TimeGrid, type GridItem } from './calendar-time-grid';
+import { showToday, TimeGrid, type GridItem } from './calendar-time-grid';
 import { dropOnDay, type VisitPreset } from '@/lib/visit-schedule';
 import { can, nameAndAddressOnly } from '@/lib/permissions';
 import { AssignedVisitDialog } from './assigned-visit';
@@ -152,7 +152,7 @@ export function Schedule({ refresh, notify, user }: PageProps) {
       }),
     };
   }, [anchor, view, weekStartsOn, grid]);
-  const dateQuery = `from=${encodeURIComponent(localInputToIso(`${localDateInput(start)}T00:00:00`))}&to=${encodeURIComponent(localInputToIso(`${localDateInput(end)}T00:00:00`))}`;
+  const dateQuery = `from=${encodeURIComponent(dayStartIso(localDateInput(start)))}&to=${encodeURIComponent(dayStartIso(localDateInput(end)))}`;
   const crewQuery = crewId ? `&crewId=${encodeURIComponent(crewId)}` : '';
   // Visits are jobs' and assessments are requests'; an office user with the area off loads none.
   // With client access at NAME_ADDRESS the jobs area is off, but their own visits stay on their schedule.
@@ -452,6 +452,11 @@ export function Schedule({ refresh, notify, user }: PageProps) {
         : `${shortDay(days[0])} – ${shortDay(days[days.length - 1])}`;
   const loading =
     visits.loading || assessments.loading || invoicing.loading || tasks.loading || teamTasks.loading || events.loading;
+  // On a phone the week opens with today in view, and "Today" returns there.
+  const weekScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!loading) showToday(weekScroll.current);
+  }, [loading, days, settings.showWeekends]);
   const eventCount = entries.filter((entry) => entry.type === 'event').length;
   const taskCount = entries.filter(isTask).length;
   return (
@@ -675,7 +680,7 @@ export function Schedule({ refresh, notify, user }: PageProps) {
               </div>
             </div>
           ) : view === 'week' || view === 'day' ? (
-            <div className="week-scroll">
+            <div className="week-scroll" ref={weekScroll}>
               <TimeGrid
                 days={days.map(localDateInput).filter(shown)}
                 items={gridItems}

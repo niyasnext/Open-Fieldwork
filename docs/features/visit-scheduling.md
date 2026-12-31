@@ -5,7 +5,7 @@ How visits are scheduled, moved, repeated and shown: anytime and unscheduled vis
 ## Data
 
 - **Nullable dates:** `Visit.startAt` and `endAt` are nullable; both are null for an unscheduled visit.
-- **`Visit.anytime`:** default false. An anytime visit spans its local day: midnight to midnight in the company time zone, 23-25 hours across daylight-saving changes.
+- **`Visit.anytime`:** default false. An anytime visit spans its local day: midnight to midnight in the company time zone, 23-25 hours across daylight-saving changes. Where a change skips midnight, the day starts at its first moment (usually 01:00).
 - **`Visit.completedById`:** who completed the visit; null when that was not recorded.
 
 SQL checks (migration 022; guard `tests/migrations/visit-scheduling.mjs`):
@@ -69,7 +69,7 @@ Rules:
 
 - **Later visits** are SCHEDULED visits of the same job whose start is after the edited visit's original start. Started, completed and cancelled visits, and unscheduled placeholders, keep their own schedule and team.
 - **Time of day:** each later visit keeps its own date and takes the new local start time and length, as when moving visits, including across daylight-saving changes. An anytime edit makes them anytime on their days.
-- **Team:** the people chosen (and crews, see [crews.md](crews.md)) replace each later visit's team.
+- **Team:** the people chosen (and crews, see [crews.md](crews.md)) replace each later visit's team. The visit form needs the team list for this. While the list has not loaded, saving a single visit, assessment or task leaves its team as it is.
 - **Refusals:** an unscheduled visit, or an edit that unschedules this one, gives 409. A request with a status change, or with nothing to carry forward, gives 400.
 - **Conflicts:** a conflict on any later visit refuses the whole edit with 409 "The visit on <date>: ..." and its `visitId`.
 - **Side effects:** confirmations for moved times are cleared. Each changed visit records `visit.updated` with `appliedFrom`.
@@ -215,7 +215,7 @@ Web only, apart from `GET /auth/me` returning the company's `businessHours`.
 - **Touch:** on touch screens (coarse pointer) the edge is 16 px instead of 7 px and keeps `touch-action: none`; a real finger drag is not verified.
 - **Confirming:** each move or resize opens the visit editor with the new times and a note ("Changing this visit to end at 12:00. Check the time, then save."), so saving is the confirmation. Conflicts, reminders and the client notice work as for any edit.
 - **Who:** people who edit everyone's schedule, not while choosing appointments for Reschedule & reassign. Only visits move or resize; assessments, tasks and events open their details.
-- **Width:** the week scrolls sideways inside its card on narrow screens; the Day view is one column.
+- **Width:** on narrow screens the week scrolls sideways inside its card, with the hours always in view. It opens with today in view, and **Today** returns there. The Day view is one column.
 - **Tests:** `apps/web/tests/calendar-time.test.cjs`.
 
 **Schedule settings** (migration 080): these settings are specific to the signed-in account and do not change how teammates view the schedule. They are available to all users.

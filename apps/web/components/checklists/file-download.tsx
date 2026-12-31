@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Download } from 'lucide-react';
+import { reachServer } from '@/lib/api';
 import { Button, ErrorMessage } from '../ui';
 
 export function ChecklistFileDownload({
@@ -30,7 +31,10 @@ export function ChecklistFileDownload({
           setBusy(true);
           setError('');
           try {
-            const response = await fetch(`/api/v1/${path}`, { credentials: 'include', headers: { Accept: type } });
+            const response = await reachServer(`/api/v1/${path}`, {
+              credentials: 'include',
+              headers: { Accept: type },
+            });
             if (!response.ok) {
               const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
               throw new Error(

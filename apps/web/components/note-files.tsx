@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Download, ExternalLink, Mail, Paperclip, X } from 'lucide-react';
-import { api, date, save } from '@/lib/api';
+import { api, date, reachServer, save } from '@/lib/api';
 import { fileSize } from '@/lib/client-files';
 import {
   canExportFiles,
@@ -33,7 +33,7 @@ export async function uploadNoteFiles(noteId: string, files: File[]) {
         contentType,
         size: file.size,
       });
-      const put = await fetch(intent.uploadUrl, {
+      const put = await reachServer(intent.uploadUrl, {
         method: 'PUT',
         headers: { 'Content-Type': contentType },
         body: file,

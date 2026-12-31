@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Images, Pencil, Trash2 } from 'lucide-react';
-import { date, save } from '@/lib/api';
+import { date, reachServer, save } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { sourceLabel, type ClientFiles } from '@/lib/client-files';
 import {
@@ -24,7 +24,11 @@ export async function uploadItemImage(file: File) {
     contentType: file.type,
     size: file.size,
   });
-  const put = await fetch(intent.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+  const put = await reachServer(intent.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type },
+    body: file,
+  });
   if (!put.ok) throw new Error('The image could not be uploaded. Try again.');
   const sealed = await save<{ id: string }>(`item-images/${intent.id}/complete`, {});
   return sealed.id;

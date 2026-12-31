@@ -16,6 +16,7 @@ import {
 } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { readTeamReminder } from '@/lib/team-reminder';
+import { chosenTeam } from '@/lib/visit-edit';
 import {
   assigneeNames,
   mayCompleteTask,
@@ -85,7 +86,7 @@ export function TaskFormDialog({
         submitLabel={task ? 'Save task' : 'Save task'}
         onCancel={onClose}
         onSubmit={async (data) => {
-          const assignedUserIds = own ? [user.id] : data.getAll('assignedUserIds').map(String);
+          const team = own ? { assignedUserIds: [user.id] } : chosenTeam(data, users);
           const times = {
             allDay,
             date: value(data, 'date'),
@@ -100,7 +101,7 @@ export function TaskFormDialog({
                 title: value(data, 'title'),
                 instructions: value(data, 'instructions') || null,
                 ...(times.allDay ? { date: times.date } : { startAt: times.startAt, endAt: times.endAt }),
-                assignedUserIds,
+                ...team,
                 teamReminderMinutes: allDay ? null : reminder,
                 ...(data.get('emailTeam') ? { emailTeam: true } : {}),
               },
@@ -115,7 +116,7 @@ export function TaskFormDialog({
             instructions: value(data, 'instructions'),
             clientId: client?.id ?? value(data, 'clientId'),
             ...times,
-            assignedUserIds,
+            assignedUserIds: team.assignedUserIds ?? [],
             repeat,
             occurrences,
             emailTeam: !!data.get('emailTeam'),

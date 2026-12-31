@@ -23,7 +23,7 @@ import { upcoming } from '../scheduling/visit-schedule';
 import { publicCompanyContact } from '../operations/company-settings';
 import { clientInvoiceView } from '../operations/document-settings';
 
-import { hashPortalToken, rotatePortalLink } from './portal-links';
+import { hashPortalToken, rotatePortalLink, unknownPortalLink } from './portal-links';
 export { hashPortalToken };
 export const validPortalToken = (token: unknown): token is string =>
   typeof token === 'string' && token.length === 43 && /^[A-Za-z0-9_-]{43}$/.test(token);
@@ -137,7 +137,7 @@ export function assertActivePortalAccess(
           'This client hub link has expired or was replaced by a newer one. Enter your email address to get a new link.',
         signIn,
       });
-    throw new UnauthorizedException('Portal link is invalid or expired. Ask the company for a new link.');
+    throw new UnauthorizedException(unknownPortalLink);
   }
 }
 
@@ -405,7 +405,7 @@ export class PortalService {
   }
 
   async authenticate(token: unknown, tx: Prisma.TransactionClient = this.db) {
-    if (!validPortalToken(token)) throw new UnauthorizedException('A valid portal link is required');
+    if (!validPortalToken(token)) throw new UnauthorizedException(unknownPortalLink);
     const access = await tx.portalAccess.findUnique({
       where: { tokenHash: hashPortalToken(token) },
       include: { client: { select: { archived: true, companyId: true } }, company: { select: { clientHubKey: true } } },

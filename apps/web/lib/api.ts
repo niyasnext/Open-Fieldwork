@@ -18,21 +18,25 @@ export class ApiError extends Error {
 /** The request got no answer at all. */
 export class ConnectionError extends Error {
   constructor() {
-    super('No connection to the server. Check your internet connection and try again.');
+    super('The server could not be reached. Check your connection and try again.');
   }
 }
 /** Whether a request failed because of the connection or a server that is restarting, not because of what it asked. */
 export const outOfReach = (error: unknown) =>
   error instanceof ConnectionError || (error instanceof ApiError && [502, 503, 504].includes(error.status));
 
+const unreachable = () => {
+  throw new ConnectionError();
+};
+/** `fetch` that says in plain words when the server cannot be reached; browsers only give technical texts. */
+export const reachServer = (url: string, options?: RequestInit) => fetch(url, options).catch(unreachable);
+
 async function apiResponse<T>(path: string, options?: RequestInit): Promise<{ data: T; totalCount: number | null }> {
   const response = await fetch(`/api/v1/${path.replace(/^\//, '')}`, {
     credentials: 'include',
     ...options,
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-  }).catch(() => {
-    throw new ConnectionError();
-  });
+  }).catch(unreachable);
   const body = (await response.json().catch(() => null)) as {
     message?: string | string[];
     errors?: { fieldErrors?: Record<string, string[]>; formErrors?: string[] };
@@ -172,6 +176,34 @@ export function localInputToIso(value: string) {
     );
   return new Date(matches[0]).toISOString();
 }
+/** The first instant of a company day, as the API counts it. Daylight saving time can skip midnight or repeat it. */
+export function dayStartIso(day: string) {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: activeTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const dayAt = (instant: number) => {
+    const fields = Object.fromEntries(formatter.formatToParts(instant).map((part) => [part.type, part.value]));
+    return `${fields.year}-${fields.month}-${fields.day}`;
+  };
+  const utc = Date.parse(`${day}T00:00:00Z`);
+  if (Number.isNaN(utc)) throw new Error('Enter a valid date.');
+  let low = utc - 36 * 3600000,
+    high = utc + 36 * 3600000;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (dayAt(middle) < day) low = middle + 1;
+    else high = middle;
+  }
+  return new Date(low).toISOString();
+}
+/** The greeting for the time of day at the company. */
+export function greeting(now = new Date()) {
+  const hour = Number(companyDateTimeInput(now).slice(11, 13));
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+}
 export const money = (cents: number | undefined | null, currency = activeCurrency) =>
   !pricingVisible && (cents === undefined || cents === null || Number.isNaN(cents))
     ? '—'
@@ -179,16 +211,19 @@ export const money = (cents: number | undefined | null, currency = activeCurrenc
         (cents || 0) / 100,
       );
 // A full date (no options) follows the company's numeric format when it has one.
+const dateText = (value: string, timeZone: string, options?: Intl.DateTimeFormatOptions) =>
+  new Date(value).toLocaleDateString(activeLocale, {
+    ...(options ||
+      (activeNumericDates
+        ? { year: 'numeric', month: '2-digit', day: '2-digit' }
+        : { month: 'short', day: 'numeric', year: 'numeric' })),
+    timeZone,
+  });
 export const date = (value?: string | null, options?: Intl.DateTimeFormatOptions) =>
-  value
-    ? new Date(value).toLocaleDateString(activeLocale, {
-        ...(options ||
-          (activeNumericDates
-            ? { year: 'numeric', month: '2-digit', day: '2-digit' }
-            : { month: 'short', day: 'numeric', year: 'numeric' })),
-        timeZone: activeTimeZone,
-      })
-    : '—';
+  value ? dateText(value, activeTimeZone, options) : '—';
+/** A date without a time ("2026-10-15"): the same day in every time zone. */
+export const calendarDate = (day: string, options?: Intl.DateTimeFormatOptions) =>
+  dateText(`${day}T00:00:00Z`, 'UTC', options);
 /** A visit's clock time, "Anytime" for a date without a time, or "Unscheduled". */
 export const visitTime = (visit: { startAt?: string | null; anytime?: boolean }) =>
   !visit.startAt ? 'Unscheduled' : visit.anytime ? 'Anytime' : time(visit.startAt);

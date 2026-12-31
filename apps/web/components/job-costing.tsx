@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AlertTriangle, BellRing, Clock3 } from 'lucide-react';
-import { date, money, save, type Work } from '@/lib/api';
+import { calendarDate, money, save, type Work } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { costingSegments, headline, windowNote, type JobCosting } from '@/lib/job-costing';
 import { alertInputBps, alertPercent, type ProfitAlertSetting } from '@/lib/profit-alerts';
@@ -54,7 +54,7 @@ function JobCostingBody({
   const top = headline(costing);
   const range =
     costing.fromDate && costing.toDate
-      ? `${date(`${costing.fromDate}T12:00:00Z`, { month: 'short', day: 'numeric' })} – ${date(`${costing.toDate}T12:00:00Z`, { month: 'short', day: 'numeric' })}`
+      ? `${calendarDate(costing.fromDate, { month: 'short', day: 'numeric' })} – ${calendarDate(costing.toDate, { month: 'short', day: 'numeric' })}`
       : '';
   const rows: [string, number, string][] = [
     ['Total price', costing.revenueCents, 'before tax, after discounts'],

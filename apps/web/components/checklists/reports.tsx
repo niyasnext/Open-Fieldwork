@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Columns3, Mail } from 'lucide-react';
-import { companyDateKey, date, getTimeZone, localInputToIso, save, time, type User } from '@/lib/api';
+import { companyDateKey, date, dayStartIso, getTimeZone, save, time, type User } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { shiftDate } from '@/lib/time-presentation';
 import type { ChecklistInstance, ChecklistTemplate, ChecklistValue } from '@/lib/checklist-types';
@@ -129,8 +129,8 @@ export function ChecklistReports({ templates, user }: { templates: ChecklistTemp
             if (through < from) throw new Error('The end date must be on or after the start date.');
             const next = new URLSearchParams({
               templateId: value(data, 'templateId'),
-              from: localInputToIso(`${from}T00:00:00`),
-              to: localInputToIso(`${shiftDate(through, 1)}T00:00:00`),
+              from: dayStartIso(from),
+              to: dayStartIso(shiftDate(through, 1)),
             }).toString();
             if (next === query) await report.reload();
             else setQuery(next);

@@ -18,7 +18,7 @@ import {
   type Work,
 } from '@/lib/api';
 import { canNotifySchedule, scheduleChanged, scheduleKind, visitWhen, type ScheduleKind } from '@/lib/visit-schedule';
-import { rescheduleNotice } from '@/lib/visit-edit';
+import { chosenTeam, rescheduleNotice } from '@/lib/visit-edit';
 import { assessmentBadge } from '@/lib/request-status';
 import { TeamReminderField, VisitScheduleFields, readSchedule } from './visit-form';
 import { teamReminderBody, teamReminderSummary } from '@/lib/team-reminder';
@@ -250,7 +250,7 @@ export function AssessmentForm({
             : {
                 ...schedule,
                 instructions: instructions || null,
-                assignedUserIds: data.getAll('assignedUserIds').map(String),
+                ...chosenTeam(data, team),
                 ...(data.get('notifyTeam') === 'on' ? { notifyTeam: true } : {}),
                 ...teamReminderBody(data, assessment ? (assessment.teamReminderMinutes ?? null) : undefined),
                 ...(assessment?.status === 'CANCELLED' ? { status: 'SCHEDULED' } : {}),

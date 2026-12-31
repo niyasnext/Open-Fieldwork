@@ -27,6 +27,19 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   zone.
 - The client balance report no longer counts a deposit that is held for a draft invoice as paid, so it matches the
   balance on the client's page.
+- Saving a visit, an assessment or a task keeps its team when the list of team members could not be loaded. Changing a
+  repeating schedule or later visits waits for that list.
+- The schedule, checklist reports and invoices for a period also work on days that have no midnight, or two, because
+  of daylight saving time.
+- Due dates and other dates without a time show the right day in time zones far ahead of UTC.
+- The date in the header, the greeting and the sales pipeline's "today" follow the company's time zone instead of the
+  device's.
+- On a phone, the week view of the schedule opens with today in view, and the hours stay in view while you scroll
+  sideways.
+- A new client portal link opened in the same browser tab now opens at once, and nothing of the earlier link stays on
+  the screen.
+- An incomplete client portal link explains that the client should ask for a new one.
+- When the server cannot be reached, the app says so in plain words instead of "Failed to fetch".
 - The taxation report (cash) counts returned deposit credit in the period in which it was returned, and shows it with
   the refunds. The figures for a past period no longer change when credit is returned later.
 - The dashboard's monthly chart uses the months of the company's time zone.
