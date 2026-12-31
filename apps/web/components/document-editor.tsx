@@ -9,6 +9,7 @@ import {
   discountLine,
   discountLineHint,
   discountLineNote,
+  lineCents,
   quoteLinePayload,
   quoteLineState,
 } from '@/lib/quote-options';
@@ -21,7 +22,7 @@ import { TaxField, useTaxes } from './taxes';
 import { quoteDetailsPayload, quoteDetailsState } from '@/lib/quote-details';
 import { useResource } from '@/lib/hooks';
 import { QuoteDetailsFields } from './quote-details';
-import { Button, Field, Form, Modal, Select, value } from './ui';
+import { Button, Field, Form, Modal, NumberInput, Select, value } from './ui';
 import type { WorkKind } from './work';
 
 export function DocumentEditor({
@@ -137,25 +138,23 @@ export function DocumentEditor({
                   value={item.name}
                   onChange={(event) => update(index, { name: event.target.value })}
                 />
-                <input
+                <NumberInput
                   aria-label={`Line ${index + 1} quantity`}
-                  type="number"
                   required
-                  min="0.01"
-                  step="0.01"
+                  min="0.001"
+                  step="0.001"
                   value={item.quantity}
-                  onChange={(event) => update(index, { quantity: Number(event.target.value) })}
+                  onChange={(number) => update(index, { quantity: number })}
                 />
-                <input
+                <NumberInput
                   aria-label={`Line ${index + 1} unit price`}
-                  type="number"
                   required
                   step="0.01"
                   value={item.unitPriceCents / 100}
-                  onChange={(event) => update(index, { unitPriceCents: Math.round(Number(event.target.value) * 100) })}
+                  onChange={(number) => update(index, { unitPriceCents: Math.round(number * 100) })}
                 />
                 <strong className={quoteLineState(item) === 'excluded' ? 'excluded' : undefined}>
-                  {money(item.quantity * item.unitPriceCents)}
+                  {money(lineCents(item.quantity, item.unitPriceCents))}
                 </strong>
                 <button
                   type="button"
@@ -170,12 +169,11 @@ export function DocumentEditor({
               <div className="line-cost">
                 <label>
                   Unit cost{' '}
-                  <input
-                    type="number"
+                  <NumberInput
                     min="0"
                     step="0.01"
                     value={(item.unitCostCents || 0) / 100}
-                    onChange={(event) => update(index, { unitCostCents: Math.round(Number(event.target.value) * 100) })}
+                    onChange={(number) => update(index, { unitCostCents: Math.round(number * 100) })}
                   />
                 </label>
                 <small>Internal cost for job profitability</small>

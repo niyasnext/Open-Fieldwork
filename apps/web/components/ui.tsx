@@ -1,5 +1,15 @@
 'use client';
-import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react';
 import { AlertCircle, ArrowRight, Check, ChevronDown, Inbox, LoaderCircle, Search, X } from 'lucide-react';
 import { humanize } from '@/lib/api';
 
@@ -101,6 +111,34 @@ export function SearchField({
         </button>
       )}
     </div>
+  );
+}
+/**
+ * A number field whose value is kept in state. The text stays as typed ("-", "2.", "0.50"), every change reports its
+ * number (an empty field counts as 0), and leaving the field shows the kept number.
+ */
+export function NumberInput({
+  value: number,
+  onChange,
+  ...input
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange'> & {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      {...input}
+      type="number"
+      value={text !== null && Number(text) === number ? text : number}
+      onChange={(event) => {
+        setText(event.target.value);
+        onChange(Number(event.target.value));
+      }}
+      onBlur={(event) => {
+        if (event.target.value || !input.required) setText(null);
+      }}
+    />
   );
 }
 

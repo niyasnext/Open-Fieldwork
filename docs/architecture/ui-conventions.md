@@ -21,6 +21,7 @@ Use the shared controls in `apps/web/components/ui.tsx` before you write a new o
 | ------------------------------------------- | --------------------------------------------------------------------------------- |
 | `Button`, `Badge`, `SectionTitle`           | Actions, states and headings                                                      |
 | `Form`, `Field`, `Select`, `SearchField`    | Forms: labels, a disabled state while saving, and the error message               |
+| `NumberInput`                               | A number kept in state (price, quantity, rate): the text stays as typed           |
 | `Modal`                                     | Dialogs: keeps the focus inside, asks before changes are lost, closes with Escape |
 | `Loading`, `ErrorMessage`, `Empty`, `Toast` | Every list and page has a loading, an error (with "Try again") and an empty state |
 

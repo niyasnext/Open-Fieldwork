@@ -19,8 +19,21 @@ import {
   visitTimeRange,
 } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
-import { discountLine, discountLineNote } from '@/lib/quote-options';
-import { Badge, Button, Empty, ErrorMessage, Field, Form, Loading, Modal, SectionTitle, Select, value } from './ui';
+import { discountLine, discountLineNote, lineCents } from '@/lib/quote-options';
+import {
+  Badge,
+  Button,
+  Empty,
+  ErrorMessage,
+  Field,
+  Form,
+  Loading,
+  Modal,
+  NumberInput,
+  SectionTitle,
+  Select,
+  value,
+} from './ui';
 
 type BillingBasis = 'MANUAL' | 'PER_VISIT' | 'FIXED_PERIOD';
 type PricedVisit = Visit & {
@@ -501,24 +514,22 @@ function VisitPriceForm({
                 value={item.name}
                 onChange={(event) => update(index, { name: event.target.value })}
               />
-              <input
+              <NumberInput
                 aria-label={`Visit line ${index + 1} quantity`}
-                type="number"
                 min="0.001"
                 step="0.001"
                 required
                 value={item.quantity}
-                onChange={(event) => update(index, { quantity: Number(event.target.value) })}
+                onChange={(number) => update(index, { quantity: number })}
               />
-              <input
+              <NumberInput
                 aria-label={`Visit line ${index + 1} unit price`}
-                type="number"
                 step="0.01"
                 required
                 value={item.unitPriceCents / 100}
-                onChange={(event) => update(index, { unitPriceCents: Math.round(Number(event.target.value) * 100) })}
+                onChange={(number) => update(index, { unitPriceCents: Math.round(number * 100) })}
               />
-              <strong>{money(item.quantity * item.unitPriceCents)}</strong>
+              <strong>{money(lineCents(item.quantity, item.unitPriceCents))}</strong>
               <button
                 type="button"
                 className="icon-button"
@@ -532,13 +543,12 @@ function VisitPriceForm({
             <div className="line-cost">
               <label>
                 Unit cost
-                <input
+                <NumberInput
                   aria-label={`Visit line ${index + 1} unit cost`}
-                  type="number"
                   min="0"
                   step="0.01"
                   value={(item.unitCostCents || 0) / 100}
-                  onChange={(event) => update(index, { unitCostCents: Math.round(Number(event.target.value) * 100) })}
+                  onChange={(number) => update(index, { unitCostCents: Math.round(number * 100) })}
                 />
               </label>
               {discountLine(item) ? (
