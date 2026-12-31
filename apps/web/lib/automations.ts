@@ -73,6 +73,9 @@ export const statusLabel = (value: string) => statusNames[value] ?? value;
 const outcomes: Record<string, string> = { DONE: 'Done', SKIPPED: 'Skipped', FAILED: 'Failed' };
 const details: Record<string, string> = {
   CONDITIONS_NOT_MET: 'Conditions not met',
+  FOLLOW_UP_CLOSED: 'Collection follow-up is closed',
+  INVOICE_NOT_OPEN: 'The invoice is not open',
+  REMINDERS_TURNED_OFF: 'The client turned invoice reminders off',
   ALREADY_TAGGED: 'Client already tagged',
   TAG_ARCHIVED: 'The tag is archived',
   NOT_ARCHIVABLE: 'The quote could no longer be archived',

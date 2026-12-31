@@ -406,6 +406,137 @@ test('custom automations', async (t) => {
     },
   );
 
+  await t.test('a due-date email goes only for open invoices and to clients who accept invoice reminders', async () => {
+    const rule = await ok('POST', '/automations', {
+      title: 'Due today',
+      entity: 'INVOICE',
+      event: 'DUE',
+      timing: 'MORNING',
+      conditions: [],
+      action: { type: 'NOTIFY', subject: 'Your invoice is due today', message: 'Please pay when you can.' },
+    });
+    const dueOn = (offset, owner) =>
+      issued(
+        'Due service',
+        [{ name: 'Mowing', quantity: 1, unitPriceCents: 5000 }],
+        { dueAt: at(offset, '10:00').toISOString() },
+        owner,
+      );
+    const pay = (invoice) =>
+      ok('POST', `/invoices/${invoice.id}/payments`, {
+        amountCents: invoice.totalCents,
+        method: 'CASH',
+        idempotencyKey: key(),
+      });
+    const quiet = await ok('POST', '/clients', {
+      name: `Quiet client ${suffix}`,
+      email: `au-quiet-${suffix}@example.invalid`,
+      invoiceRemindersEnabled: false,
+    });
+    const [open, paid, optedOut, paidLater, optedOutLater] = [
+      await dueOn(4),
+      await dueOn(4),
+      await dueOn(4, quiet),
+      await dueOn(4),
+      await dueOn(4, other),
+    ];
+    await pay(paid);
+    await automations.sweepOnce(at(4, '08:05'));
+    const runs = await runsOf(rule);
+    const run = (invoice) => runs.find((row) => row.entityId === invoice.id);
+    assert.deepEqual(
+      [open, paid, optedOut, paidLater, optedOutLater].map((invoice) => [run(invoice).outcome, run(invoice).detail]),
+      [
+        ['DONE', null],
+        ['SKIPPED', 'INVOICE_NOT_OPEN'],
+        ['SKIPPED', 'REMINDERS_TURNED_OFF'],
+        ['DONE', null],
+        ['DONE', null],
+      ],
+    );
+    // Checked again when sending.
+    await pay(paidLater);
+    await ok('PATCH', `/clients/${other.id}`, { invoiceRemindersEnabled: false });
+    const before = delivered.length;
+    for (const invoice of [open, paidLater, optedOutLater])
+      assert.equal(await worker.runOnce(at(4, '08:06'), run(invoice).outboxEventId), true);
+    const outcome = async (invoice) => {
+      const event = await db.outboxEvent.findUniqueOrThrow({ where: { id: run(invoice).outboxEventId } });
+      return [event.status, event.lastError];
+    };
+    assert.deepEqual(
+      [await outcome(open), await outcome(paidLater), await outcome(optedOutLater)],
+      [
+        ['DELIVERED_LOCAL', null],
+        ['CANCELED', 'INVOICE_NOT_OPEN'],
+        ['CANCELED', 'REMINDERS_TURNED_OFF'],
+      ],
+    );
+    assert.deepEqual(
+      delivered.slice(before).map((message) => message.to),
+      [[client.email]],
+    );
+    await ok('POST', `/automations/${rule.id}/deactivate`);
+  });
+
+  await t.test('an invoice settled by a deposit is followed up once, whatever changes on it later', async () => {
+    const rule = await ok('POST', '/automations', {
+      title: 'Thank you',
+      entity: 'INVOICE',
+      event: 'PAID',
+      timing: 'DAYS_AFTER',
+      days: 1,
+      conditions: [],
+      action: { type: 'NOTIFY', subject: 'Thank you', message: 'Thank you for your business.' },
+    });
+    const owner = await ok('POST', '/clients', {
+      name: `Deposit client ${suffix}`,
+      email: `au-deposit-${suffix}@example.invalid`,
+    });
+    const deposit = await ok('POST', `/clients/${owner.id}/deposits`, {
+      amountCents: 5000,
+      method: 'CASH',
+      idempotencyKey: key(),
+    });
+    const invoice = await issued('Settled', [{ name: 'Mowing', quantity: 1, unitPriceCents: 5000 }], {}, owner);
+    if ((await db.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status !== 'PAID')
+      await ok('POST', `/invoices/${invoice.id}/deposits`, {
+        depositId: deposit.id,
+        amountCents: 5000,
+        idempotencyKey: key(),
+      });
+    const settled = await db.invoice.findUniqueOrThrow({
+      where: { id: invoice.id },
+      include: { depositApplications: true, payments: true },
+    });
+    assert.deepEqual([settled.status, settled.payments.length], ['PAID', 0]);
+    await automations.sweepOnce(at(1, '08:05'));
+    const runs = async () => (await runsOf(rule)).filter((row) => row.entityId === invoice.id);
+    assert.deepEqual(
+      (await runs()).map((row) => [row.outcome, row.eventAt.getTime()]),
+      [['DONE', settled.depositApplications[0].appliedAt.getTime()]],
+    );
+    // A later change of the invoice is not a new payment.
+    await db.invoice.update({ where: { id: invoice.id }, data: { updatedAt: at(3, '12:00') } });
+    await automations.sweepOnce(at(5, '08:05'));
+    assert.equal((await runs()).length, 1);
+    // A run that an earlier version kept at the invoice's last change counts as well.
+    await db.automationRun.deleteMany({ where: { ruleId: rule.id, entityId: invoice.id } });
+    await db.automationRun.create({
+      data: {
+        companyId: company.id,
+        ruleId: rule.id,
+        entityId: invoice.id,
+        eventAt: new Date(settled.depositApplications[0].appliedAt.getTime() + 60_000),
+        triggerAt: at(1, '08:00'),
+        outcome: 'DONE',
+      },
+    });
+    await automations.sweepOnce(at(5, '09:05'));
+    assert.equal((await runs()).length, 1);
+    await ok('POST', `/automations/${rule.id}/deactivate`);
+  });
+
   await t.test('deactivating stops a rule; reactivating and editing start it again from that moment', async () => {
     await ok('POST', `/automations/${archiveRule.id}/deactivate`);
     assert.equal((await api('POST', `/automations/${archiveRule.id}/deactivate`)).status, 409);

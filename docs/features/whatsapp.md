@@ -36,8 +36,8 @@ A user with "View client name and address only" is refused (403 "View full clien
 
 The client's phone, read as follows:
 
-- `+…` or `00…` is already international.
-- A local number is read with the company's country: a trunk `0` is dropped, and a North American number may already start with its `1`.
+- `+…` or `00…` is already international. A `(0)` in it, as in `+44 (0)20 …`, is dropped.
+- A local number is read with the company's country: a trunk `0` is dropped, and a North American number may already start with its `1`. A longer number that starts with the country code, such as `91 90000 00001` in India, is refused with the advice to store it with its `+`, so the code is never added twice.
 - The countries with a known calling code are listed in `callingCodes` (`apps/api/src/communications/whatsapp-policy.ts`). A company in a country not listed keeps numbers with their `+` code.
 - The result must be 8 to 15 digits, not starting with 0.
 

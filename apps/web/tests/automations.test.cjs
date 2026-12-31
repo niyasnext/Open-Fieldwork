@@ -43,8 +43,9 @@ test('Conditions, actions, runs and results read in plain words', () => {
       auto.runLabel({ outcome: 'SKIPPED', detail: 'CONDITIONS_NOT_MET' }),
       auto.runLabel({ outcome: 'DONE', detail: null }),
       auto.runLabel({ outcome: 'FAILED', detail: 'TAG_ARCHIVED' }),
+      auto.runLabel({ outcome: 'SKIPPED', detail: 'INVOICE_NOT_OPEN' }),
     ],
-    ['Skipped · Conditions not met', 'Done', 'Failed · The tag is archived'],
+    ['Skipped · Conditions not met', 'Done', 'Failed · The tag is archived', 'Skipped · The invoice is not open'],
   );
 });
 

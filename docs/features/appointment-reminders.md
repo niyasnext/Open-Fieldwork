@@ -20,7 +20,7 @@ Defaults are disabled: slot 1 is the day before at the appointment time, slot 2 
 
 ## Automatic reminders
 
-The outbox worker calls `dispatchOnce`, which looks at SCHEDULED visits and assessments starting within the next 15 days.
+The outbox worker calls `dispatchOnce`, which looks at every SCHEDULED visit and assessment that starts soon enough for an enabled reminder (at most 15 days ahead). Each appointment is handled in its own transaction: when one fails, it is logged and tried again at the next check, and the others are still reminded.
 
 - **Due time:** for each enabled slot, `daysBefore` local days before the start, at the start's clock time or at `HH:mm`, resolved in the company time zone (DST-safe). A due time not before the start never applies.
 - **When due:** a due slot that has no reminder for this start becomes an `AppointmentReminder`. It has recipients, rendered subject and body, the settings version, and an `appointment.reminder` outbox event.

@@ -532,4 +532,71 @@ test('appointment reminders', async (t) => {
       assert.match(row.body, /it is now Wednesday, May 5, 2055 at 10:30 AM at 12 Garden Road, Chennai./);
     },
   );
+
+  await t.test('one appointment that cannot be reminded does not hold up the others', async () => {
+    const [broken, fine] = [await visit('2055-07-20T04:30:00.000Z'), await visit('2055-07-20T05:30:00.000Z')];
+    // The first one fails when its reminder is stored.
+    const failing = new Proxy(db, {
+      get: (target, name) =>
+        name === 'serial'
+          ? (run) =>
+              target.serial((tx) =>
+                run(
+                  new Proxy(tx, {
+                    get: (inner, key) =>
+                      key === 'appointmentReminder'
+                        ? {
+                            create: (args) => {
+                              if (args.data.visitId === broken.id) throw new Error('cannot be stored');
+                              return inner.appointmentReminder.create(args);
+                            },
+                          }
+                        : inner[key],
+                  }),
+                ),
+              )
+          : typeof target[name] === 'function'
+            ? target[name].bind(target)
+            : target[name],
+    });
+    const { AppointmentRemindersService } = require('../../apps/api/dist/reminders/appointment-reminders.service.js');
+    const now = at('2055-07-19T05:31:00.000Z');
+    assert.equal(await new AppointmentRemindersService(failing).dispatchOnce(now, company.id), 1);
+    assert.deepEqual([(await rows(broken.id)).length, (await rows(fine.id)).length], [0, 1]);
+    assert.equal(await reminders.dispatchOnce(now, company.id), 1, 'it is tried again at the next check');
+  });
+
+  await t.test('every due visit is reminded, also behind more than 200 that have their reminder', async () => {
+    const start = at('2055-08-20T04:30:00.000Z').getTime();
+    // Reminded one day before; these start first and already have their reminder for this start.
+    const early = Array.from({ length: 205 }, (_, index) => ({
+      id: `early-${suffix}-${index}`,
+      companyId: company.id,
+      jobId: job.id,
+      startAt: new Date(start + index * 1000),
+      endAt: new Date(start + hour),
+    }));
+    await db.visit.createMany({ data: early });
+    const last = await visit('2055-08-20T05:30:00.000Z');
+    await db.appointmentReminder.createMany({
+      data: early.map((row) => ({
+        companyId: company.id,
+        kind: 'VISIT',
+        visitId: row.id,
+        slot: 1,
+        manual: false,
+        dueAt: new Date(row.startAt.getTime() - 24 * hour),
+        configVersion: 1,
+        appointmentStartAt: row.startAt,
+        timeZone: 'Asia/Kolkata',
+        state: 'SKIPPED',
+        reason: 'NO_ELIGIBLE_RECIPIENTS',
+        recipients: [],
+        subject: 'Reminder',
+        body: 'Reminder',
+      })),
+    });
+    assert.equal(await reminders.dispatchOnce(at('2055-08-19T05:31:00.000Z'), company.id), 1);
+    assert.equal((await rows(last.id)).length, 1);
+  });
 });

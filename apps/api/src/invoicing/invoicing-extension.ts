@@ -6,7 +6,7 @@ import { createInvoicingReminders } from './invoicing-hooks';
 import { generateInvoicingWindows, openEndedThrough, type Custom } from './invoicing-policy';
 
 const SWEEP_INTERVAL_MS = 60 * 60_000;
-const PLANS_PER_PASS = 500;
+const PLANS_PER_READ = 500;
 
 /**
  * Plans with no end date: a calendar plan with no end date keeps a year of staff reminders ahead. Every hour each
@@ -42,27 +42,32 @@ export class InvoicingExtensionService implements OnModuleInit, OnModuleDestroy 
   /** One pass, or one company's plans when `companyId` is given (tests and operators). Returns how many reminders it added. */
   async extendOnce(now = new Date(), companyId?: string) {
     this.lastSweep = Date.now();
-    const plans = await this.db.jobInvoicingPlan.findMany({
-      where: {
-        mode: { in: ['MONTH_END', 'CUSTOM'] },
-        endDate: null,
-        startDate: { not: null },
-        job: { status: 'ACTIVE' },
-        ...(companyId ? { companyId } : {}),
-      },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-      take: PLANS_PER_PASS,
-    });
-    let added = 0;
-    for (const { id } of plans) {
-      try {
-        added += await this.db.serial((tx) => extendPlan(tx, id, now));
-      } catch (error) {
-        this.logger.warn(`Invoicing plan ${id} was not extended: ${(error as Error).message.slice(0, 200)}`);
+    let added = 0,
+      after = '';
+    for (;;) {
+      const plans = await this.db.jobInvoicingPlan.findMany({
+        where: {
+          id: { gt: after },
+          mode: { in: ['MONTH_END', 'CUSTOM'] },
+          endDate: null,
+          startDate: { not: null },
+          job: { status: 'ACTIVE' },
+          ...(companyId ? { companyId } : {}),
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: PLANS_PER_READ,
+      });
+      for (const { id } of plans) {
+        try {
+          added += await this.db.serial((tx) => extendPlan(tx, id, now));
+        } catch (error) {
+          this.logger.warn(`Invoicing plan ${id} was not extended: ${(error as Error).message.slice(0, 200)}`);
+        }
       }
+      if (plans.length < PLANS_PER_READ) return added;
+      after = plans[plans.length - 1]!.id;
     }
-    return added;
   }
 }
 
