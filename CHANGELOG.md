@@ -21,6 +21,13 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   out.
 - When the mail server refuses one address of an email, the others receive it once instead of up to five times. The
   client's Communication tab names the refused address.
+- Dialogs ask "Discard changes?" before they close over something you typed, whether you press Escape, click beside
+  the dialog, or choose Cancel or the cross. Selecting text with the mouse and letting go outside a dialog no longer
+  closes it.
+- When your session ends while you work, you can sign in again right there, and what you typed is kept. Changes saved
+  offline are sent right after.
+- Saving something on a client page no longer makes the page go blank for a moment, jump to the top and lose a note
+  you were writing. The overview and the reports page stay in place too.
 - The email of an invoice that was voided or written off, or of a quote that was archived, is no longer sent if it was
   still waiting. Retrying such an email says why it is not sent.
 - Payment receipts and quote approval emails show the date in the company's time zone, and the payment method in words

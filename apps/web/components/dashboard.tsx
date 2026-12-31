@@ -43,7 +43,7 @@ type DashboardData = {
 
 export function Dashboard({ refresh, user }: PageProps) {
   const resource = useResource<DashboardData>('dashboard', refresh);
-  if (resource.loading) return <Loading />;
+  if (resource.loading && !resource.data) return <Loading />;
   if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
   if (!resource.data) return <Empty />;
   const { stats, upcomingVisits, recentActivity, revenueByMonth } = resource.data;

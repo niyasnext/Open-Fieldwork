@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { CloudOff, LogIn, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
-import { date, time } from '@/lib/api';
+import { askToSignIn, date, time } from '@/lib/api';
 import { itemStatus, offlineLabel, queueCounts, storageKey, type SyncItem } from '@/lib/sync-queue';
 import { syncStore, type SyncStore } from '@/lib/sync-store';
 import { Button, Modal } from './ui';
@@ -13,7 +13,6 @@ type SyncContextValue = {
   offlineSince: number | null;
   /** Their session has ended: what waits is sent once they sign in again. */
   signedOut: boolean;
-  signIn: () => void;
   /** Sends a change now, or keeps it on this device when there is no connection (or earlier changes still wait). */
   submit: SyncStore['submit'];
   retry: (id: string) => void;
@@ -46,12 +45,10 @@ export const discardUnsynced = (userId: string) => syncStore(userId).clear();
 export function SyncProvider({
   userId,
   onSynced,
-  onSignIn,
   children,
 }: {
   userId: string;
   onSynced: (message: string) => void;
-  onSignIn: () => void;
   children: React.ReactNode;
 }) {
   const store = syncStore(userId);
@@ -121,14 +118,13 @@ export function SyncProvider({
       online,
       offlineSince,
       signedOut,
-      signIn: onSignIn,
       submit: store.submit,
       retry: store.retry,
       discard: store.discard,
       syncNow: () => void store.sync(),
       resolve: (id: string) => refs[id] ?? id,
     }),
-    [queue, refs, online, offlineSince, signedOut, onSignIn, store],
+    [queue, refs, online, offlineSince, signedOut, store],
   );
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }
@@ -146,10 +142,10 @@ export function ConnectionLabel() {
 
 /**
  * A banner while offline (how long, and what waits), while syncing, or when changes could not sync. When the session has
- * ended it leads to the sign-in page instead of the queue.
+ * ended it asks to sign in again instead of opening the queue.
  */
 export function SyncBanner() {
-  const { queue, online, offlineSince, signedOut, signIn } = useSync();
+  const { queue, online, offlineSince, signedOut } = useSync();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -162,7 +158,7 @@ export function SyncBanner() {
   const changes = (count: number) => `${count} ${count === 1 ? 'change' : 'changes'}`;
   if (online && signedOut && waiting)
     return (
-      <button type="button" className="sync-banner offline" onClick={signIn} aria-live="polite">
+      <button type="button" className="sync-banner offline" onClick={askToSignIn} aria-live="polite">
         <LogIn size={14} />
         <span>Your session has ended. Sign in to sync {changes(waiting)} kept on this device.</span>
         <span className="sync-banner-action">Sign in</span>

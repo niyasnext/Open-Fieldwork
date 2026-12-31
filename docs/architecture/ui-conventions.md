@@ -21,7 +21,7 @@ Use the shared controls in `apps/web/components/ui.tsx` before you write a new o
 | ------------------------------------------- | --------------------------------------------------------------------------------- |
 | `Button`, `Badge`, `SectionTitle`           | Actions, states and headings                                                      |
 | `Form`, `Field`, `Select`, `SearchField`    | Forms: labels, a disabled state while saving, and the error message               |
-| `Modal`                                     | Dialogs: traps the focus, closes with Escape, and gives the focus back            |
+| `Modal`                                     | Dialogs: keeps the focus inside, asks before changes are lost, closes with Escape |
 | `Loading`, `ErrorMessage`, `Empty`, `Toast` | Every list and page has a loading, an error (with "Try again") and an empty state |
 
 Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dates and times with the helpers in
@@ -32,6 +32,12 @@ Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dat
 - **Show only what works.** No button for something that is not implemented, and no made-up figures.
 - **Hide what the user may not do**, with `can(user, …)` from `lib/permissions.ts`. The API checks again.
 - **Keep what people typed** when saving fails, and say what went wrong in plain words.
+  - A dialog with a `Form` asks "Discard changes?" before it closes over something typed. A dialog that holds its text
+    itself passes `changed` to `Modal` and uses `CancelButton`.
+  - A page keeps showing its data while it loads again: write `resource.loading && !resource.data`, because a page that
+    goes blank for a moment loses what was typed on it.
+  - When a session has ended, the workspace asks the person to sign in again over the page
+    (`components/session-ended.tsx`).
 - **Name the record and the effect** before something is deleted or cannot be undone.
 - **Say what happened, not what was asked for.** "Queued" is not "sent", and "recorded" is not "paid".
 - **Numbers come from the API.** The browser does not calculate totals; a preview is labeled as such.

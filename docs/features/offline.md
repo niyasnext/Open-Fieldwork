@@ -90,7 +90,7 @@ The page has one store per person, shared by all screens and kept while the pers
   - Session ended (401), or someone else signed in: all changes stay pending, in order. The banner asks to sign in; they sync after the person signs in again.
   - Refused (any other error): it is marked failed with the server's message, and changes that depend on it fail with it ("Waits for a change that could not sync.").
 - **Display:**
-  - The banner shows "Offline for N min · M changes waiting to sync", "Syncing M changes…" or "M changes could not sync". The header reads "Offline". When the session has ended it reads "Your session has ended. Sign in to sync M changes kept on this device." and opens the sign-in page.
+  - The banner shows "Offline for N min · M changes waiting to sync", "Syncing M changes…" or "M changes could not sync". The header reads "Offline". When the session has ended it reads "Your session has ended. Sign in to sync M changes kept on this device." and opens the dialog for signing in again, over the page; the changes sync right after.
   - The banner opens the **Sync queue**: each change with "Waiting to sync until online", "Syncing…" or "Could not sync: <reason>", plus Try again (failed) and Discard (with a confirmation).
 - **Where waiting changes show:**
   - **Timers:** the timer card applies the person's unsynced starts, switches and stops to the server's timer. A timer started offline runs from its tap time, marked "Waiting to sync".

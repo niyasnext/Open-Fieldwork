@@ -36,7 +36,7 @@ import { SentEmailDialog } from './sent-email';
 import { EmailAttachmentsPicker, noAttachments, type AttachmentChoice } from './email-attachments';
 import { EmailRecipientsPicker } from './email-recipients';
 import type { RecipientResult } from '@/lib/email-recipients';
-import { Button, Empty, ErrorMessage, Field, Loading, Modal, SectionTitle, Select } from './ui';
+import { Button, CancelButton, Empty, ErrorMessage, Field, Loading, Modal, SectionTitle, Select } from './ui';
 import { mailNotDelivered, mailQueued } from '@/lib/mail-delivery';
 
 /**
@@ -174,6 +174,7 @@ function SendFollowUpDialog({
       onClose={() => {
         if (!busy) onClose();
       }}
+      changed={!!changedMessage(message.filled, message.edited)}
       wide
     >
       <p className="confirm-copy">{`The email is ${mailQueued()}.${mailNotDelivered('client')}`}</p>
@@ -211,9 +212,7 @@ function SendFollowUpDialog({
       <SendCopyCheckbox checked={copy} onChange={setCopy} disabled={busy} />
       {error && <ErrorMessage message={error} />}
       <div className="form-footer">
-        <Button variant="secondary" disabled={busy} onClick={onClose}>
-          Cancel
-        </Button>
+        <CancelButton disabled={busy} onCancel={onClose} />
         <Button busy={busy} disabled={!ready} onClick={() => void send()}>
           <Send size={15} />
           Send follow-up

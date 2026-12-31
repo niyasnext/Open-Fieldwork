@@ -77,6 +77,7 @@ import { isMfaChallenge } from '@/lib/mfa';
 import { canUsePipeline } from '@/lib/pipeline';
 import { ResponsiveSidebar } from './responsive-sidebar';
 import { MentionsBell } from './mentions-bell';
+import { SessionEnded } from './session-ended';
 import { setMailDelivery } from '@/lib/mail-delivery';
 import { pageTitle } from '@/lib/page-title';
 
@@ -188,7 +189,6 @@ export function Workspace() {
     } catch {}
   }, []);
   const closeDrawer = useCallback(() => setDrawer(false), []);
-  const askToSignIn = useCallback(() => setUser(null), []);
   const loadUser = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -297,7 +297,7 @@ export function Workspace() {
     router.push('/');
   }
   return (
-    <SyncProvider userId={user.id} onSynced={notify} onSignIn={askToSignIn}>
+    <SyncProvider userId={user.id} onSynced={notify}>
       <div className="app-shell">
         <a className="skip-link" href="#main-content">
           Skip to content
@@ -475,6 +475,7 @@ export function Workspace() {
           </footer>
         </div>
         {toast && <Toast message={toast} onClose={closeToast} />}
+        <SessionEnded user={user} onSignedIn={() => notify('You are signed in again.')} />
         {signingOut && (
           <Modal
             title="Sign out?"

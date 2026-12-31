@@ -25,7 +25,7 @@ import {
   toggleDeliveryGroup,
 } from '@/lib/delivery-presentation';
 import { countLabel } from '@/lib/batch-invoicing-presentation';
-import { Button, Empty, ErrorMessage, Field, Loading, Modal, SearchField, Select } from '../ui';
+import { Button, CancelButton, Empty, ErrorMessage, Field, Loading, Modal, SearchField, Select } from '../ui';
 import { PdfFileDownload } from '../pdf-download';
 import { useRequestKey } from '../time-tracking/timer-state';
 import type { ReplyChoice } from '@/lib/email-reply-to';
@@ -300,6 +300,7 @@ function DeliveryReview({
   onAttachPdfChange,
   attachments,
   blocked = false,
+  changed,
   onClose,
   onDone,
 }: {
@@ -309,6 +310,7 @@ function DeliveryReview({
   onAttachPdfChange?: (value: boolean) => void;
   attachments?: ReactNode;
   blocked?: boolean;
+  changed?: boolean;
   onClose: () => void;
   onDone: (result: DeliveryResult) => void;
 }) {
@@ -365,6 +367,7 @@ function DeliveryReview({
       onClose={() => {
         if (!saving) onClose();
       }}
+      changed={changed}
       wide
     >
       {loading && !preview ? (
@@ -503,9 +506,7 @@ function DeliveryReview({
             Back to selection
           </Button>
         )}
-        <Button type="button" variant="secondary" disabled={saving} onClick={onClose}>
-          Cancel
-        </Button>
+        <CancelButton disabled={saving} onCancel={onClose} />
         <Button
           type="button"
           variant="secondary"
@@ -581,6 +582,7 @@ export function InvoiceEmailDialog({
         </>
       }
       blocked={!ready || !messageReady || !!recipients.problem}
+      changed={!!changed}
       onClose={onClose}
       onDone={(value) => {
         setResult(value);

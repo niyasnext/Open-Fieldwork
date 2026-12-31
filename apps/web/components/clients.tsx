@@ -622,9 +622,9 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
     communicationsAllowed ? `clients/${id}/communications` : null,
     refresh,
   );
-  // notify() reloads the profile, which unmounts its dialogs; announce a created invoice only once its result is dismissed.
+  // A created invoice is announced once its result is dismissed, not behind the dialog that shows it.
   const invoiced = useRef(false);
-  if (resource.loading) return <Loading />;
+  if (resource.loading && resource.data?.id !== id) return <Loading />;
   if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
   if (!resource.data) return <Empty />;
   const client = resource.data;

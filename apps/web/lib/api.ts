@@ -37,6 +37,11 @@ async function apiResponse<T>(path: string, options?: RequestInit): Promise<{ da
     message?: string | string[];
     errors?: { fieldErrors?: Record<string, string[]>; formErrors?: string[] };
   } | null;
+  if (response.status === 401 && sessionListener && !sessionPaths.test(path)) {
+    const saving = !!options?.method && options.method !== 'GET';
+    sessionListener(saving);
+    throw new ApiError(`Your session has ended. Sign in again${saving ? ', then save once more' : ''}.`, 401, body);
+  }
   if (!response.ok) {
     const message = Array.isArray(body?.message) ? body.message.join('. ') : body?.message;
     const fields = body?.errors?.fieldErrors;
@@ -69,6 +74,23 @@ export async function apiCollection<T>(path: string): Promise<{ items: T[]; tota
 export function save<T>(path: string, data?: unknown, method = 'POST'): Promise<T> {
   return api<T>(path, { method, body: data === undefined ? undefined : JSON.stringify(data) });
 }
+
+type SessionListener = (saving: boolean) => void;
+let sessionListener: SessionListener | null = null;
+/** Requests that are refused for a wrong password, or that start or end a session themselves. */
+const sessionPaths = /^\/?auth\/(login|logout|me)\b/;
+/**
+ * Tells the listener when a request is refused because the session has ended, and whether it was to save something.
+ * Only the signed-in workspace listens: elsewhere, a refusal has other reasons. Returns how to stop listening.
+ */
+export function onSessionEnded(listener: SessionListener) {
+  sessionListener = listener;
+  return () => {
+    if (sessionListener === listener) sessionListener = null;
+  };
+}
+/** Opens the same question for somebody who chooses to sign in again. */
+export const askToSignIn = () => sessionListener?.(true);
 
 import type { Permissions } from './permissions';
 let activeCurrency = 'USD';
