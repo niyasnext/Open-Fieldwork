@@ -39,6 +39,17 @@ maps and storage options, is in the [configuration reference](configuration.md).
 
 ## 2. Get the images and start
 
+First keep the ports of PostgreSQL, storage and Mailpit free. Linux gives free ports from 32768 on to any program that
+asks for one, and these are among them. A container whose port is taken does not start, for example after a restart of
+the server. Reserve the ports once:
+
+```bash
+echo 'net.ipv4.ip_local_reserved_ports=51025,55432,58025,59000' | sudo tee /etc/sysctl.d/60-open-fieldwork.conf
+sudo sysctl -p /etc/sysctl.d/60-open-fieldwork.conf
+```
+
+If your server reserves other ports already (`sysctl net.ipv4.ip_local_reserved_ports`), add them to the list.
+
 There are three images: `open-fieldwork-api`, `open-fieldwork-web` and `open-fieldwork-tools` (migrations and the first
 administrator). Choose one of two ways to get them.
 

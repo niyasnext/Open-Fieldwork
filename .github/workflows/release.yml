@@ -62,6 +62,9 @@ jobs:
           persist-credentials: false
       - name: Name the images
         run: node scripts/image-names.mjs "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY_OWNER" "$ARCH" >> "$GITHUB_ENV"
+      - name: Keep the ports of the containers free
+        # Linux gives free ports from 32768 on to any program that asks for one, and these are among them.
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=51025,55432,58025,59000
       - name: Write .env with generated passwords
         run: node scripts/setup-env.mjs
       - name: Build and start
