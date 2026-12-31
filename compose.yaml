@@ -14,7 +14,8 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U open_fieldwork -d open_fieldwork']
+      # Over TCP: on its first start the image runs a set-up server that only listens on the socket, and then restarts it.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U open_fieldwork -d open_fieldwork']
       interval: 5s
       timeout: 5s
       retries: 20
