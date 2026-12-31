@@ -22,8 +22,8 @@ Open Fieldwork runs the working day of a company that sends people to customers:
 plumbing, heating and cooling, property maintenance and similar trades. The office plans the work, the crew does it from
 a phone, the client approves and follows it online, and the invoice is made from what was actually done.
 
-**Status: active and young.** Version 0.1 is the first public release. Read the [current limits](#current-limits) before
-you rely on it.
+**Status: active and young.** The first public version came out in December 2026, and the [changelog](CHANGELOG.md) says
+what each version adds. Read the [current limits](#current-limits) before you rely on it.
 
 [Quick start](#quick-start) · [Features](#features) · [Self-hosting](#self-hosting) · [Documentation](docs/README.md) ·
 [Roadmap](ROADMAP.md) · [Contributing](#contributing)
@@ -99,7 +99,8 @@ same `pnpm quickstart` in its terminal. For the steps one by one, see
 ## Self-hosting
 
 Open Fieldwork runs on one Linux server with Docker Compose. This builds the images and starts the app, its database and
-its file storage. Releases after 0.1.0 also have [ready-made images](docs/getting-started/self-hosting.md#2-get-the-images-and-start):
+its file storage. You can also use the [ready-made images](docs/getting-started/self-hosting.md#2-get-the-images-and-start)
+of a release instead of building them:
 
 ```bash
 node scripts/setup-env.mjs   # writes .env with generated passwords; then edit it for your domain

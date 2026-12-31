@@ -94,7 +94,7 @@ The SQL rules are in migration 051.
   - **Estimate wording:** quote PDFs read "Estimate #0018" and "Estimate total" (and the PDF title). The client hub uses "Estimate", "Estimates" and "Approve estimate" throughout. The quote email ("Estimate #18 from …", "An estimate from … is ready"), the approval confirmation, automation messages and statement deposit lines use it too. Staff screens keep "Quote".
   - **Deposit language:** printed under a quote's required deposit, shown in the client hub, and added to the quote email after the required deposit.
   - **Signature lines:** a "Client signature" block with Signature and Date lines, on quote PDFs whose view asks for it and on job PDFs when the company asks and no signature was captured.
-  - **Invoice client view:** the PDF drops the hidden columns. The client hub withholds hidden quantities, unit prices and line totals from the client's data (`clientView` travels with the invoice, as for quotes).
+  - **Invoice client view:** the PDF drops the hidden columns. A progress invoice keeps its "Item total" and "Due this invoice" columns, because they explain the amount to pay. The client hub withholds hidden quantities, unit prices and line totals from the client's data (`clientView` travels with the invoice, as for quotes).
   - **Late stamp:** "PAST DUE" across the first page of an issued or partly paid invoice whose due day (company time zone) has passed with a balance.
   - **Account balance:** the client's open invoice balances less unapplied credit, under the balance due.
   - **Paid date:** "Paid on <date>" for paid invoices, from the latest payment.
