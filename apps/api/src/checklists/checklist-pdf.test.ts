@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deflateSync } from 'node:zlib';
-import { ChecklistPdfModel, checklistImageSize, renderChecklistPdf } from './checklist-pdf';
+import PDFDocument from 'pdfkit';
+import { ChecklistPdfModel, checklistImageSize, formatChecklistDate, renderChecklistPdf } from './checklist-pdf';
+import { checklistRenderContextSchema } from './checklist-render-context';
 import { progressFor } from './checklist-policy';
 
 function crc32(bytes: Buffer) {
@@ -193,4 +195,202 @@ test('aggregate decoded pixels count repeated rendered images, not only unique s
     /aggregate pixel/,
   );
   assert.equal(loads, 1);
+});
+
+test('checklist PDF dates and times follow company formats and keep legacy defaults', async (t) => {
+  const sample = new Date('2026-10-15T03:05:00Z'); // 08:35 in Asia/Kolkata
+  const noon = new Date('2026-10-15T06:35:00Z'); // 12:05 in Asia/Kolkata
+  const afternoon = new Date('2026-10-15T09:05:00Z'); // 14:35 in Asia/Kolkata
+  const midnight = new Date('2026-10-14T18:35:00Z'); // 00:05 in Asia/Kolkata
+
+  const legacyContext = checklistRenderContextSchema.parse({
+    company: {
+      name: 'Greenway Services',
+      email: 'office@example.test',
+      phone: null,
+      address: '12 Garden Road',
+      timeZone: 'Asia/Kolkata',
+    },
+    target: {
+      type: 'VISIT',
+      label: 'Job #17',
+      scheduledAtISO: sample.toISOString(),
+      clientName: 'Zoë García',
+      serviceAddress: '26 Park Street, Chennai',
+    },
+    savedBy: 'Staff Member',
+  });
+  assert.equal(legacyContext.company.dateFormat, undefined);
+  assert.equal(legacyContext.company.timeFormat, undefined);
+
+  const configuredContext = checklistRenderContextSchema.parse({
+    ...legacyContext,
+    company: { ...legacyContext.company, dateFormat: 'MDY', timeFormat: '12' },
+  });
+  assert.equal(configuredContext.company.dateFormat, 'MDY');
+  assert.equal(configuredContext.company.timeFormat, '12');
+
+  const nullContext = checklistRenderContextSchema.parse({
+    ...legacyContext,
+    company: { ...legacyContext.company, dateFormat: null, timeFormat: null },
+  });
+  assert.equal(nullContext.company.dateFormat, null);
+  assert.equal(nullContext.company.timeFormat, null);
+
+  for (const dateFormat of ['ISO', '']) {
+    assert.equal(
+      checklistRenderContextSchema.safeParse({ ...legacyContext, company: { ...legacyContext.company, dateFormat } })
+        .success,
+      false,
+    );
+  }
+  for (const timeFormat of ['am', '24h', '']) {
+    assert.equal(
+      checklistRenderContextSchema.safeParse({ ...legacyContext, company: { ...legacyContext.company, timeFormat } })
+        .success,
+      false,
+    );
+  }
+
+  // Without a chosen format, output matches the existing en-GB medium date / short time style.
+  assert.equal(formatChecklistDate(sample, { timeZone: 'Asia/Kolkata' }), '15 Oct 2026');
+  assert.equal(formatChecklistDate(sample, { timeZone: 'Asia/Kolkata' }, true), '15 Oct 2026, 08:35');
+  assert.equal(formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata' }, true), '15 Oct 2026, 14:35');
+  assert.equal(
+    formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: null, timeFormat: null }, true),
+    '15 Oct 2026, 08:35',
+  );
+
+  // When only timeFormat is set, date stays en-GB day-first and time obeys the chosen clock.
+  assert.match(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: null, timeFormat: '12' }, true),
+    /^15 Oct 2026, 2:35 pm$/i,
+  );
+  assert.equal(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: null, timeFormat: '24' }, true),
+    '15 Oct 2026, 14:35',
+  );
+
+  // When only dateFormat is set (timeFormat null or undefined), the clock follows the date format's locale.
+  for (const timeFormat of [null, undefined] as const) {
+    assert.equal(
+      formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: 'DMY', timeFormat }, true),
+      '15 Oct 2026, 08:35',
+    );
+    assert.equal(
+      formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: 'DMY_NUMERIC', timeFormat }, true),
+      '15/10/2026, 08:35',
+    );
+    assert.equal(
+      formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: 'MDY', timeFormat }, true),
+      'Oct 15, 2026, 8:35 AM',
+    );
+    assert.equal(
+      formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: 'MDY_NUMERIC', timeFormat }, true),
+      '10/15/2026, 8:35 AM',
+    );
+    assert.match(
+      formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: 'YMD', timeFormat }, true),
+      /^2026-10-15, 8:35 a\.m\.$/i,
+    );
+    assert.match(
+      formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: 'YMD', timeFormat }, true),
+      /^2026-10-15, 2:35 p\.m\.$/i,
+    );
+  }
+
+  // Full matrix with explicit 12h and 24h clocks overriding locale defaults.
+  assert.equal(
+    formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: 'MDY', timeFormat: '12' }),
+    'Oct 15, 2026',
+  );
+  assert.equal(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: 'MDY', timeFormat: '12' }, true),
+    'Oct 15, 2026, 2:35 PM',
+  );
+  assert.equal(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: 'MDY', timeFormat: '24' }, true),
+    'Oct 15, 2026, 14:35',
+  );
+  assert.equal(
+    formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: 'MDY_NUMERIC', timeFormat: '12' }, true),
+    '10/15/2026, 8:35 AM',
+  );
+  assert.equal(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: 'MDY_NUMERIC', timeFormat: '24' }, true),
+    '10/15/2026, 14:35',
+  );
+  assert.match(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: 'DMY', timeFormat: '12' }, true),
+    /^15 Oct 2026, 2:35 pm$/i,
+  );
+  assert.equal(
+    formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: 'DMY_NUMERIC', timeFormat: '24' }, true),
+    '15/10/2026, 08:35',
+  );
+  assert.match(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: 'DMY_NUMERIC', timeFormat: '12' }, true),
+    /^15\/10\/2026, 2:35 pm$/i,
+  );
+  assert.equal(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: 'YMD', timeFormat: '24' }),
+    '2026-10-15',
+  );
+  assert.equal(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: 'YMD', timeFormat: '24' }, true),
+    '2026-10-15, 14:35',
+  );
+  assert.match(
+    formatChecklistDate(afternoon, { timeZone: 'Asia/Kolkata', dateFormat: 'YMD', timeFormat: '12' }, true),
+    /^2026-10-15, 2:35 p\.m\.$/i,
+  );
+
+  // Midnight and noon boundaries: 00:05 / 12:05 AM and 12:05 / 12:05 PM.
+  assert.equal(
+    formatChecklistDate(midnight, { timeZone: 'Asia/Kolkata', dateFormat: 'YMD', timeFormat: '24' }, true),
+    '2026-10-15, 00:05',
+  );
+  assert.equal(
+    formatChecklistDate(midnight, { timeZone: 'Asia/Kolkata', dateFormat: 'MDY', timeFormat: '12' }, true),
+    'Oct 15, 2026, 12:05 AM',
+  );
+  assert.equal(
+    formatChecklistDate(noon, { timeZone: 'Asia/Kolkata', dateFormat: 'YMD', timeFormat: '24' }, true),
+    '2026-10-15, 12:05',
+  );
+  assert.equal(
+    formatChecklistDate(noon, { timeZone: 'Asia/Kolkata', dateFormat: 'MDY', timeFormat: '12' }, true),
+    'Oct 15, 2026, 12:05 PM',
+  );
+
+  // Unrecognized format strings passed directly on ChecklistPdfModel fall back to en-GB short time safely.
+  assert.equal(
+    formatChecklistDate(sample, { timeZone: 'Asia/Kolkata', dateFormat: 'UNKNOWN', timeFormat: 'UNKNOWN' }, true),
+    '15 Oct 2026, 08:35',
+  );
+
+  // Invalid dates still fail explicitly with ChecklistPdfError.
+  assert.throws(() => formatChecklistDate(new Date('invalid'), { timeZone: 'Asia/Kolkata' }), /invalid date/);
+
+  // PDF rendering prints the formatted Scheduled and Saved strings through PDFKit.
+  const printedText = async (data: ChecklistPdfModel) => {
+    const print = t.mock.method(PDFDocument.prototype, 'text');
+    try {
+      await renderChecklistPdf(data, async () => png(40, 20));
+      return print.mock.calls.map((call: { arguments: unknown[] }) => String(call.arguments[0])).join('\n');
+    } finally {
+      print.mock.restore();
+    }
+  };
+  const base = {
+    ...fixture(),
+    target: { ...fixture().target, scheduledAt: sample },
+    submission: { ...fixture().submission, savedAt: afternoon },
+  };
+  const legacyText = await printedText(base);
+  const usText = await printedText({ ...base, company: { ...base.company, dateFormat: 'MDY', timeFormat: '12' } });
+  assert.ok(legacyText.includes('Scheduled 15 Oct 2026'), `legacy PDF missing Scheduled date: ${legacyText}`);
+  assert.ok(legacyText.includes('Saved 15 Oct 2026, 14:35'), `legacy PDF missing Saved date/time: ${legacyText}`);
+  assert.ok(usText.includes('Scheduled Oct 15, 2026'), `US PDF missing Scheduled date: ${usText}`);
+  assert.ok(usText.includes('Saved Oct 15, 2026, 2:35 PM'), `US PDF missing Saved date/time: ${usText}`);
 });

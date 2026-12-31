@@ -1,10 +1,19 @@
 import PDFDocument from 'pdfkit';
 import { openSync, Font } from 'fontkit';
 import { resolve } from 'node:path';
+import { dateLocale, documentDateOptions, hourCycle } from '../operations/company-settings';
 import type { ChecklistAnswer, ChecklistDefinition, ChecklistProgress } from './checklist-policy';
 
 export interface ChecklistPdfModel {
-  company: { name: string; email?: string | null; phone?: string | null; address?: string | null; timeZone: string };
+  company: {
+    name: string;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    timeZone: string;
+    dateFormat?: string | null;
+    timeFormat?: string | null;
+  };
   title: string;
   description: string | null;
   revision: number;
@@ -132,6 +141,36 @@ export function checklistImageSize(bytes: Buffer): { width: number; height: numb
   return { width, height };
 }
 
+export function formatChecklistDate(
+  value: Date,
+  company: Pick<ChecklistPdfModel['company'], 'timeZone' | 'dateFormat' | 'timeFormat'>,
+  includeTime = false,
+) {
+  if (!Number.isFinite(value.getTime())) throw new ChecklistPdfError('Checklist PDF contains an invalid date');
+  const locale = dateLocale(company.dateFormat, 'en-GB');
+  const formattedDate = new Intl.DateTimeFormat(locale, {
+    timeZone: company.timeZone,
+    ...documentDateOptions(company.dateFormat),
+  })
+    .format(value)
+    .replace(/\u202F|\u00A0/g, ' ');
+  if (!includeTime) return formattedDate;
+  const cycle = hourCycle(company.timeFormat);
+  const timeOptions: Intl.DateTimeFormatOptions =
+    cycle === 'h12'
+      ? { hour: 'numeric', minute: '2-digit', hourCycle: cycle }
+      : cycle === 'h23'
+        ? { hour: '2-digit', minute: '2-digit', hourCycle: cycle }
+        : { timeStyle: 'short' };
+  const formattedTime = new Intl.DateTimeFormat(locale, {
+    timeZone: company.timeZone,
+    ...timeOptions,
+  })
+    .format(value)
+    .replace(/\u202F|\u00A0/g, ' ');
+  return `${formattedDate}, ${formattedTime}`;
+}
+
 class ChecklistCanvas {
   readonly pdf: PDFKit.PDFDocument;
   y = 0;
@@ -197,12 +236,7 @@ class ChecklistCanvas {
     return result.length ? result : [''];
   }
   date(value: Date, includeTime = false) {
-    if (!Number.isFinite(value.getTime())) throw new ChecklistPdfError('Checklist PDF contains an invalid date');
-    return new Intl.DateTimeFormat('en-GB', {
-      timeZone: this.data.company.timeZone,
-      dateStyle: 'medium',
-      ...(includeTime ? { timeStyle: 'short' as const } : {}),
-    }).format(value);
+    return formatChecklistDate(value, this.data.company, includeTime);
   }
   page() {
     if (++this.pages > CHECKLIST_PDF_LIMITS.pages) throw new ChecklistPdfError('Checklist PDF exceeds 100 pages');

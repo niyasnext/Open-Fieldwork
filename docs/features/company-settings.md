@@ -32,14 +32,14 @@ The first day of the week stays in `GET/PATCH /time-settings` (`weekStartsOn`). 
 
 ## Where the settings apply
 
-| Output                      | Effect                                                                                                                                                                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Quote and invoice PDFs      | The company block adds the website and leaves out a private address. Dates follow `dateFormat` (default day-first). Invoices print "<type>: <number>" at the bottom. Accepted-version PDFs follow the same rules. |
-| Statements (JSON and PDF)   | Website, no private address, `dateFormat`.                                                                                                                                                                        |
-| Checklist PDFs              | No private address.                                                                                                                                                                                               |
-| Portal (`GET /portal`)      | `company` has `website`, the address (null when private), `businessHours` (only when shown), `dateFormat` and `timeFormat`. The flags themselves are not sent.                                                    |
-| Appointment reminder emails | Dates follow `dateFormat` (default month-first) and times follow `timeFormat`.                                                                                                                                    |
-| Web app and portal          | Date and time helpers use the company formats; unset formats follow the browser.                                                                                                                                  |
+| Output                      | Effect                                                                                                                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Quote and invoice PDFs      | The company block adds the website and leaves out a private address. Dates follow `dateFormat` (default day-first). Invoices print "<type>: <number>" at the bottom. Accepted-version PDFs follow the same rules.                                                              |
+| Statements (JSON and PDF)   | Website, no private address, `dateFormat`.                                                                                                                                                                                                                                     |
+| Checklist PDFs              | No private address. Dates follow `dateFormat` (default day-first) and times follow `timeFormat` (when only `dateFormat` is set, the clock follows that format's locale; when neither is set, day-first 24-hour style). `dateFormat` and `timeFormat` may be `null` or omitted. |
+| Portal (`GET /portal`)      | `company` has `website`, the address (null when private), `businessHours` (only when shown), `dateFormat` and `timeFormat`. The flags themselves are not sent.                                                                                                                 |
+| Appointment reminder emails | Dates follow `dateFormat` (default month-first) and times follow `timeFormat`.                                                                                                                                                                                                 |
+| Web app and portal          | Date and time helpers use the company formats; unset formats follow the browser.                                                                                                                                                                                               |
 
 ## Branding
 

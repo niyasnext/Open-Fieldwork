@@ -134,7 +134,7 @@ With `UPLOAD_CLEANUP=on`, unfinished checklist uploads expire after the TTL and 
 
 Checklist emails use the configured mail transport ([mail delivery](mail-delivery.md)) and attach the exact saved submission selected when queued. Rendered email attachments exceeding 10 MiB fail clearly.
 
-Email events also pin a server-created `renderContext`: company `{name,email,phone,address,timeZone}`, target `{type,label,scheduledAtISO,clientName,serviceAddress}`, and `savedBy` name. The worker validates this strict internal payload, then renders the scoped immutable definition, saved answers and sealed media with those queue-time details. HTTP clients cannot supply render context. Direct PDF downloads deliberately use current company/client/property/schedule details, so they may differ from an earlier queued email after those records change.
+Email events also pin a server-created `renderContext`: company `{name,email,phone,address,timeZone,dateFormat?,timeFormat?}`, target `{type,label,scheduledAtISO,clientName,serviceAddress}`, and `savedBy` name. The worker validates this strict internal payload, then renders the scoped immutable definition, saved answers and sealed media with those queue-time details. `dateFormat` and `timeFormat` may be `null` or omitted; contexts queued without them remain valid and fall back to the default day-first 24-hour style. When `dateFormat` is set and `timeFormat` is `null` or omitted, the clock follows the date format's locale. HTTP clients cannot supply render context. Direct PDF downloads deliberately use current company/client/property/schedule details, so they may differ from an earlier queued email after those records change.
 
 ## Not supported
 

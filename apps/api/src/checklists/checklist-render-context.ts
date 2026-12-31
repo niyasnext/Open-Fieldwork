@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateFormats } from '../operations/company-settings';
 
 /** Server-created queue snapshot. Never accepted from an HTTP request. */
 export const checklistRenderContextSchema = z
@@ -21,6 +22,9 @@ export const checklistRenderContextSchema = z
               return false;
             }
           }, 'Invalid company timezone'),
+        // Optional so render contexts queued before these fields existed still validate and fall back to en-GB.
+        dateFormat: z.enum(dateFormats).nullable().optional(),
+        timeFormat: z.enum(['12', '24']).nullable().optional(),
       })
       .strict(),
     target: z

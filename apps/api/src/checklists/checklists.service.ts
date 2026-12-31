@@ -358,7 +358,16 @@ export class ChecklistsService {
     const company = await tx.company
       .findUniqueOrThrow({
         where: { id: companyId },
-        select: { name: true, email: true, phone: true, address: true, timeZone: true, keepAddressPrivate: true },
+        select: {
+          name: true,
+          email: true,
+          phone: true,
+          address: true,
+          timeZone: true,
+          keepAddressPrivate: true,
+          dateFormat: true,
+          timeFormat: true,
+        },
       })
       .then(({ keepAddressPrivate, address, ...rest }) => ({ ...rest, address: keepAddressPrivate ? null : address }));
     const source = instance.visit?.job ?? instance.assessment!.request;
