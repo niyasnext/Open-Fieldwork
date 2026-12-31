@@ -21,7 +21,7 @@ feature has its own page in [docs/features](../README.md#feature-reference).
 | `compose.yaml`      | Local services (Compose project `open-fieldwork`) on loopback-only ports: PostgreSQL 17, SeaweedFS (S3-compatible storage) and Mailpit.                                                                                                                                                                                                                                                                                                                         |
 | `Dockerfile`        | Multi-stage build of the `api`, `web` and `tools` images. `tools` runs migrations and the seed.                                                                                                                                                                                                                                                                                                                                                                 |
 
-The workspace uses pnpm workspaces (`pnpm-workspace.yaml`) and Turborepo (`turbo.json`) for `build`, `typecheck` and `test`. Node 22.12 or later is required; the Docker images and CI use Node 24.21.0, and pnpm 11.25.0 is pinned through `packageManager` and Corepack.
+The workspace uses pnpm workspaces (`pnpm-workspace.yaml`) and Turborepo (`turbo.json`) for `build`, `typecheck` and `test`. Node 22.12 or later is required; the Docker images use Node 24.21.0 and CI a current release of Node 24 (`.nvmrc`), and pnpm 11.25.0 is pinned through `packageManager` and Corepack.
 
 ## Web and API responsibilities
 
@@ -102,7 +102,7 @@ Each directory under `apps/api/src` is one or more Nest modules registered in `m
 
 - **Company scope.** Every business record carries `companyId`, and services filter every read and write by the signed-in user's `companyId`. Foreign keys supplied by a caller are checked against the same company. See [security](security.md#company-scoping).
 - **Transactions.** `PrismaService.serial()` (`apps/api/src/common/prisma.ts`) runs a serializable transaction and retries serialization failures, deadlocks and unique conflicts up to six attempts, with a short pause in between; an exhausted retry answers 409 "Concurrent update; retry the request". Audit entries and outbox events are written in the same transaction as the change they describe. See [database](database.md).
-- **Errors.** HTTP errors return `{ "message": ... }`, sometimes with a `code`; validation failures return 400 with `{ "message": "Validation failed", "errors": ... }`. Prisma "record not found" maps to 404, unique violations to 409 and other known Prisma request errors to 400. Anything unexpected is logged with its stack and answered with 500 `{ "message": "Unexpected server error" }`.
+- **Errors.** HTTP errors return `{ "message": ... }`, sometimes with a `code`; validation failures return 400 with `{ "message": "Validation failed", "errors": ... }`. Prisma "record not found" maps to 404, unique violations to 409 and missing related records to 400. A database that is busy, out of reach or restarting answers 503 and is logged; the offline queue sends a change again after a 503. Other known Prisma request errors answer 400 and are logged with their code. Anything unexpected is logged with its stack and answered with 500 `{ "message": "Unexpected server error" }`.
 - **Two people, one record.** An edit of a client, property, request, quote, job or draft invoice may carry `expectedUpdatedAt`, the `updatedAt` of the record as the form showed it. If the record changed since, the API saves nothing and answers 409 with the code `STALE_RECORD` (`apps/api/src/common/stale.ts`). The web app always sends it. The company settings form sends only the fields that were changed.
 - **Idempotency.** Creates that a device may retry (offline sync, timers, expenses, reminders, invoicing, uploads, online payments) accept an `idempotencyKey`; a repeat returns the first result.
 
@@ -114,11 +114,15 @@ The API serves Swagger UI at `/api/docs` and the JSON document at `/api/docs-jso
 
 ### Health
 
-`GET /api/v1/health` needs no sign-in. It runs `SELECT 1` against the database and returns `{"status":"ok","service":"open-fieldwork-api"}`; a database failure answers 500. The `api` image's health check calls it directly; the `web` image's health check calls it through the web proxy, so it checks both. The service worker never caches it.
+`GET /api/v1/health` needs no sign-in. It runs `SELECT 1` against the database and returns `{"status":"ok","service":"open-fieldwork-api"}`; without the database it answers 503. The `api` image's health check calls it directly; the `web` image's health check calls it through the web proxy, so it checks both. The service worker never caches it.
+
+### Stopping
+
+After `SIGTERM` or `SIGINT` the workers finish their current pass, the HTTP server stops accepting connections and requests in progress get their answer; the database connection closes last (`common/shutdown.ts`, `common/prisma.ts`). Answers sent meanwhile close their connection, so connections that the web app keeps open do not delay the end. Whatever is not finished after 8 seconds is given up, because Docker ends a container after 10: an open transaction is rolled back, and the outbox sends an interrupted email again.
 
 ### Logging
 
-The API uses Nest's built-in `Logger`, writing to standard output and standard error. There is no request or access log and no log-level setting. Unexpected errors are logged with their stack trace under the `API` context. Background workers log one warning when a pass fails and try again on their next pass; storage and mail configuration problems are logged with a reason that never includes credentials, endpoints or object names.
+The API uses Nest's built-in `Logger`, writing to standard output and standard error. There is no request or access log and no log-level setting. Database errors that a request did not cause and unexpected errors are logged with their stack trace under the `API` context. Background workers log one warning when a pass fails and try again on their next pass; storage and mail configuration problems are logged with a reason that never includes credentials, endpoints or object names.
 
 ## Background processing
 

@@ -10,6 +10,14 @@
 # between your workstation and the containers use a DEPLOY_ prefix, so the same .env serves `pnpm dev` and Docker.
 # The web container publishes port 3100 on loopback only: put a TLS-terminating reverse proxy in front of it.
 services:
+  # On a server these come back by themselves after a restart of the machine or of Docker.
+  postgres:
+    restart: unless-stopped
+  storage:
+    restart: unless-stopped
+  mailpit:
+    restart: unless-stopped
+
   migrate:
     profiles: [app]
     build:
@@ -79,8 +87,13 @@ services:
       GOOGLE_MAPS_SERVER_KEY: ${DEPLOY_GOOGLE_MAPS_SERVER_KEY:-}
       GOOGLE_MAPS_BROWSER_KEY: ${DEPLOY_GOOGLE_MAPS_BROWSER_KEY:-}
       GOOGLE_MAPS_MAP_ID: ${DEPLOY_GOOGLE_MAPS_MAP_ID:-}
+      MAPS_SWEEP_INTERVAL_MS: ${DEPLOY_MAPS_SWEEP_INTERVAL_MS:-60000}
       # Online payments: off (no real provider adapter is included); simulated is refused in production.
       PAYMENTS_MODE: ${DEPLOY_PAYMENTS_MODE:-off}
+      # How often automations and profit alerts are checked, and the local hour of the daily profit summary.
+      AUTOMATION_SWEEP_MS: ${DEPLOY_AUTOMATION_SWEEP_MS:-300000}
+      PROFIT_ALERT_SWEEP_MS: ${DEPLOY_PROFIT_ALERT_SWEEP_MS:-300000}
+      PROFIT_DIGEST_HOUR: ${DEPLOY_PROFIT_DIGEST_HOUR:-8}
     depends_on:
       postgres:
         condition: service_healthy

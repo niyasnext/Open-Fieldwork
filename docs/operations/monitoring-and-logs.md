@@ -10,13 +10,17 @@
 The Docker images define container health checks against these endpoints; `docker compose ps` shows the state. Point
 your uptime monitor at `https://<your-domain>/api/v1/health`, which exercises the reverse proxy, web app and API.
 
-The health endpoint confirms the API process is serving requests. Database, storage or mail problems surface as errors
-in the API log and in the screens that use them (for example Settings → Email delivery shows held or failed email).
+The health endpoint also asks the database a question. While the database cannot be reached it answers `503`, and so does
+every other request that needs data; devices with offline changes keep them and send them again later. Storage and mail
+problems do not change the health answer. They show in the API log and in the screens that use them: a client's
+**Communication** tab lists the emails that failed or wait, and **Settings → Email delivery problems** the addresses that
+are blocked after a bounce or a spam complaint.
 
 ## Logs
 
-The API logs to standard output in NestJS format, including background work such as email delivery, reminders,
-automations, upload cleanup and map lookups. The web app logs Next.js server output.
+The API logs to standard output in NestJS format: problems with the database, unexpected errors, and background work such
+as email delivery, reminders, automations, upload cleanup and map lookups. It does not log every request; your reverse
+proxy can. The web app logs Next.js server output.
 
 ```bash
 docker compose -f compose.yaml -f deploy/compose.app.yaml logs -f api
@@ -30,7 +34,7 @@ your log platform. Logs can contain email addresses and record identifiers; trea
 
 - API restarts or failing health checks.
 - Disk space of the PostgreSQL and storage volumes, and of backups.
-- Email delivery problems (bounces, complaints, held messages) in Settings.
+- Addresses blocked after a bounce or a spam complaint, in **Settings → Email delivery problems**.
 - Age of the most recent successful backup.
 - Security advisories for Open Fieldwork and its base images ([security updates](security-updates.md)).
 

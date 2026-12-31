@@ -1,13 +1,14 @@
-import { Global, Injectable, Module, OnModuleDestroy, OnModuleInit, ConflictException } from '@nestjs/common';
+import { Global, Injectable, Module, OnApplicationShutdown, OnModuleInit, ConflictException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 /** How often `serial` runs a transaction that conflicts with others before it answers 409. */
 export const serialAttempts = 6;
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
   async onModuleInit() {
     await this.$connect();
   }
-  async onModuleDestroy() {
+  // The last step of stopping: background work and open requests still need the database until the server has closed.
+  async onApplicationShutdown() {
     await this.$disconnect();
   }
   /**

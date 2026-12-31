@@ -28,6 +28,12 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - Expired sign-in sessions are deleted from the database, up to 1000 a minute.
 - `GET /clients/:id/schedule-tasks` accepts `limit` and `offset` and returns the number of all matching tasks in
   `X-Total-Count`. Before, it stopped at 200 tasks without saying so.
+- With Docker, the database, the file storage and Mailpit start again by themselves after the server restarts, like
+  the API and the web app already did. This takes effect the next time you run `docker compose ... up -d`.
+- Four settings for background jobs now also work in the containers: `DEPLOY_MAPS_SWEEP_INTERVAL_MS`,
+  `DEPLOY_AUTOMATION_SWEEP_MS`, `DEPLOY_PROFIT_ALERT_SWEEP_MS` and `DEPLOY_PROFIT_DIGEST_HOUR`.
+- API: while the database cannot be reached or restarts, every request that needs it, the health check included,
+  answers 503 instead of 400.
 
 ### Fixed
 
@@ -80,6 +86,12 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   again after each later change of the invoice.
 - Automation emails about an invoice's due date go only for invoices that are still open, and only to clients and
   contacts who accept invoice reminders. Both are checked again just before sending.
+- Changes made offline are kept and sent again when they meet a restart of the database, instead of being marked
+  "Could not sync".
+- Stopping or upgrading the server lets requests in progress finish, and always takes less than 10 seconds.
+- Problems with the database appear in the API log.
+- `pnpm dev` and `pnpm quickstart` stop with an error when the web app cannot start, for example because port 3100 is
+  in use, instead of running on without it.
 - Companies with more than 200 upcoming visits get all their visit and assessment reminders, and one reminder that
   fails no longer stops the others.
 - Invoicing plans with no end date keep getting new invoicing reminders on servers with more than 500 such plans.

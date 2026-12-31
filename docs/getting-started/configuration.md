@@ -120,10 +120,13 @@ The containers read the same `.env`, but take the settings that differ from loca
 | `DEPLOY_MAIL_FROM`, `DEPLOY_MAIL_SYSTEM_FROM`, `DEPLOY_MAIL_ALLOWED_RECIPIENT_DOMAINS`, `DEPLOY_MAIL_SEND_FROM`    | empty                                       | The `MAIL_*` settings of the same name                                          |
 | `DEPLOY_MAPS_MODE`, `DEPLOY_GOOGLE_MAPS_SERVER_KEY`, `DEPLOY_GOOGLE_MAPS_BROWSER_KEY`, `DEPLOY_GOOGLE_MAPS_MAP_ID` | `off`, empty                                | `MAPS_MODE` and the `GOOGLE_MAPS_*` keys                                        |
 | `DEPLOY_PAYMENTS_MODE`                                                                                             | `off`                                       | `PAYMENTS_MODE`                                                                 |
+| `DEPLOY_MAPS_SWEEP_INTERVAL_MS`, `DEPLOY_AUTOMATION_SWEEP_MS`, `DEPLOY_PROFIT_ALERT_SWEEP_MS`                      | `60000`, `300000`, `300000`                 | The settings of the same name: how often each background job runs               |
+| `DEPLOY_PROFIT_DIGEST_HOUR`                                                                                        | `8`                                         | `PROFIT_DIGEST_HOUR`                                                            |
 | `DEPLOY_MFA_ENCRYPTION_KEY`                                                                                        | `MFA_ENCRYPTION_KEY`                        | `MFA_ENCRYPTION_KEY`; set it only to use a different key than local development |
 
 These have no prefix, because both use the same value: `POSTGRES_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`,
-`S3_REGION` and the `BOOTSTRAP_*` settings.
+`S3_REGION` and the `BOOTSTRAP_*` settings. `PAYMENTS_SIMULATED_WEBHOOKS` and `PAYMENTS_RECONCILE` do not reach the
+containers: they only matter for the test gateway, which is refused in production.
 
 ## Tests and demo data
 
