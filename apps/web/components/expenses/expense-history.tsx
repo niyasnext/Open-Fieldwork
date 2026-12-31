@@ -45,7 +45,7 @@ export function ExpenseHistoryDialog({ expense, onClose }: { expense: ExpenseRec
       ) : resource.error ? (
         <ErrorMessage message={resource.error} retry={resource.reload} />
       ) : !resource.data?.items.length ? (
-        <Empty title="No change history available" text="Historical records may predate detailed change tracking." />
+        <Empty title="No change history available" text="This expense is older than the change history." />
       ) : (
         <div className="expense-history">
           {resource.data.items.map((item) => (

@@ -1,15 +1,15 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, Plus, RefreshCw, Settings2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Plus, Settings2 } from 'lucide-react';
 import { useDebouncedValue, useResource } from '@/lib/hooks';
 import { can } from '@/lib/permissions';
 import { dateLabel } from '@/lib/time-presentation';
 import { invoicingCoverage } from '@/lib/invoicing-presentation';
 import type { InvoicingPage, InvoicingReminder, InvoicingSettings } from '@/lib/invoicing-types';
-import { Button, Empty, ErrorMessage, Field, Loading, SearchField, Select } from '../ui';
+import { Button, DateRange, Empty, ErrorMessage, Loading, MoreActions, MoreFilters, SearchField, Select } from '../ui';
 import type { PageProps } from '../workspace';
-import { InternalInvoicingNotice, InvoicingStatus, ReminderInvoiceLinks } from './shared';
+import { InvoicingStatus, ReminderInvoiceLinks } from './shared';
 import { InvoicingReminderDialog } from './reminder-dialog';
 import { InvoicingPreviewDialog } from './invoice-preview';
 import { BatchReviewDialog } from './batch-review';
@@ -30,10 +30,7 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
     [due, setDue] = useState('READY'),
     [assigneeId, setAssigneeId] = useState(''),
     [jobId, setJobId] = useState('');
-  const [from, setFrom] = useState(''),
-    [to, setTo] = useState(''),
-    [range, setRange] = useState({ from: '', to: '' }),
-    [rangeError, setRangeError] = useState('');
+  const [range, setRange] = useState({ from: '', to: '' });
   const [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<InvoicingReminder[]>([]),
     [selectionError, setSelectionError] = useState('');
@@ -86,27 +83,6 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
   }
   return (
     <div className="invoicing-workspace">
-      <div className="invoicing-toolbar">
-        <div className="invoicing-actions">
-          <Button type="button" variant="ghost" busy={resource.loading} onClick={resource.reload}>
-            <RefreshCw size={14} />
-            Refresh
-          </Button>
-          {user.role === 'ADMIN' && (
-            <Button type="button" variant="secondary" onClick={() => setDialog('settings')}>
-              <Settings2 size={14} />
-              Default assignee
-            </Button>
-          )}
-          {can(user, { area: 'jobs', level: 'EDIT' }) && (
-            <Button type="button" onClick={() => setDialog('new')}>
-              <Plus size={15} />
-              Add reminder
-            </Button>
-          )}
-        </div>
-      </div>
-      <InternalInvoicingNotice />
       {page && !resource.error && (
         <div className={`invoicing-metrics ${resource.loading ? 'updating' : ''}`} aria-busy={resource.loading}>
           {[
@@ -118,9 +94,6 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
             <div className="metric-card" key={metric.label}>
               <div className="metric-top">{metric.label}</div>
               <strong>{metric.count}</strong>
-              <div className="metric-bottom">
-                <small>Across current filters, all pages</small>
-              </div>
             </div>
           ))}
         </div>
@@ -128,23 +101,44 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
       <section className="card table-card invoicing-queue">
         <div className="table-toolbar">
           <div className="toolbar-left">
-            <h2>
-              Invoicing work <span className="count">{resource.loading ? '…' : (page?.total ?? '—')}</span>
-            </h2>
             <SearchField
               value={search}
               onChange={(value) => filter(setSearch, value)}
               placeholder="Search job title or client…"
             />
           </div>
-          {jobId && (
-            <Button type="button" variant="ghost" onClick={() => filter(setJobId, '')}>
-              Clear job filter
-            </Button>
-          )}
+          <div className="action-group">
+            {jobId && (
+              <Button type="button" variant="ghost" onClick={() => filter(setJobId, '')}>
+                Clear job filter
+              </Button>
+            )}
+            <MoreActions>
+              {user.role === 'ADMIN' && (
+                <Button type="button" variant="ghost" onClick={() => setDialog('settings')}>
+                  <Settings2 size={15} />
+                  Default assignee
+                </Button>
+              )}
+            </MoreActions>
+            {can(user, { area: 'jobs', level: 'EDIT' }) && (
+              <Button type="button" onClick={() => setDialog('new')}>
+                <Plus size={15} />
+                Add reminder
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="invoicing-filters">
-          <div>
+        <div className="filter-row">
+          <DateRange
+            range={range}
+            onChange={(next) => {
+              setRange(next);
+              setOffset(0);
+              setSelected([]);
+            }}
+          />
+          <MoreFilters active={[state !== 'OPEN', due, assigneeId].filter(Boolean).length}>
             <Select
               aria-label="Reminder state"
               value={state}
@@ -185,54 +179,9 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
                 </option>
               ))}
             </Select>
-          </div>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!!from !== !!to) {
-                setRangeError('Choose both dates or clear both.');
-                return;
-              }
-              if (from && to < from) {
-                setRangeError('The end date must be on or after the start.');
-                return;
-              }
-              setRange({ from, to });
-              setRangeError('');
-              setOffset(0);
-              setSelected([]);
-            }}
-          >
-            <Field label="Reminder dates from">
-              <input
-                type="date"
-                value={from}
-                min="1900-01-01"
-                max="2200-12-31"
-                onChange={(event) => setFrom(event.target.value)}
-              />
-            </Field>
-            <Field label="Through (inclusive)">
-              <input
-                type="date"
-                value={to}
-                min="1900-01-01"
-                max="2200-12-31"
-                onChange={(event) => setTo(event.target.value)}
-              />
-            </Field>
-            <Button type="submit" variant="secondary">
-              Apply dates
-            </Button>
-          </form>
-          <p className="invoicing-help">
-            Staff reminder dates use {page?.companyTimeZone || 'the company time zone'}. Date filters support up to 366
-            days. Batch review combines compatible work from due or overdue reminders. Future reminders can be previewed
-            individually; no work is billed automatically.
-          </p>
-          {rangeError && <ErrorMessage message={rangeError} />}
-          {settings.error && <ErrorMessage message={`Assignee choices: ${settings.error}`} retry={settings.reload} />}
+          </MoreFilters>
         </div>
+        {settings.error && <ErrorMessage message={`Assignee choices: ${settings.error}`} retry={settings.reload} />}
         {selectionError && <ErrorMessage message={selectionError} />}
         {selected.length > 0 && (
           <div className="invoicing-selection">
@@ -278,7 +227,7 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
           <ErrorMessage message={resource.error} retry={resource.reload} />
         ) : page?.items.length ? (
           <div className="table-scroll">
-            <table>
+            <table className="stack">
               <thead>
                 <tr>
                   <th scope="col">
@@ -294,7 +243,7 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
               <tbody>
                 {page.items.map((reminder) => (
                   <tr key={reminder.id}>
-                    <td>
+                    <td className="select-cell">
                       <input
                         aria-label={`Select reminder for job ${reminder.jobNumber} due ${reminder.dueDate}`}
                         type="checkbox"
@@ -303,14 +252,14 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
                         onChange={(event) => select(reminder, event.target.checked)}
                       />
                     </td>
-                    <td>
+                    <td className="cell-later">
                       <strong>{dateLabel(reminder.dueDate, { year: 'numeric' })}</strong>
                       <div>
                         <InvoicingStatus reminder={reminder} />
                       </div>
                       <ReminderInvoiceLinks reminder={reminder} compact />
                     </td>
-                    <td>
+                    <td className="cell-main">
                       <Link href={`/jobs/${reminder.jobId}`} className="record-link">
                         <strong>
                           #{reminder.jobNumber} · {reminder.jobTitle}
@@ -323,7 +272,7 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
                       {reminder.manuallyEdited && <small className="cell-note">Individually edited</small>}
                     </td>
                     <td>{reminder.assignee?.name || 'Unassigned'}</td>
-                    <td>
+                    <td className="cell-end">
                       <Button
                         type="button"
                         variant="ghost"
@@ -342,7 +291,7 @@ function InvoicingQueue({ refresh, notify, user }: PageProps) {
         ) : (
           <Empty
             title="No reminders match these filters"
-            text="Check upcoming work or all states, or add an internal reminder."
+            text="Reminders to prepare a draft invoice appear here. They are for your team only: nothing is sent or billed by itself."
           />
         )}
         <div className="table-footer invoicing-pagination">

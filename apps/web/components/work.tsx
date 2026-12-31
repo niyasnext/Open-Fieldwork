@@ -46,6 +46,7 @@ import {
   Form,
   Loading,
   Modal,
+  MoreActions,
   NumberInput,
   SearchField,
   SectionTitle,
@@ -102,14 +103,7 @@ import {
   similarNotice,
 } from '@/lib/quote-states';
 import { requestAttention, requestBadge } from '@/lib/request-status';
-import {
-  jobActionNotice,
-  jobAttention,
-  jobSortOptions,
-  jobStatusFilters,
-  matchesJobFilter,
-  sortJobs,
-} from '@/lib/job-status';
+import { jobActionNotice, jobSortOptions, jobStatusFilters, matchesJobFilter, sortJobs } from '@/lib/job-status';
 import { CloseJobDialog, DeleteJobDialog, SimilarDialog } from './job-actions';
 import { DeleteDraftInvoiceDialog } from './invoice-deletion';
 import { WhatsappButton } from './whatsapp';
@@ -155,105 +149,81 @@ export function WorkList({ kind, refresh, notify, user }: PageProps & { kind: Wo
   );
   const rows = kind === 'jobs' ? sortJobs(filtered, jobSort, new Date()) : filtered;
   const attention = kind === 'requests' ? requestAttention(records) : null;
-  const jobsAttention = kind === 'jobs' && user.role !== 'FIELD' ? jobAttention(records) : null;
   return (
     <>
-      <div className="summary-strip">
-        <div>
-          <span className="summary-icon">
-            <FileText size={19} />
-          </span>
+      {kind !== 'jobs' && (
+        <div className="summary-strip">
           <div>
-            <small>Total {kind}</small>
-            <strong>{resource.loading ? '—' : records.length}</strong>
+            <span className="summary-icon">
+              <FileText size={19} />
+            </span>
+            <div>
+              <small>Total {kind}</small>
+              <strong>{resource.loading ? '—' : records.length}</strong>
+            </div>
           </div>
+          <div>
+            <span className="summary-icon green">
+              <Check size={19} />
+            </span>
+            <div>
+              <small>{kind === 'invoices' ? 'Paid' : kind === 'quotes' ? 'Approved' : 'Converted'}</small>
+              <strong>
+                {resource.loading
+                  ? '—'
+                  : records.filter((record) => ['PAID', 'APPROVED', 'COMPLETED', 'CONVERTED'].includes(record.status))
+                      .length}
+              </strong>
+            </div>
+          </div>
+          {kind !== 'requests' && (
+            <div>
+              <span className="summary-icon amber">
+                <CreditCard size={19} />
+              </span>
+              <div>
+                <small>{kind === 'invoices' ? 'Outstanding balance' : 'Total value'}</small>
+                <strong>
+                  {resource.loading
+                    ? '—'
+                    : money(
+                        records
+                          .filter(
+                            (record) => kind !== 'invoices' || ['ISSUED', 'PARTIALLY_PAID'].includes(record.status),
+                          )
+                          .reduce(
+                            (total, record) =>
+                              total + (record.totalCents || 0) - (kind === 'invoices' ? record.paidCents || 0 : 0),
+                            0,
+                          ),
+                      )}
+                </strong>
+              </div>
+            </div>
+          )}
+          {attention && (
+            <div>
+              <span className="summary-icon amber">
+                <CalendarDays size={19} />
+              </span>
+              <div>
+                <small>Needs attention</small>
+                <strong>
+                  {resource.loading
+                    ? '—'
+                    : attention.approval + attention.overdue + attention.unscheduled + attention.assessed}
+                </strong>
+                <small className="summary-detail">
+                  {attention.approval
+                    ? `${attention.approval} ${attention.approval === 1 ? 'needs' : 'need'} approval · `
+                    : ''}
+                  {attention.overdue} overdue · {attention.unscheduled} unscheduled · {attention.assessed} assessed
+                </small>
+              </div>
+            </div>
+          )}
         </div>
-        <div>
-          <span className="summary-icon green">
-            <Check size={19} />
-          </span>
-          <div>
-            <small>
-              {kind === 'invoices'
-                ? 'Paid'
-                : kind === 'quotes'
-                  ? 'Approved'
-                  : kind === 'jobs'
-                    ? 'Completed'
-                    : 'Converted'}
-            </small>
-            <strong>
-              {resource.loading
-                ? '—'
-                : records.filter((record) => ['PAID', 'APPROVED', 'COMPLETED', 'CONVERTED'].includes(record.status))
-                    .length}
-            </strong>
-          </div>
-        </div>
-        {kind !== 'requests' && user.role !== 'FIELD' && (
-          <div>
-            <span className="summary-icon amber">
-              <CreditCard size={19} />
-            </span>
-            <div>
-              <small>{kind === 'invoices' ? 'Outstanding balance' : 'Total value'}</small>
-              <strong>
-                {resource.loading
-                  ? '—'
-                  : money(
-                      records
-                        .filter((record) => kind !== 'invoices' || ['ISSUED', 'PARTIALLY_PAID'].includes(record.status))
-                        .reduce(
-                          (total, record) =>
-                            total + (record.totalCents || 0) - (kind === 'invoices' ? record.paidCents || 0 : 0),
-                          0,
-                        ),
-                    )}
-              </strong>
-            </div>
-          </div>
-        )}
-        {attention && (
-          <div>
-            <span className="summary-icon amber">
-              <CalendarDays size={19} />
-            </span>
-            <div>
-              <small>Needs attention</small>
-              <strong>
-                {resource.loading
-                  ? '—'
-                  : attention.approval + attention.overdue + attention.unscheduled + attention.assessed}
-              </strong>
-              <small className="summary-detail">
-                {attention.approval
-                  ? `${attention.approval} ${attention.approval === 1 ? 'needs' : 'need'} approval · `
-                  : ''}
-                {attention.overdue} overdue · {attention.unscheduled} unscheduled · {attention.assessed} assessed
-              </small>
-            </div>
-          </div>
-        )}
-        {jobsAttention && (
-          <div>
-            <span className="summary-icon amber">
-              <CalendarDays size={19} />
-            </span>
-            <div>
-              <small>Needs attention</small>
-              <strong>
-                {resource.loading
-                  ? '—'
-                  : jobsAttention.late + jobsAttention.actionRequired + jobsAttention.requiresInvoicing}
-              </strong>
-              <small className="summary-detail">
-                {jobsAttention.late} late · {jobsAttention.actionRequired} action required ·{' '}
-                {jobsAttention.requiresInvoicing} to invoice
-              </small>
-            </div>
-          </div>
-        )}
-      </div>
+      )}
       {kind === 'jobs' && user.role !== 'FIELD' && (
         <JobKeyMetrics refresh={refresh} filter={status} onFilter={setStatus} />
       )}
@@ -401,7 +371,7 @@ export function WorkTable({
 }) {
   return (
     <div className="table-scroll">
-      <table>
+      <table className="stack">
         <thead>
           <tr>
             <th scope="col">{humanize(singular[kind])}</th>
@@ -433,9 +403,13 @@ export function WorkTable({
               <td>
                 <Badge status={requestBadge(record)} />
               </td>
-              {kind !== 'requests' && showFinancial && <td className="numeric strong">{money(record.totalCents)}</td>}
-              <td className="muted">{date(kind === 'invoices' ? record.dueAt : record.createdAt)}</td>
-              <td>
+              {kind !== 'requests' && showFinancial && (
+                <td className="numeric strong cell-end">{money(record.totalCents)}</td>
+              )}
+              <td className="muted" data-label={kind === 'invoices' ? 'Due' : 'Created'}>
+                {date(kind === 'invoices' ? record.dueAt : record.createdAt)}
+              </td>
+              <td className="cell-open">
                 <Link className="icon-link" aria-label={`Open ${record.title}`} href={`/${kind}/${record.id}`}>
                   <ChevronRight size={18} />
                 </Link>
@@ -941,11 +915,11 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
     <>
       <div className="detail-heading">
         <div>
-          <div className="eyebrow">
-            {singular[kind].toUpperCase()} #{record.number || record.id.slice(0, 7)}
-          </div>
           <h1>{record.title}</h1>
           <div className="detail-subtitle">
+            <span>
+              {humanize(singular[kind])} #{record.number || record.id.slice(0, 7)}
+            </span>
             <Badge status={requestBadge(record)} />
             {kind === 'jobs' && status === 'ACTIVE' && record.invoicing?.requiresInvoicing && (
               <Link className="badge amber" href={`/invoicing?jobId=${record.id}`}>
@@ -985,12 +959,6 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
               {kind === 'requests' && <RequestActivityButton requestId={record.id} />}
               {(kind === 'quotes' || kind === 'invoices') && pricing && (
                 <PdfDownload kind={kind} id={record.id} number={record.number} />
-              )}
-              {(kind === 'quotes' || kind === 'invoices') && record.client?.id && seesClientHub(user) && (
-                <Link className="button secondary" href={previewHref(record.client.id, { id: record.id, kind })}>
-                  <Eye size={15} />
-                  Preview as client
-                </Link>
               )}
               {edits &&
                 pricing &&
@@ -1074,19 +1042,6 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                       <ArrowRight size={16} />
                     </Button>
                   )}
-                  {quoteMay.archive && (
-                    <Button
-                      variant="ghost"
-                      onClick={() => confirm(`quotes/${id}/transition`, 'Archive quote', { action: 'archive' })}
-                    >
-                      Archive
-                    </Button>
-                  )}
-                  {edits && pricing && user.role !== 'FIELD' && (
-                    <Button variant="ghost" onClick={() => setModal('similar')}>
-                      Create similar
-                    </Button>
-                  )}
                 </>
               )}
               {kind === 'jobs' && (
@@ -1111,16 +1066,6 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                     <Button variant="secondary" onClick={() => confirm(`jobs/${id}/reopen`, 'Reopen job')}>
                       <RotateCcw size={16} />
                       Reopen job
-                    </Button>
-                  )}
-                  {edits && pricing && user.role !== 'FIELD' && (
-                    <Button variant="ghost" onClick={() => setModal('similar')}>
-                      Create similar
-                    </Button>
-                  )}
-                  {deletes && user.role !== 'FIELD' && (
-                    <Button variant="ghost" onClick={() => setModal('delete')}>
-                      Delete
                     </Button>
                   )}
                   {record.recurrence ? (
@@ -1162,13 +1107,6 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                 <>
                   {edits && status === 'DRAFT' && (
                     <>
-                      <Button
-                        variant="secondary"
-                        onClick={() => confirm(`invoices/${id}/mark-sent`, 'Mark invoice as sent')}
-                      >
-                        <Check size={16} />
-                        Mark as sent
-                      </Button>
                       <Button onClick={() => setModal('issue')}>
                         <Send size={16} />
                         Issue invoice
@@ -1183,34 +1121,6 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                         Email invoice
                       </Button>
                     )}
-                  {deletes && record.capabilities?.canCloseAsBadDebt && (
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setBadDebtReason('');
-                        setModal('baddebt');
-                      }}
-                    >
-                      Close as bad debt
-                    </Button>
-                  )}
-                  {deletes && record.capabilities?.canDelete && (
-                    <Button variant="ghost" onClick={() => setModal('deleteDraft')}>
-                      <Trash2 size={16} />
-                      Delete draft
-                    </Button>
-                  )}
-                  {deletes && record.capabilities?.canVoid && (
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setVoidReason('DUPLICATE');
-                        setModal('void');
-                      }}
-                    >
-                      Void invoice
-                    </Button>
-                  )}
                   {edits && record.capabilities?.canReopen && (
                     <Button variant="secondary" onClick={() => confirm(`invoices/${id}/reopen`, 'Reopen invoice')}>
                       <RotateCcw size={16} />
@@ -1225,6 +1135,69 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                   )}
                 </>
               )}
+              <MoreActions>
+                {(kind === 'quotes' || kind === 'invoices') && record.client?.id && seesClientHub(user) && (
+                  <Link className="button secondary" href={previewHref(record.client.id, { id: record.id, kind })}>
+                    <Eye size={15} />
+                    Preview as client
+                  </Link>
+                )}
+                {(kind === 'quotes' || kind === 'jobs') && edits && pricing && (
+                  <Button variant="ghost" onClick={() => setModal('similar')}>
+                    Create similar
+                  </Button>
+                )}
+                {kind === 'invoices' && edits && status === 'DRAFT' && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => confirm(`invoices/${id}/mark-sent`, 'Mark invoice as sent')}
+                  >
+                    <Check size={16} />
+                    Mark as sent
+                  </Button>
+                )}
+                {kind === 'quotes' && quoteMay.archive && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => confirm(`quotes/${id}/transition`, 'Archive quote', { action: 'archive' })}
+                  >
+                    Archive
+                  </Button>
+                )}
+                {kind === 'invoices' && deletes && record.capabilities?.canCloseAsBadDebt && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setBadDebtReason('');
+                      setModal('baddebt');
+                    }}
+                  >
+                    Close as bad debt
+                  </Button>
+                )}
+                {kind === 'invoices' && deletes && record.capabilities?.canDelete && (
+                  <Button variant="ghost" onClick={() => setModal('deleteDraft')}>
+                    <Trash2 size={16} />
+                    Delete draft
+                  </Button>
+                )}
+                {kind === 'invoices' && deletes && record.capabilities?.canVoid && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setVoidReason('DUPLICATE');
+                      setModal('void');
+                    }}
+                  >
+                    Void invoice
+                  </Button>
+                )}
+                {kind === 'jobs' && deletes && (
+                  <Button variant="ghost" onClick={() => setModal('delete')}>
+                    Delete
+                  </Button>
+                )}
+              </MoreActions>
             </>
           )}
         </div>
@@ -1237,8 +1210,20 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
               {record.client?.name || 'View client'}
               <ChevronRight size={17} />
             </Link>
-            {record.client?.email && <p className="muted">{record.client.email}</p>}
-            {record.client?.phone && <p className="muted">{record.client.phone}</p>}
+            {record.client?.email && (
+              <p>
+                <a className="contact-link" href={`mailto:${record.client.email}`}>
+                  {record.client.email}
+                </a>
+              </p>
+            )}
+            {record.client?.phone && (
+              <p>
+                <a className="contact-link" href={`tel:${record.client.phone}`}>
+                  {record.client.phone}
+                </a>
+              </p>
+            )}
             <div className="divider" />
             <div className="property-compact">
               <MapPin size={18} />
@@ -1377,6 +1362,15 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
               </span>
             </div>
           )}
+          {kind === 'jobs' && (
+            <JobVisits
+              job={record}
+              user={user}
+              refresh={refresh}
+              notify={notify}
+              onSchedule={() => setModal('visit')}
+            />
+          )}
           {user.role !== 'FIELD' &&
             (kind === 'requests' ? (
               <section className="card">
@@ -1493,18 +1487,18 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
                 </div>
               </section>
             ))}
+          {kind === 'jobs' && (
+            <JobOperations
+              job={record}
+              refresh={refresh}
+              notify={notify}
+              canManage={user.role !== 'FIELD' && may({ area: 'jobs', level: 'EDIT' })}
+              canUpload={user.role === 'FIELD' || may({ area: 'jobs', level: 'EDIT' })}
+            />
+          )}
           {kind === 'requests' && <BookingApproval request={record} user={user} notify={notify} />}
           {kind === 'requests' && <RequestWorkflow request={record} user={user} notify={notify} />}
           {kind === 'requests' && <RequestFormAnswers request={record} />}
-          {kind === 'jobs' && (
-            <JobVisits
-              job={record}
-              user={user}
-              refresh={refresh}
-              notify={notify}
-              onSchedule={() => setModal('visit')}
-            />
-          )}
           {kind === 'invoices' && user.role !== 'FIELD' && <InvoiceProgress invoice={record} />}
           {kind === 'invoices' && user.role !== 'FIELD' && (
             <InvoiceDeposits invoice={record} onChanged={notify} allowed={may({ switch: 'payments' })} />
@@ -1597,15 +1591,6 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
               refresh={refresh}
               notify={notify}
               canSend={may({ switch: 'clientCommunications' })}
-            />
-          )}
-          {kind === 'jobs' && (
-            <JobOperations
-              job={record}
-              refresh={refresh}
-              notify={notify}
-              canManage={user.role !== 'FIELD' && may({ area: 'jobs', level: 'EDIT' })}
-              canUpload={user.role === 'FIELD' || may({ area: 'jobs', level: 'EDIT' })}
             />
           )}
           {user.role !== 'FIELD' && (

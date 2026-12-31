@@ -566,3 +566,101 @@
     width: 100%;
   }
 }
+
+/* The heading of a record: its name, then what can be done with it. */
+.more-actions {
+  position: relative;
+}
+.more-list {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 34px #14281f33;
+}
+.more-list > .button {
+  justify-content: flex-start;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-color: transparent;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.more-list > .button:hover {
+  background: #f0f5ea;
+}
+.detail-heading {
+  align-items: flex-start;
+  gap: 12px 25px;
+  margin-bottom: 16px;
+}
+.detail-heading > div:first-child {
+  min-width: min(260px, 100%);
+}
+.detail-heading h1 {
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+.contact-link {
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+.contact-link:hover {
+  text-decoration: underline;
+}
+.client-layout-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.client-layout-bar > .button {
+  margin-left: auto;
+}
+.client-layout-bar .history-tabs {
+  margin: 0;
+  border: 0;
+}
+@media (max-width: 760px) {
+  .more-list > .button {
+    min-height: 44px;
+  }
+  .detail-heading > .action-group {
+    width: 100%;
+  }
+  /* The next step first and widest. */
+  .detail-heading > .action-group > .button.primary {
+    order: -1;
+    flex: 1 1 100%;
+  }
+  .detail-heading > .action-group > .more-actions {
+    margin-left: auto;
+  }
+  .client-layout-bar {
+    flex-wrap: wrap;
+  }
+  /* On a phone the work comes before the less important cards of the side column. */
+  .detail-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .detail-grid > .detail-sidebar {
+    display: contents;
+  }
+  .detail-grid > .detail-main {
+    order: 1;
+  }
+  .detail-grid > .detail-sidebar > :not(:first-child, .balance-card) {
+    order: 2;
+  }
+}

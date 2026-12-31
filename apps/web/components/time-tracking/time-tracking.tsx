@@ -21,7 +21,7 @@ import { can } from '@/lib/permissions';
 import { useCollection, useResource } from '@/lib/hooks';
 import { dateLabel, durationLabel, shiftDate } from '@/lib/time-presentation';
 import type { TimeCategory, TimeEntry, Timesheet } from '@/lib/time-types';
-import { Button, ErrorMessage, Loading, Select } from '../ui';
+import { Button, ErrorMessage, Loading, MoreActions, Select } from '../ui';
 import type { PageProps } from '../workspace';
 import { DeleteEntryDialog, EntryDialog, EntryHistoryDialog, EntryLocationsDialog, TimerDialog } from './entry-dialogs';
 import { recordedDuration, TimeEntryTable, WeeklyTotals } from './entry-table';
@@ -195,7 +195,7 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
           </span>
           <div>
             <small>{timerName}</small>
-            <h2>{active?.categoryName || (timer.loading ? 'Checking timer…' : 'Ready when you are')}</h2>
+            <h2>{active?.categoryName || (timer.loading ? 'Checking timer…' : 'No timer running')}</h2>
             <p>
               {active
                 ? [
@@ -206,14 +206,14 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
                   ]
                     .filter(Boolean)
                     .join(' · ')
-                : 'Track an activity, then switch or stop when you’re done.'}
+                : 'Start one when you begin to work.'}
             </p>
           </div>
         </div>
         <div className="time-timer-controls">
           <div className="time-live-clock" aria-label={`Elapsed ${durationLabel(elapsed)}`}>
             <strong>{durationLabel(elapsed, true)}</strong>
-            <small>{active ? breakText(breakNow) || 'Timer running' : 'No active timer'}</small>
+            <small>{active ? breakText(breakNow) || 'Timer running' : ''}</small>
           </div>
           <div className="time-timer-buttons">
             {active ? (
@@ -281,6 +281,11 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
           <Button variant="ghost" onClick={() => setDay(companyDateKey(new Date()))}>
             Today
           </Button>
+          {view === 'week' && sheet.data?.days.length ? (
+            <span className="time-period-label" title={getTimeZone()}>
+              {dateLabel(sheet.data.days[0])} – {dateLabel(sheet.data.days.at(-1)!)}
+            </span>
+          ) : null}
         </div>
         <div className="time-filter-controls">
           <div className="segmented" role="group" aria-label="Timesheet view">
@@ -321,24 +326,8 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
           >
             <RefreshCw size={17} />
           </button>
-          {office && (
-            <button
-              className="icon-button"
-              aria-label="Time tracking settings"
-              onClick={() => setDialog({ type: 'settings' })}
-            >
-              <Settings2 size={18} />
-            </button>
-          )}
         </div>
       </div>
-      <p className="time-period-label">
-        {sheet.data?.days.length
-          ? `${dateLabel(sheet.data.days[0], { year: 'numeric' })}${view === 'week' ? ` – ${dateLabel(sheet.data.days.at(-1)!, { year: 'numeric' })}` : ''} · `
-          : ''}
-        {getTimeZone()}
-        <span>Running totals refresh every 30 seconds.</span>
-      </p>
       {sheet.error && <ErrorMessage message={sheet.error} retry={sheet.reload} />}
       {sheet.data && (
         <div className="time-summary-grid">
@@ -348,28 +337,28 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
               seconds: sheet.data.totals.totalSeconds,
               icon: Clock3,
               tone: 'green',
-              detail: 'Stopped entries',
+              detail: 'Finished entries',
             },
             {
               label: 'Payable time',
               seconds: sheet.data.totals.payableSeconds,
               icon: Wallet,
               tone: 'blue',
-              detail: 'Includes all review states',
+              detail: 'Approved or not',
             },
             {
               label: 'Unpaid time',
               seconds: sheet.data.totals.unpaidSeconds,
               icon: Coffee,
               tone: 'amber',
-              detail: 'Excluded from payable hours',
+              detail: 'Breaks and the like',
             },
             {
               label: 'Running time',
               seconds: sheet.data.totals.runningSeconds,
               icon: Play,
               tone: 'purple',
-              detail: 'Not yet recorded',
+              detail: 'Counted when stopped',
             },
           ].map((item) => (
             <div className="metric-card" key={item.label}>
@@ -388,13 +377,9 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
         </div>
       )}
 
-      {view === 'week' && sheet.data && <WeeklyTotals sheet={sheet.data} />}
       <section className="card table-card time-entries-card">
         <div className="table-toolbar">
           <div className="toolbar-left">
-            <h2>
-              Time entries <span className="count">{visibleEntries.length}</span>
-            </h2>
             <Select
               aria-label="Filter review status"
               value={reviewStatus}
@@ -405,38 +390,46 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
               <option value="APPROVED">Approved</option>
               <option value="PAID">Paid</option>
             </Select>
+            {office && (
+              <label className="inline-checkbox">
+                <input
+                  type="checkbox"
+                  checked={includeDeleted}
+                  onChange={(event) => setIncludeDeleted(event.target.checked)}
+                />
+                Show deleted
+              </label>
+            )}
           </div>
-          {(user.role !== 'OFFICE' || can(user, { ownTime: true })) && (
-            <Button onClick={() => setDialog({ type: 'new' })} disabled={!canCreate}>
-              <Plus size={16} />
-              Add time
-            </Button>
-          )}
-        </div>
-        {office && (
-          <div className="time-entry-options">
-            <label>
-              <input
-                type="checkbox"
-                checked={includeDeleted}
-                onChange={(event) => setIncludeDeleted(event.target.checked)}
-              />
-              Show deleted entries
-            </label>
-            <div>
-              <Button variant="ghost" onClick={() => setDialog({ type: 'approve' })}>
-                <CheckCheck size={15} />
-                Approve time
-              </Button>
+          <div className="action-group">
+            <MoreActions>
+              {office && (
+                <Button variant="ghost" onClick={() => setDialog({ type: 'approve' })}>
+                  <CheckCheck size={15} />
+                  Approve time
+                </Button>
+              )}
               {user.role === 'ADMIN' && (
                 <Button variant="ghost" onClick={() => setDialog({ type: 'payroll' })}>
                   <ShieldCheck size={15} />
                   Confirm payroll
                 </Button>
               )}
-            </div>
+              {office && (
+                <Button variant="ghost" onClick={() => setDialog({ type: 'settings' })}>
+                  <Settings2 size={15} />
+                  Time tracking settings
+                </Button>
+              )}
+            </MoreActions>
+            {(user.role !== 'OFFICE' || can(user, { ownTime: true })) && (
+              <Button onClick={() => setDialog({ type: 'new' })} disabled={!canCreate}>
+                <Plus size={16} />
+                Add time
+              </Button>
+            )}
           </div>
-        )}
+        </div>
         {entriesResource.loading && !entries.length ? (
           <Loading />
         ) : entriesResource.error ? (
@@ -456,9 +449,7 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
           <span>
             {includeDeleted
               ? `Showing ${deletedOffset + (entries.length ? 1 : 0)}–${deletedOffset + entries.length} of ${deletedEntries.data?.total || 0} entries${reviewStatus ? ' (review filter applies to this page)' : ''}`
-              : `${visibleEntries.length} entries`}{' '}
-            · durations on entries are their full recorded duration; daily totals include only time within the selected
-            dates.
+              : `${visibleEntries.length} entries`}
           </span>
           {includeDeleted && (
             <div>
@@ -480,6 +471,8 @@ export function TimeTracking({ user, refresh, notify }: PageProps) {
           )}
         </div>
       </section>
+      {/* One person's week is in the figures above. */}
+      {view === 'week' && sheet.data && sheet.data.users.length > 1 && <WeeklyTotals sheet={sheet.data} />}
 
       {dialog?.type === 'timer' && offered && (
         <TimerDialog

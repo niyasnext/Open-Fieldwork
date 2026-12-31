@@ -54,9 +54,7 @@ export function JobVisits({
         <SectionTitle
           title="Visits"
           description={
-            job.recurrence
-              ? `${describeRecurrence(job.recurrence, seriesDay)} · manual invoicing`
-              : 'The plan for getting this job done.'
+            job.recurrence ? `${describeRecurrence(job.recurrence, seriesDay)} · manual invoicing` : undefined
           }
           action={
             job.status === 'ACTIVE' &&

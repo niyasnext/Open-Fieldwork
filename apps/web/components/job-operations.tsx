@@ -124,16 +124,13 @@ export function JobOperations({
             ))}
           </div>
         ) : (
-          <Empty
-            title="A clear checklist, a consistent job"
-            text="Add the steps your team should complete on this job."
-          />
+          <Empty title="No tasks yet" text="Add the steps your team should complete on this job." />
         )}
       </section>
       <section className="card">
         <SectionTitle
           title="Internal notes"
-          description="Keep the whole team in the loop."
+          description="Only your team sees these."
           action={
             canUpload && (
               <Button variant="ghost" onClick={() => setModal('note')}>
@@ -167,7 +164,7 @@ export function JobOperations({
             ))}
           </div>
         ) : (
-          <Empty title="No notes yet" text="Share useful details, updates, or field observations with your team." />
+          <Empty title="No notes yet" text="Details, updates or what you saw on site." />
         )}
       </section>
       <Attachments
@@ -416,10 +413,7 @@ function Attachments({
         </div>
       ) : (
         !waitingFiles.length && (
-          <Empty
-            title="Keep the important details together"
-            text="Add job photos, plans, and documents for your team."
-          />
+          <Empty title="No files yet" text="Add job photos, plans, and documents for your team." />
         )
       )}
     </section>

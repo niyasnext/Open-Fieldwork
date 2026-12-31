@@ -274,7 +274,7 @@ export function CreateMenu({ user }: { user: User }) {
       <button
         type="button"
         ref={button}
-        className="button primary"
+        className="button secondary"
         aria-expanded={open}
         aria-label="New record"
         onClick={() => setOpen((value) => !value)}

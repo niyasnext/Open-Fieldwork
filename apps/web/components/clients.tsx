@@ -61,7 +61,18 @@ import {
   type ClientSection,
 } from '@/lib/client-layout';
 import { useCreateForm, useCollection, useDebouncedValue, useResource } from '@/lib/hooks';
-import { Badge, Button, Empty, ErrorMessage, Loading, SearchField, SectionTitle, Select, Modal } from './ui';
+import {
+  Badge,
+  Button,
+  Empty,
+  ErrorMessage,
+  Loading,
+  SearchField,
+  SectionTitle,
+  Select,
+  Modal,
+  MoreActions,
+} from './ui';
 import { ClientForm, ClassificationManager, ContactForm, PropertyForm } from './crm-forms';
 import { nameDetail } from '@/lib/client-names';
 import { emailRows, emailTypeLabel, phoneRows, phoneTypeLabel } from '@/lib/contact-methods';
@@ -167,11 +178,10 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
               <Plus size={19} />
             </span>
             <div>
-              <small>New clients this year</small>
-              <strong>{summary.data.newClientsYtd}</strong>
-              <small className="summary-detail">
-                Leads become clients with a job, a sent invoice or an approved quote.
+              <small title="Leads become clients with a job, a sent invoice or an approved quote.">
+                New clients this year
               </small>
+              <strong>{summary.data.newClientsYtd}</strong>
             </div>
           </div>
         </div>
@@ -179,9 +189,6 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
       <section className="card table-card client-directory-card">
         <div className="table-toolbar">
           <div className="toolbar-left">
-            <h2>
-              Client directory <span className="count">{total}</span>
-            </h2>
             <SearchField
               value={search}
               onChange={(value) => {
@@ -192,24 +199,26 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
             />
           </div>
           <div className="action-group">
-            {user.role === 'ADMIN' && (
-              <>
-                <Button variant="secondary" onClick={() => setModal('import')}>
+            <MoreActions>
+              {can(user, { area: 'clients', level: 'EDIT' }) && (
+                <Button variant="ghost" onClick={() => setModal('labels')}>
+                  <Tags size={15} />
+                  Manage labels
+                </Button>
+              )}
+              {user.role === 'ADMIN' && (
+                <Button variant="ghost" onClick={() => setModal('import')}>
                   <Upload size={15} />
                   Import clients
                 </Button>
-                <Button variant="secondary" onClick={() => setModal('export')}>
+              )}
+              {user.role === 'ADMIN' && (
+                <Button variant="ghost" onClick={() => setModal('export')}>
                   <Download size={15} />
                   Export clients
                 </Button>
-              </>
-            )}
-            {can(user, { area: 'clients', level: 'EDIT' }) && (
-              <Button variant="secondary" onClick={() => setModal('labels')}>
-                <Tags size={15} />
-                Manage labels
-              </Button>
-            )}
+              )}
+            </MoreActions>
             {listed && can(user, { area: 'clients', level: 'EDIT' }) && (
               <Button onClick={() => setCreate(true)}>
                 <Plus size={16} />
@@ -357,7 +366,7 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
           <ErrorMessage message={resource.error} retry={resource.reload} />
         ) : clients.length ? (
           <div className="table-scroll">
-            <table>
+            <table className="stack">
               <thead>
                 <tr>
                   {selectable && (
@@ -419,7 +428,7 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
                         <small>{client.phone || 'No phone'}</small>
                       </div>
                     </td>
-                    <td>
+                    <td className={client.tags?.length ? undefined : 'cell-empty'}>
                       <div className="tag-chips">
                         {client.tags?.length
                           ? client.tags.map((tag) => (
@@ -430,15 +439,17 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
                           : '—'}
                       </div>
                     </td>
-                    <td>{client.leadSource?.name || '—'}</td>
-                    <td>
+                    <td className="cell-empty">{client.leadSource?.name || '—'}</td>
+                    <td className="cell-empty">
                       <span className="inline-icon">
                         <MapPin size={13} />
                         {client.properties?.length || 0}
                       </span>
                     </td>
-                    <td className="muted">{client.lastActivityAt ? date(client.lastActivityAt) : '—'}</td>
-                    <td>
+                    <td className="muted" data-label="Active">
+                      {client.lastActivityAt ? date(client.lastActivityAt) : '—'}
+                    </td>
+                    <td className="cell-end">
                       <div className="row-actions">
                         <ClientRowMenu
                           client={client}
@@ -680,7 +691,7 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
           </div>
         ) : (
           <Empty
-            title={canEdit ? 'Add their first service property' : 'No service properties'}
+            title={'No service properties'}
             text={canEdit ? 'Save the addresses your team visits.' : 'The addresses your team visits appear here.'}
           />
         )}
@@ -767,8 +778,8 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
           </div>
         ) : (
           <Empty
-            title="The right person, easy to reach"
-            text="Add property managers, billing contacts, and other people your team works with."
+            title="No other contacts"
+            text="Add a property manager, a billing contact or anyone else your team deals with."
           />
         )}
       </section>
@@ -796,7 +807,6 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
         <div className="detail-identity">
           <span className="avatar large">{initials(client.name)}</span>
           <div>
-            <span className="eyebrow">CLIENT PROFILE</span>
             <h1>{client.name}</h1>
             {nameDetail(client) && <p className="client-name-detail">{nameDetail(client)}</p>}
             <div className="detail-subtitle">
@@ -813,12 +823,6 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
           </div>
         </div>
         <div className="action-group">
-          {seesClientHub(user) && (
-            <Link className="button secondary" href={previewHref(client.id)}>
-              <Eye size={14} />
-              View as client
-            </Link>
-          )}
           {can(user, { area: 'clients', level: 'EDIT' }) && (
             <PortalAccess
               clientId={client.id}
@@ -840,24 +844,32 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
               </Button>
             </>
           )}
-          {user.role === 'ADMIN' && (
-            <Button variant="ghost" onClick={() => setModal('archive')}>
-              {client.archived ? <RotateCcw size={14} /> : <Archive size={14} />}
-              {client.archived ? 'Reactivate' : 'Archive'}
-            </Button>
-          )}
-          {can(user, { area: 'clients', level: 'DELETE' }) && onMenu(user, 'clients') && (
-            <Button variant="ghost" onClick={() => setModal('merge')}>
-              <Merge size={14} />
-              Merge client
-            </Button>
-          )}
-          {can(user, { area: 'clients', level: 'DELETE' }) && (
-            <Button variant="ghost" onClick={() => setModal('delete')}>
-              <Trash2 size={14} />
-              Delete
-            </Button>
-          )}
+          <MoreActions>
+            {seesClientHub(user) && (
+              <Link className="button secondary" href={previewHref(client.id)}>
+                <Eye size={14} />
+                View as client
+              </Link>
+            )}
+            {user.role === 'ADMIN' && (
+              <Button variant="ghost" onClick={() => setModal('archive')}>
+                {client.archived ? <RotateCcw size={14} /> : <Archive size={14} />}
+                {client.archived ? 'Reactivate' : 'Archive'}
+              </Button>
+            )}
+            {can(user, { area: 'clients', level: 'DELETE' }) && onMenu(user, 'clients') && (
+              <Button variant="ghost" onClick={() => setModal('merge')}>
+                <Merge size={14} />
+                Merge client
+              </Button>
+            )}
+            {can(user, { area: 'clients', level: 'DELETE' }) && (
+              <Button variant="ghost" onClick={() => setModal('delete')}>
+                <Trash2 size={14} />
+                Delete
+              </Button>
+            )}
+          </MoreActions>
         </div>
       </div>
       {client.archived && (
@@ -985,12 +997,6 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
           </section>
         </aside>
         <div className="detail-main">
-          <div className="client-layout-bar">
-            <Button type="button" variant="ghost" onClick={() => setCustomizing(true)}>
-              <LayoutList size={15} />
-              Customize view
-            </Button>
-          </div>
           {customizing && (
             <Modal
               title="Customize view"
@@ -1037,22 +1043,30 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
               </footer>
             </Modal>
           )}
-          {tabs.length > 1 && (
-            <div className="history-tabs client-tabs" role="tablist" aria-label="Client sections">
-              {tabs.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === item.key}
-                  className={tab === item.key ? 'selected' : ''}
-                  onClick={() => setTab(item.key)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="client-layout-bar">
+            {tabs.length > 1 && (
+              <div className="history-tabs client-tabs" role="tablist" aria-label="Client sections">
+                {tabs.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === item.key}
+                    className={tab === item.key ? 'selected' : ''}
+                    onClick={() => setTab(item.key)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {tab !== 'communication' && tab !== 'files' && (
+              <Button type="button" variant="ghost" onClick={() => setCustomizing(true)}>
+                <LayoutList size={15} />
+                Customize view
+              </Button>
+            )}
+          </div>
           {communicationsAllowed && tab === 'communication' ? (
             <ClientCommunicationList resource={communications} clientId={client.id} />
           ) : filesAllowed && tab === 'files' ? (
