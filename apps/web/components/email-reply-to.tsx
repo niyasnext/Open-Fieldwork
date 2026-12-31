@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { save } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
@@ -78,7 +79,9 @@ export function EmailReplyToSettings({ notify }: { notify: (message: string) => 
             </Field>
           ))}
           {!data.companyEmail && data.canManage && (
-            <p className="muted email-reply-note">Add a company email in the company profile to send replies there.</p>
+            <p className="muted email-reply-note">
+              <Link href="/settings/company">Add a company email</Link> to send replies there.
+            </p>
           )}
           {error && <ErrorMessage message={error} />}
         </div>
@@ -105,7 +108,7 @@ export function ReplyToPicker({
   return (
     <Field
       label="Replies go to"
-      hint="For this email only. Administrators set the default in Settings → Email replies and notifications."
+      hint="For this email only. Administrators set the default in Settings → Email replies and delivery."
     >
       <Select
         aria-label="Replies to this email go to"

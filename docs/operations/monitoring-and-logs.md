@@ -13,7 +13,7 @@ your uptime monitor at `https://<your-domain>/api/v1/health`, which exercises th
 The health endpoint also asks the database a question. While the database cannot be reached it answers `503`, and so does
 every other request that needs data; devices with offline changes keep them and send them again later. Storage and mail
 problems do not change the health answer. They show in the API log and in the screens that use them: a client's
-**Communication** tab lists the emails that failed or wait, and **Settings → Email delivery problems** the addresses that
+**Communication** tab lists the emails that failed or wait, and **Settings → Email replies and delivery** the addresses that
 are blocked after a bounce or a spam complaint.
 
 ## Logs
@@ -34,7 +34,7 @@ your log platform. Logs can contain email addresses and record identifiers; trea
 
 - API restarts or failing health checks.
 - Disk space of the PostgreSQL and storage volumes, and of backups.
-- Addresses blocked after a bounce or a spam complaint, in **Settings → Email delivery problems**.
+- Addresses blocked after a bounce or a spam complaint, in **Settings → Email replies and delivery**.
 - Age of the most recent successful backup.
 - Security advisories for Open Fieldwork and its base images ([security updates](security-updates.md)).
 

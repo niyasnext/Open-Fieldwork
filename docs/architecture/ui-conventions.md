@@ -58,6 +58,10 @@ not use; `components/navigation.tsx` draws them.
 - **New** opens the form of a record from any page through its address, such as `/quotes?new=1` (`useCreateForm`).
 - **Profile menu:** what is not daily work. For administrators Settings and the activity log; for everyone account security
   and signing out. At the bottom of the sidebar, and at the top right on a phone.
+- **Settings:** `lib/settings-sections.ts` lists every topic with its group, address (`/settings/<key>`) and search words, and
+  `components/settings.tsx` shows it. A new setting goes to the topic it belongs to; add a topic only when none fits. A
+  topic with one card shows the card's description and not its title, which the header already has. `useUnsaved` guards
+  fields outside a `Form`, so that leaving a topic asks before typed text is lost.
 - **Phones:** a bar at the bottom with the four most used pages and **More**. A menu of up to five entries fits completely.
 - **Folded menu:** icons only, chosen on each device; a tablet starts with it.
 

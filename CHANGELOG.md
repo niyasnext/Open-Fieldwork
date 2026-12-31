@@ -18,6 +18,9 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   a phone.
 - **New** in the header starts a client, request, quote, job, invoice or expense from any page.
 - Phones have a bar with the most used pages at the bottom. For field workers it holds every page.
+- **New Settings.** An overview with a search replaces the one page of 11,000 pixels. Each of the 19 topics has its own
+  page and address, such as `/settings/taxes`, and Team is one of them. Each form saves only its own fields, and leaving a
+  topic asks before typed text is lost.
 - The menu can be folded to icons. The header is one line and stays in view, and the slogans, date and footer are gone, so
   every page starts about 170 pixels higher.
 - A list that a person may not see says so, instead of showing an error of the server.

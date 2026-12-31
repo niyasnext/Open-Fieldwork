@@ -13,8 +13,8 @@ import {
 import { Field, Select, value } from './ui';
 import { countryOptions, currencyOf } from '@/lib/countries';
 
-/** Website, private address, tax registration and regional formats inside the company form. */
-export function CompanyDetailsFields({ company, weekStartsOn }: { company: Company; weekStartsOn?: number }) {
+/** Website, private address and tax registration inside the company form. */
+export function CompanyDetailsFields({ company }: { company: Company }) {
   return (
     <>
       <Field label="Website" hint="Shown on quotes, invoices, statements and the client portal.">
@@ -38,6 +38,14 @@ export function CompanyDetailsFields({ company, weekStartsOn }: { company: Compa
           <input name="taxRegistrationNumber" defaultValue={company.taxRegistrationNumber ?? ''} maxLength={60} />
         </Field>
       </div>
+    </>
+  );
+}
+
+/** How dates, times and weeks are shown. */
+export function FormatFields({ company, weekStartsOn }: { company: Company; weekStartsOn?: number }) {
+  return (
+    <>
       <div className="form-row">
         <Field label="Date format">
           <Select name="dateFormat" defaultValue={company.dateFormat ?? ''}>
@@ -143,8 +151,18 @@ export function BusinessHoursFields({ company }: { company: Company }) {
   );
 }
 
-/** Request fields for the company form's settings. */
+/** Request fields of the company details form. */
 export function companyDetailsPayload(data: FormData) {
+  return {
+    website: value(data, 'website').trim() || null,
+    keepAddressPrivate: data.get('keepAddressPrivate') === 'on',
+    taxRegistrationName: value(data, 'taxRegistrationName').trim() || null,
+    taxRegistrationNumber: value(data, 'taxRegistrationNumber').trim() || null,
+  };
+}
+
+/** Request fields of the region form. */
+export function regionPayload(data: FormData) {
   const enabled = data.get('businessHoursEnabled') === 'on';
   const rows = Object.fromEntries(
     weekdays.map(({ key }) => [
@@ -157,10 +175,6 @@ export function companyDetailsPayload(data: FormData) {
     ]),
   ) as Record<Weekday, HoursRow>;
   return {
-    website: value(data, 'website').trim() || null,
-    keepAddressPrivate: data.get('keepAddressPrivate') === 'on',
-    taxRegistrationName: value(data, 'taxRegistrationName').trim() || null,
-    taxRegistrationNumber: value(data, 'taxRegistrationNumber').trim() || null,
     dateFormat: (value(data, 'dateFormat') || null) as Company['dateFormat'],
     timeFormat: (value(data, 'timeFormat') || null) as Company['timeFormat'],
     businessHours: enabled ? hoursFromRows(rows) : null,

@@ -28,7 +28,7 @@ By default there is no website, the address is shown, no hours are set and forma
 - Validation errors are 400. Two of them check the stored settings merged with the request: "Enter both the tax registration type and its number, or neither" and "Set business hours before showing them to clients".
 - `GET /auth/me` returns the company `dateFormat` and `timeFormat` for the web.
 
-The first day of the week stays in `GET/PATCH /time-settings` (`weekStartsOn`). The company settings form edits it, and it starts both the schedule week and timesheet weeks.
+The first day of the week stays in `GET/PATCH /time-settings` (`weekStartsOn`). Settings → Region and hours edits it, and it starts both the schedule week and timesheet weeks.
 
 ## Where the settings apply
 
@@ -67,7 +67,7 @@ The first day of the week stays in `GET/PATCH /time-settings` (`weekStartsOn`). 
 - **Fallback:** if the stored logo cannot be read, the PDF is still produced with the company name and the failure is logged.
 - **Checklist PDFs:** saved checklist PDFs (downloads and emailed copies) carry the logo above the company name. Every PDF produced for clients shows the logo (quotes, invoices, accepted versions, statements, receipts, signed jobs and checklists).
 
-**Web:** a Branding card in Settings (administrators) offers Add, Replace and Remove logo with a preview, color pickers with HEX fields, the logo size and the header checkboxes. The portal header shows the logo on a light chip. Request and booking forms show the logo and use the main brand color for their buttons (see [request-forms.md](request-forms.md)).
+**Web:** Settings → Branding (administrators) offers Add, Replace and Remove logo with a preview, color pickers with HEX fields, the logo size and the header checkboxes. The portal header shows the logo on a light chip. Request and booking forms show the logo and use the main brand color for their buttons (see [request-forms.md](request-forms.md)).
 
 **Emails:**
 
@@ -99,7 +99,7 @@ The SQL rules are in migration 051.
   - **Account balance:** the client's open invoice balances less unapplied credit, under the balance due.
   - **Paid date:** "Paid on <date>" for paid invoices, from the latest payment.
 - **Web:**
-  - **Settings card:** a **Client document settings** card in Settings (administrators) with Quotes, Invoices and Jobs tabs and the deposit language; it confirms "Document settings updated.".
+  - **Settings card:** **Settings → Client documents** (administrators) with Quotes, Invoices and Jobs tabs and the deposit language; it confirms "Document settings updated.".
   - **New quotes:** start from the defaults (the new-quote form loads them).
   - **Quote editor:** the client view adds **Client signature line (PDF)**.
   - **Invoices:** each invoice page has a **Client view** card (Quantities, Unit prices, Line item totals, Late stamp when overdue, Account balance) with **Save client view**.
@@ -139,7 +139,7 @@ The settings form draws a sample PDF with the settings being edited, before they
   - **Header client fields:** when shown, the company's client custom fields (up to six) with the value "Sample".
 - **Same drawing as saving:** the preview uses the same renderer as the saved documents.
 - **Page layout:** the renderer keeps each section heading with its first line; a heading moves only when it would otherwise end a page, so page counts do not change.
-- **Web:** **Show preview** under the **Branding** card (with a Quote, Invoice or Job choice) and under **Client document settings** (following the tab). It draws again 0.6 s after each change, reads "A sample with your unsaved changes. Save to use them on new PDFs." and shows a color the preview cannot use yet as an error. Closed by default, so the settings page does not draw PDFs until asked.
+- **Web:** **Show preview** under **Branding** (with a Quote, Invoice or Job choice) and under **Client documents** (following the tab). It draws again 0.6 s after each change, reads "A sample with your unsaved changes. Save to use them on new PDFs." and shows a color the preview cannot use yet as an error. Closed by default, so the settings page does not draw PDFs until asked.
 - Tests: `tests/integration/document-preview.test.mjs`, `apps/api/src/documents/document-preview.test.ts`, `apps/web/tests/document-preview.test.cjs`.
 
 ## Legal links
@@ -152,13 +152,13 @@ Legal documents (Privacy Policy, Client Hub Terms, Data Retention and Deletion P
 - **Currency:** choosing a country sets `currency` to its currency. Beside a country, a different `currency` is 400 "The currency follows the country". The currency cannot change once quotes, jobs or invoices exist (409), so a country with another currency is refused then. Amounts are never converted.
 - **Amounts:** hundredths are kept for every currency. On screen, a currency without hundredths shows a whole amount without decimals ("¥165"), and every other currency shows two decimals, also one with thousandths ("KWD 165.00"). PDFs always print two decimals ("JPY 165.00").
 - **Tax Invoice:** an Australian company with a tax ID number prints "Tax Invoice" as the invoice PDF's title and heading, and the portal calls its invoices "Tax Invoice" (`company.taxInvoice` in `GET /portal`).
-- **Web:** Company settings has **Country** (Australia, Canada, the United Kingdom and the United States first, then all by name; "Not chosen" until set) and shows the currency it sets. Without a country, the currency is chosen from a list.
+- **Web:** Settings → Region and hours has **Country** (Australia, Canada, the United Kingdom and the United States first, then all by name; "Not chosen" until set) and shows the currency it sets. Without a country, the currency is chosen from a list.
 
 ## Time zone
 
 `timeZone` is an IANA name such as `America/New_York`; dates, the schedule and reminders are worked out in it. The API refuses a name it does not know. Choose it before you plan work: existing visits keep their moment in time, so after a change they show another time, and a visit without a time can show on the day before or after.
 
-- **Web:** Company settings has **Company time zone**, a text field with the zones the browser knows and UTC as suggestions; typing a part of the name searches them. A stored zone that the browser does not list stays in the field and in the list (`apps/web/lib/time-zones.ts`). The schedule uses the new zone as soon as the settings are saved.
+- **Web:** Settings → Region and hours has **Time zone**, a text field with the zones the browser knows and UTC as suggestions; typing a part of the name searches them. A stored zone that the browser does not list stays in the field and in the list (`apps/web/lib/time-zones.ts`). The schedule uses the new zone as soon as the settings are saved.
 
 ## Not supported
 

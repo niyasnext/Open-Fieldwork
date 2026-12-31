@@ -465,6 +465,27 @@
   .topbar-back {
     min-height: 44px;
   }
+  /* Beside a title only the arrow fits; screen readers still hear where it leads. */
+  .topbar-back:has(+ h1) {
+    min-width: 40px;
+    margin-right: -14px;
+    padding-right: 0;
+  }
+  .topbar-back:has(+ h1) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .topbar h1 {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  .topbar:has(.topbar-back + h1) {
+    flex-wrap: nowrap;
+  }
   .create-menu .button {
     width: 40px;
     min-height: 40px;

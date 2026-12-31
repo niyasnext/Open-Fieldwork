@@ -1,9 +1,12 @@
 'use client';
+import { useRouter } from 'next/navigation';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -292,29 +295,30 @@ export function Modal({
         <DialogContext value={{ unsaved, leave }}>{children}</DialogContext>
       </div>
       {leaving && (
-        <Modal
-          title="Discard changes?"
-          subtitle="What you typed here has not been saved."
-          onClose={() => setLeaving(null)}
-        >
-          <div className="form-footer">
-            <Button type="button" variant="secondary" onClick={() => setLeaving(null)}>
-              Keep editing
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              onClick={() => {
-                setLeaving(null);
-                leaving();
-              }}
-            >
-              Discard changes
-            </Button>
-          </div>
-        </Modal>
+        <DiscardChanges
+          onKeep={() => setLeaving(null)}
+          onDiscard={() => {
+            setLeaving(null);
+            leaving();
+          }}
+        />
       )}
     </dialog>
+  );
+}
+
+function DiscardChanges({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
+  return (
+    <Modal title="Discard changes?" subtitle="What you typed here has not been saved." onClose={onKeep}>
+      <div className="form-footer">
+        <Button type="button" variant="secondary" onClick={onKeep}>
+          Keep editing
+        </Button>
+        <Button type="button" variant="danger" onClick={onDiscard}>
+          Discard changes
+        </Button>
+      </div>
+    </Modal>
   );
 }
 
@@ -372,6 +376,65 @@ export function Form({
         </Button>
       </footer>
     </form>
+  );
+}
+
+/** Says that the dialog or page around it holds something that would be lost, for fields outside a `Form`. */
+export function useUnsaved(changed: boolean) {
+  const id = useId();
+  const unsaved = useContext(DialogContext)?.unsaved;
+  useEffect(() => {
+    if (!unsaved || !changed) return;
+    unsaved.add(id);
+    return () => {
+      unsaved.delete(id);
+    };
+  }, [unsaved, changed, id]);
+}
+
+/** A page with forms: following a link or closing the tab asks first when something typed would be lost. */
+export function UnsavedChanges({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [unsaved] = useState(() => new Set<string>());
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const leave = useCallback(
+    (action: () => void) => {
+      if (unsaved.size) setLeaving(() => action);
+      else action();
+    },
+    [unsaved],
+  );
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (unsaved.size) event.preventDefault();
+    };
+    const follow = (event: MouseEvent) => {
+      if (!unsaved.size || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (!link || link.target || link.hasAttribute('download') || link.origin !== window.location.origin) return;
+      if (link.pathname === window.location.pathname) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const address = link.pathname + link.search;
+      setLeaving(() => () => {
+        unsaved.clear();
+        router.push(address);
+      });
+    };
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', follow, true);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', follow, true);
+    };
+  }, [unsaved, router]);
+  const context = useMemo(() => ({ unsaved, leave }), [unsaved, leave]);
+  return (
+    <DialogContext value={context}>
+      {children}
+      {leaving && <DiscardChanges onKeep={() => setLeaving(null)} onDiscard={leaving} />}
+    </DialogContext>
   );
 }
 

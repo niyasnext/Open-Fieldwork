@@ -26,7 +26,7 @@ test('Bounces and complaints are worded for people, and the setup line says wher
   );
   assert.match(
     deliverability.communicationErrorText('RECIPIENT_SUPPRESSED'),
-    /Settings → Email delivery problems, then retry/,
+    /Settings → Email replies and delivery, then retry/,
   );
   assert.match(deliverability.communicationErrorText('RECIPIENT_NOT_ALLOWED'), /allowed for testing/);
   assert.match(deliverability.communicationErrorText('RELAY_RECIPIENT_NOT_ACCEPTED'), /refused every recipient/);

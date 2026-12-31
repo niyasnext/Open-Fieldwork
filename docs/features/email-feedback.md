@@ -50,7 +50,7 @@ SES identity notifications (`notificationType`) and configuration-set event publ
 - **Sending.** Before each email is sent (client, staff and account-security email alike), suppressed addresses are removed from its recipients and blind copies. If nobody is left, the email becomes `NEEDS_CONFIGURATION` with `RECIPIENT_SUPPRESSED` and is not sent. Otherwise it goes to the others, and the accepted recipients, the kept copy and reminder records name only them.
 - **Allowing an address again.** Administrators only: `GET /api/v1/email-deliverability` (setup state, suppressions in force and the last 100 allowed again, the last 100 bounce, complaint and delivery reports) and `POST /api/v1/email-deliverability/suppressions/:id/lift` with `{ reason }` (1–500 characters; audited `email.suppression_lifted`; 409 `ALREADY_LIFTED` the second time). The lifted row is kept; a new bounce or complaint suppresses the address again.
 - **Retrying.** The client's Communication tab offers Retry on failed or held emails (`POST /communications/:id/retry`), which is how an email held for a suppressed address goes out once it is allowed again.
-- **Screens.** Settings → Email delivery problems (administrators) lists the suppressed addresses with Allow again, the addresses allowed again, recent reports and whether feedback is set up. The Communication tab words `RECIPIENT_SUPPRESSED` and shows bounces and complaints on each email.
+- **Screens.** Settings → Email replies and delivery (administrators) lists the suppressed addresses with Allow again, the addresses allowed again, recent reports and whether feedback is set up. The Communication tab words `RECIPIENT_SUPPRESSED` and shows bounces and complaints on each email.
 
 ## Database (migration 113)
 

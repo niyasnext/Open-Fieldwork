@@ -86,7 +86,9 @@ test('long words and small screens do not push a page sideways', async ({ page }
     for (const [path, ready] of [
       [`/clients/${client.id}`, page.getByRole('heading', { level: 1, name: 'Riverton Property Management' })],
       [`/quotes/${quote.id}`, page.getByRole('heading', { name: 'Custom fields' })],
-      ['/settings', page.getByText('Visit reminder 1')],
+      ['/settings', page.getByRole('link', { name: /^Taxes/ })],
+      ['/settings/region', page.getByLabel('Time zone')],
+      ['/settings/appointment-reminders', page.getByText('Visit reminder 1')],
     ]) {
       await page.goto(path);
       await expect(ready.first()).toBeVisible();

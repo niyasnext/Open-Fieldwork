@@ -14,7 +14,7 @@ import {
   type EmailTemplate,
   type EmailTemplateKind,
 } from '@/lib/email-templates';
-import { Button, ErrorMessage, Field, Loading, SectionTitle, Select } from './ui';
+import { Button, ErrorMessage, Field, Loading, SectionTitle, Select, useUnsaved } from './ui';
 
 /** Settings → Email templates, for administrators. */
 export function EmailTemplateSettings({ notify }: { notify: (message: string) => void }) {
@@ -56,6 +56,7 @@ function TemplateEditor({ template, onSaved }: { template: EmailTemplate; onSave
     bodyRef = useRef<HTMLTextAreaElement>(null),
     last = useRef<'subject' | 'body'>('body');
   const dirty = subject !== template.subject || body !== template.body;
+  useUnsaved(dirty);
   function insert(token: string) {
     if (!token) return;
     const field = last.current === 'subject' ? subjectRef.current : bodyRef.current;

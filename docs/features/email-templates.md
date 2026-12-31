@@ -39,8 +39,8 @@ Unknown variables, variables of the other kind and stray braces are refused when
 
 ## Web
 
-- **Settings > Email templates** (administrators): one editor per email with Subject, Message, **Insert variable** (at the caret of the field last used), **Preview** with sample values, **Save template** and, for a customised one, **Use built-in**.
-- **Send dialogs** (Mark as sent, Issue invoice, Email invoice for one invoice): a **Message** box filled from the template ("Changes apply to this email only. Administrators set the defaults in Settings > Email templates."). Only a changed message is sent with the request.
+- **Settings → Email templates** (administrators): one editor per email with Subject, Message, **Insert variable** (at the caret of the field last used), **Preview** with sample values, **Save template** and, for a customised one, **Use built-in**.
+- **Send dialogs** (Mark as sent, Issue invoice, Email invoice for one invoice): a **Message** box filled from the template ("Changes apply to this email only. Administrators set the defaults in Settings → Email templates."). Only a changed message is sent with the request.
 
 ## Automatic client emails
 
@@ -97,7 +97,7 @@ For requests, quotes, jobs and invoices, replies to the client emails of that ty
 - **Each email.** Mark as sent (`replyTo` on the send and request_reapproval transitions), Issue invoice and Email invoice for one invoice (`replyTo` on the issue body and the delivery input; 400 for more than one invoice) take a choice for that email only, checked like the setting.
 - **The Reply-To header.** When a client email is sent, its Reply-To is the email's own choice, else the type's, else the sender. A person who is no longer active, or a company email that was removed, falls back in turn to the sender (an active person recorded as `senderId` on the email, or the follow-up's sender), the company email and the first administrator. Emails that belong to no one type (a general client email, the client hub login link) reply to the sender, else the company email; reminders, appointment reminders and automations take their record's type. Staff notices carry no Reply-To.
 - **Notices.** The type's chosen person (while still eligible), else the company email when replies go there, else every active administrator gets that type's notices: new online requests (REQUESTS), quote approvals and change requests (QUOTES) and a job follow-up answer (`job.follow_up_answered`, JOBS: "Feedback on job #N from <client>: <score>/10" with the comment). There are no notices for INVOICES: an online payment or deposit does not email staff.
-- **Web.** Settings > Email replies and notifications: one select per type for administrators (saved on change), a sentence per type for others. The Mark as sent, Issue invoice and Email invoice dialogs have "Replies go to", which starts at the type's setting.
+- **Web.** Settings → Email replies and delivery: one select per type for administrators (saved on change), a sentence per type for others. The Mark as sent, Issue invoice and Email invoice dialogs have "Replies go to", which starts at the type's setting.
 - **Tests.** `tests/integration/email-reply-to.test.mjs` (settings and eligibility, the header for default, chosen, per-email, inactive and automatic emails, notices and the quote reply setting), the quote-replies, request-forms, invoice-delivery and email-attachments suites, and `apps/web/tests/email-reply-to.test.cjs`.
 
 ## Not supported

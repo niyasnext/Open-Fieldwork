@@ -1848,28 +1848,6 @@ fieldset.form-fields {
   min-width: 170px;
   white-space: normal;
 }
-.settings-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
-  gap: 24px;
-}
-.settings-grid > .card {
-  max-width: 800px;
-}
-.settings-note h2 {
-  margin-top: 18px;
-  font-size: 17px;
-}
-.settings-note p {
-  font-size: 11px;
-  line-height: 1.9;
-  color: var(--muted);
-  margin: 12px 0 18px;
-}
-.settings-note h3 {
-  font-size: 13px;
-  color: var(--green);
-}
 .aging-chart {
   display: flex;
   flex-direction: column;
@@ -2248,12 +2226,6 @@ fieldset.form-fields {
   }
   .action-group {
     max-width: none;
-  }
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
-  .settings-grid > aside {
-    display: none;
   }
   .table-toolbar {
     flex-wrap: wrap;
@@ -12680,8 +12652,7 @@ th.numeric .sort-header {
   }
 }
 /* Notes in Email replies and notifications and where the company profile points to it */
-.email-reply-note,
-.settings-moved {
+.email-reply-note {
   font-size: 11px;
   line-height: 1.6;
   margin: 0 0 17px;

@@ -84,7 +84,12 @@ export function ChemicalsPage({ refresh, notify, user }: PageProps) {
           <FlaskConical size={18} />
           <span>
             Chemical tracking is off, so no new treatments can be recorded. Existing records stay available.
-            {user.role === 'ADMIN' ? ' Turn it on in Settings.' : ''}
+            {user.role === 'ADMIN' && (
+              <>
+                {' '}
+                <Link href="/settings/chemicals">Turn it on in Settings</Link>.
+              </>
+            )}
           </span>
         </div>
       )}
@@ -794,7 +799,9 @@ function TreatmentDialog({
                   </button>
                 )}
                 {!chemicals.length && (
-                  <p className="muted">Your chemicals list is empty. An administrator can add chemicals in Settings.</p>
+                  <p className="muted">
+                    Your chemicals list is empty. An administrator can add chemicals in Settings → Chemical tracking.
+                  </p>
                 )}
               </fieldset>
               <h3 className="treatment-heading">Application details</h3>

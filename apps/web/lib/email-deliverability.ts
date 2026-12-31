@@ -75,7 +75,7 @@ export function refusedNote(addresses: string[] | undefined) {
 /** Delivery errors that need words rather than a code. */
 export function communicationErrorText(code: string | null) {
   if (code === 'RECIPIENT_SUPPRESSED')
-    return 'Not sent: every recipient bounced or complained earlier. An administrator can allow the address again in Settings → Email delivery problems, then retry.';
+    return 'Not sent: every recipient bounced or complained earlier. An administrator can allow the address again in Settings → Email replies and delivery, then retry.';
   if (code === 'RECIPIENT_NOT_ALLOWED')
     return 'Not sent: the recipient is outside the email domains allowed for testing.';
   if (code === 'RELAY_RECIPIENT_NOT_ACCEPTED' || code === 'LOCAL_RECIPIENT_NOT_ACCEPTED')

@@ -48,6 +48,7 @@ import { PublicFeedback } from './job-follow-ups';
 import { ForgotPassword, ResetPassword } from './account-security';
 import { AccountSecurity, MfaLoginStep } from './two-step';
 import { isMfaChallenge } from '@/lib/mfa';
+import { settingsTitle } from './settings';
 import { ResponsiveSidebar } from './responsive-sidebar';
 import { CreateMenu, FoldButton, MainMenu, PageTabs, PhoneBar, ProfileMenu, useFoldedMenu } from './navigation';
 import { MentionsBell } from './mentions-bell';
@@ -158,7 +159,8 @@ export function Workspace() {
   if (!user) return <Login onLogin={loadUser} error={error} />;
   const menu = menuFor(user);
   const entry = entryOf(menu, page);
-  const name = pageName(page);
+  const settings = page === 'team' || (page === 'settings' && !!id);
+  const name = settings ? settingsTitle(page, id) : pageName(page);
   // A list or tool page that this person cannot use says so. The page of one record asks the server.
   const refused = !!name && !mayOpen(user, page) && (!id || companyPages.includes(page));
   const props = { refresh, notify, user };
@@ -204,7 +206,15 @@ export function Workspace() {
         </ResponsiveSidebar>
         <div className="main-shell">
           <header className="topbar">
-            {id && name && !refused ? (
+            {settings && name && !refused ? (
+              <>
+                <Link className="topbar-back" href="/settings">
+                  <ArrowLeft size={17} aria-hidden="true" />
+                  <span>Settings</span>
+                </Link>
+                <h1>{name}</h1>
+              </>
+            ) : id && name && !refused ? (
               <Link className="topbar-back" href={`/${page === 'properties' ? 'clients' : page}`}>
                 <ArrowLeft size={17} aria-hidden="true" />
                 {page === 'properties' ? 'Clients' : name}
@@ -257,7 +267,7 @@ export function Workspace() {
             ) : page === 'account' ? (
               <AccountSecurity {...props} />
             ) : name ? (
-              <Administration {...props} page={page} />
+              <Administration {...props} page={page} id={id} />
             ) : (
               <section className="card">
                 <Empty

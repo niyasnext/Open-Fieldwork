@@ -1,38 +1,11 @@
 'use client';
-import { ClientHubSettingsCard } from './client-hub-settings';
-import { LegalDocumentsSettings } from './legal/legal-settings';
-import { OnlinePaymentsSettings } from './online-payments';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, Clock3, DollarSign, Download, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, Clock3, DollarSign, Download, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
 import { alertPercent, alertRows, profitAlertActivity, reportAlertText } from '@/lib/profit-alerts';
-import {
-  date,
-  humanize,
-  money,
-  save,
-  time,
-  setCurrency,
-  setRegionalFormat,
-  setTimeZone,
-  type Audit,
-  type Company,
-} from '@/lib/api';
-import { regionalFormat } from '@/lib/company-settings';
+import { date, humanize, money, time, type Audit } from '@/lib/api';
 import { csvFile } from '@/lib/csv';
-import { BrandingSettings } from './branding-settings';
-import { DocumentSettingsCard } from './document-settings';
-import { PaymentTermsSettings } from './payment-terms';
-import { StatementSettingsCard } from './statement-settings';
-import type { DocumentSettings } from '@/lib/document-settings';
-import { ChemicalSettings } from './chemicals';
-import { AutomationSettings } from './automations';
-import { RequestFormSettings } from './request-forms';
-import { CustomFieldSettings } from './custom-fields';
-import { EmailTemplateSettings } from './email-templates';
-import { JobFollowUpReportCard, JobFollowUpSettings } from './job-follow-ups';
-import { EmailReplyToSettings } from './email-reply-to';
-import { EmailDeliverabilitySettings } from './email-deliverability';
+import { JobFollowUpReportCard } from './job-follow-ups';
 import { RevenueGoalCard } from './revenue-goal';
 import { TaxationReportCard } from './taxation-report';
 import { ClientBalanceCard } from './reports/client-balance';
@@ -54,170 +27,22 @@ import { TeamProductivityCard } from './reports/team-productivity';
 import { TimesheetsReportCard } from './reports/timesheets';
 import { TransactionsCard } from './reports/transactions';
 import { VisitsReportCard } from './reports/visits';
-import {
-  BusinessHoursFields,
-  CompanyDetailsFields,
-  companyDetailsPayload,
-  CountryCurrencyFields,
-} from './company-settings';
-import { DefaultTaxField, TaxSettings } from './taxes';
 import { useResource } from '@/lib/hooks';
-import { changedFields } from '@/lib/changed-fields';
-import { timeZoneOptions } from '@/lib/time-zones';
-import { Button, Empty, ErrorMessage, Field, Form, Loading, SearchField, SectionTitle, value } from './ui';
+import { Button, Empty, ErrorMessage, Loading, SearchField, SectionTitle } from './ui';
 import type { PageProps } from './workspace';
 import { Operations } from './operations';
+import { Settings, SettingsFrame } from './settings';
 import { Catalog } from './catalog';
-import { ReminderSettingsPanel } from './reminders/settings';
-import { AppointmentReminderSettingsPanel } from './reminders/appointment-reminders';
 
-export function Administration(props: PageProps & { page: string }) {
-  if (props.page === 'settings') return <Settings {...props} />;
+export function Administration(props: PageProps & { page: string; id?: string }) {
+  if (props.page === 'settings') return <Settings {...props} section={props.id} />;
   if (props.page === 'reports') return <Reports {...props} />;
   if (props.page === 'audit') return <AuditLog {...props} />;
   if (props.page === 'products') return <Catalog {...props} />;
-  return <Operations {...props} />;
-}
-
-function Settings({ refresh, notify, user }: PageProps) {
-  const resource = useResource<Company & { timeZone?: string }>('settings', refresh);
-  const timeSettings = useResource<{ version: number; weekStartsOn: number }>('time-settings', refresh);
-  // The settings as the form shows them; only fields that differ from them are saved.
-  const opened = useRef<Company | null>(null);
-  if (resource.loading && !resource.data) return <Loading />;
-  if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
-  if (!resource.data) return <Empty />;
-  const company = resource.data;
-  opened.current ??= company;
   return (
-    <>
-      <div className="settings-grid">
-        <section className="card">
-          <SectionTitle title="Company profile" description="The details that identify your business." />
-          <Form
-            submitLabel="Save company settings"
-            onSubmit={async (data) => {
-              const changes = changedFields(
-                {
-                  name: value(data, 'name'),
-                  email: value(data, 'email'),
-                  phone: value(data, 'phone'),
-                  address: value(data, 'address'),
-                  currency: value(data, 'currency'),
-                  ...(value(data, 'country') ? { country: value(data, 'country') } : {}),
-                  timeZone: value(data, 'timeZone'),
-                  ...(value(data, 'defaultTax')
-                    ? { defaultTaxId: value(data, 'defaultTax') }
-                    : { defaultTaxId: null, taxBps: Math.round(Number(value(data, 'tax')) * 100) }),
-                  quoteDisclaimer: String(data.get('quoteDisclaimer') || '').trim() || null,
-                  ...companyDetailsPayload(data),
-                },
-                opened.current ?? {},
-              );
-              if (Object.keys(changes).length) await save('settings', changes, 'PATCH');
-              opened.current = { ...company, ...opened.current, ...changes } as Company;
-              const weekStartsOn = Number(value(data, 'weekStartsOn'));
-              if (timeSettings.data && value(data, 'weekStartsOn') && weekStartsOn !== timeSettings.data.weekStartsOn)
-                await save('time-settings', { version: timeSettings.data.version, weekStartsOn }, 'PATCH');
-              setRegionalFormat(
-                regionalFormat({
-                  dateFormat: value(data, 'dateFormat') || null,
-                  timeFormat: value(data, 'timeFormat') || null,
-                }),
-              );
-              setCurrency(value(data, 'currency'));
-              setTimeZone(value(data, 'timeZone'));
-              notify('Company settings updated.');
-            }}
-          >
-            <Field label="Company name" required>
-              <input name="name" defaultValue={company.name} required />
-            </Field>
-            <div className="form-row">
-              <Field label="Company email">
-                <input name="email" type="email" defaultValue={company.email} />
-              </Field>
-              <Field label="Phone">
-                <input name="phone" type="tel" defaultValue={company.phone} />
-              </Field>
-            </div>
-            <Field label="Business address">
-              <textarea name="address" rows={3} defaultValue={company.address} />
-            </Field>
-            <CompanyDetailsFields
-              key={timeSettings.data ? 'week' : 'loading'}
-              company={company}
-              weekStartsOn={timeSettings.data?.weekStartsOn}
-            />
-            <CountryCurrencyFields company={company}>
-              <DefaultTaxField key={company.defaultTaxId ?? 'custom'} company={company} />
-            </CountryCurrencyFields>
-            <Field label="Company time zone" hint="Type a city or region to search, such as New_York or Kolkata.">
-              <input
-                name="timeZone"
-                list="company-time-zones"
-                defaultValue={company.timeZone || 'America/New_York'}
-                autoComplete="off"
-                required
-              />
-            </Field>
-            <datalist id="company-time-zones">
-              {timeZoneOptions(company.timeZone).map((zone) => (
-                <option key={zone} value={zone} />
-              ))}
-            </datalist>
-            <p className="muted settings-moved">
-              Where quote replies and new request notices go is set in Email replies and notifications.
-            </p>
-            <Field
-              label="Default quote contract / disclaimer"
-              hint="New quotes start with this text; each quote can change it. It is printed at the bottom of the quote PDF and shown in the client portal."
-            >
-              <textarea name="quoteDisclaimer" rows={4} maxLength={5000} defaultValue={company.quoteDisclaimer ?? ''} />
-            </Field>
-            <BusinessHoursFields company={company} />
-          </Form>
-        </section>
-        <aside>
-          <section className="card settings-note">
-            <span className="square-icon">
-              <ShieldCheck size={24} />
-            </span>
-            <h2>Your company. Your workspace.</h2>
-            <p>Manage access to your business through your team’s assigned roles.</p>
-            <Link href="/team" className="text-link">
-              Manage your team
-              <ArrowRight size={16} />
-            </Link>
-            <div className="divider" />
-            <h3>Activity is recorded</h3>
-            <p>Company changes and business actions are recorded in your activity log.</p>
-            <Link href="/audit" className="text-link">
-              View activity
-              <ArrowRight size={16} />
-            </Link>
-          </section>
-        </aside>
-      </div>
-      {user.role === 'ADMIN' && <BrandingSettings company={company} notify={notify} />}
-      {user.role === 'ADMIN' && <DocumentSettingsCard company={company as Partial<DocumentSettings>} notify={notify} />}
-      {user.role === 'ADMIN' && <PaymentTermsSettings notify={notify} />}
-      {user.role === 'ADMIN' && <StatementSettingsCard notify={notify} />}
-      {user.role === 'ADMIN' && <ClientHubSettingsCard company={company} notify={notify} />}
-      {user.role === 'ADMIN' && <LegalDocumentsSettings refresh={refresh} notify={notify} />}
-      {user.role === 'ADMIN' && <OnlinePaymentsSettings notify={notify} />}
-      {user.role === 'ADMIN' && <CustomFieldSettings notify={notify} />}
-      <TaxSettings canEdit={user.role === 'ADMIN'} notify={notify} />
-      {user.role === 'ADMIN' && <ChemicalSettings notify={notify} />}
-      {user.role === 'ADMIN' && <RequestFormSettings notify={notify} refresh={refresh} />}
-      {user.role === 'ADMIN' && <AutomationSettings notify={notify} />}
-      {user.role === 'ADMIN' && <EmailTemplateSettings notify={notify} />}
-      {user.role === 'ADMIN' && <JobFollowUpSettings notify={notify} />}
-      <EmailReplyToSettings notify={notify} />
-      {user.role === 'ADMIN' && <EmailDeliverabilitySettings notify={notify} />}
-      <ReminderSettingsPanel refresh={refresh} notify={notify} />
-      <AppointmentReminderSettingsPanel refresh={refresh} notify={notify} />
-    </>
+    <SettingsFrame current="team">
+      <Operations {...props} />
+    </SettingsFrame>
   );
 }
 
