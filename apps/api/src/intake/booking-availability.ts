@@ -66,8 +66,10 @@ export async function bookingContext(db: Db, form: BookingForm, now: Date, minut
   };
   const today = localDate(now, company.timeZone);
   const earliest = earliestDate(today, rules.earliestDays, hours);
-  if (!earliest) return null;
-  return { timeZone: company.timeZone, hours, members, rules, now, today, earliest, last: lastBookableDate(today) };
+  const last = lastBookableDate(today);
+  // With few open days, the notice can end after the last day clients may book.
+  if (!earliest || earliest > last) return null;
+  return { timeZone: company.timeZone, hours, members, rules, now, today, earliest, last };
 }
 export type BookingContext = NonNullable<Awaited<ReturnType<typeof bookingContext>>>;
 

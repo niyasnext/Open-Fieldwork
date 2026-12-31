@@ -73,7 +73,7 @@ Assessment and job booking forms, approval and the service area extend these for
    - the first, last and company names are kept as its name parts, and a company is the primary name;
    - email and phone come from the form;
    - the lead source comes from the answer.
-     A matched client keeps its own details and lead source.
+     A matched client keeps its own details and lead source. An archived one is reactivated, with a `client.reactivated` audit entry.
 8. **Property.** The submission reuses the client's property with the same address, ignoring case (and the same postal code when one is given). Otherwise it adds a property named "Service address".
 9. **Request.** The request is created with:
    - status NEW and the form's title;

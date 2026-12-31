@@ -3,7 +3,7 @@
 // 0.1.0 installation can be in, and checks what it changed. Needs the git tag v0.1.0. Never touches the main database.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { baseline, create, dropAll, dump, name, released, replaced, root, sql, url } from './lib/databases.mjs';
@@ -25,6 +25,11 @@ const history = (database) =>
     `SELECT count(*) || ' rows, baseline ' || coalesce(string_agg(CASE WHEN rolled_back_at IS NOT NULL THEN 'rolled back' WHEN finished_at IS NULL THEN 'failed' ELSE 'applied' END || ' after ' || applied_steps_count || ' steps', ', ' ORDER BY started_at) FILTER (WHERE migration_name='${baseline}'), 'absent') FROM _prisma_migrations;`,
     database,
   );
+// The migrations after the baseline, which the upgrade runs as well.
+const migrations = join(packageFolder, 'prisma/migrations');
+const newer = readdirSync(migrations)
+  .filter((entry) => /^\d/.test(entry) && entry > baseline)
+  .sort();
 const checks = [];
 let folder;
 try {
@@ -86,19 +91,23 @@ try {
   assert.notEqual(result.status, 0, 'the baseline cannot run on a 0.1.0 database');
   assert.equal(history(direct), '114 rows, baseline failed after 0 steps');
 
-  const rows = dump(complete, { history: false });
+  // What the upgrade may change besides the history: only what the newer migrations do.
+  const wanted = name('wanted');
+  create(wanted, complete);
+  for (const migration of newer) sql(readFileSync(join(migrations, migration, 'migration.sql'), 'utf8'), wanted);
+  const rows = dump(wanted, { history: false });
   for (const [database, label, expected] of [
-    [complete, 'a complete 0.1.0 database', '114 rows, baseline applied after 0 steps'],
+    [complete, 'a complete 0.1.0 database', `${114 + newer.length} rows, baseline applied after 0 steps`],
     [
       direct,
       'the same after a direct prisma migrate deploy',
-      '115 rows, baseline rolled back after 0 steps, applied after 0 steps',
+      `${115 + newer.length} rows, baseline rolled back after 0 steps, applied after 0 steps`,
     ],
   ]) {
     result = upgrade(database);
     assert.equal(result.status, 0, `${label}: ${result.output}`);
     assert.equal(history(database), expected, label);
-    assert.equal(dump(database, { history: false }), rows, `${label}: the upgrade changed more than the history`);
+    assert.equal(dump(database, { history: false }), rows, `${label}: the upgrade changed more than it should`);
     const upgraded = dump(database);
     result = upgrade(database);
     assert.equal(result.status, 0, `${label}, again: ${result.output}`);
@@ -118,7 +127,7 @@ try {
   ]) {
     result = upgrade(database);
     assert.equal(result.status, 0, `${label}: ${result.output}`);
-    assert.equal(history(database), '1 rows, baseline applied after 1 steps', label);
+    assert.equal(history(database), `${1 + newer.length} rows, baseline applied after 1 steps`, label);
     const installed = dump(database);
     result = upgrade(database);
     assert.equal(result.status, 0, result.output);

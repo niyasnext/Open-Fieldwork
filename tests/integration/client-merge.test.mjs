@@ -98,7 +98,7 @@ before(async () => {
     outsider: await user('merge-outsider', 'ADMIN', foreign.id),
   };
   server = spawn(process.execPath, ['apps/api/dist/main.js'], {
-    env: { ...process.env, MAIL_MODE: 'disabled' },
+    env: { ...process.env, MAIL_MODE: 'disabled', PAYMENTS_MODE: 'simulated', PAYMENTS_RECONCILE: 'off' },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
@@ -514,4 +514,147 @@ test('clients: merging a duplicate client', async (t) => {
       /Deposit_quote_scope_fkey/,
     );
   });
+});
+
+test('a client with online payments merges; a checkout still open is paid on the primary client', async () => {
+  const [primary, secondary] = [
+    await ok('POST', '/clients', { name: `Online primary ${suffix}` }),
+    await ok('POST', '/clients', { name: `Online secondary ${suffix}`, email: `online-${suffix}@example.invalid` }),
+  ];
+  await ok('PUT', '/online-payments/settings', { acceptOnlinePayments: true });
+  const token = portalToken(await ok('POST', `/clients/${secondary.id}/portal-access`, {}));
+  const portal = async (path) => {
+    const result = await api('POST', path, {}, null, { 'x-portal-token': token });
+    assert.equal(result.status, 200, `${path}: ${JSON.stringify(result.data)}`);
+    return { id: result.data.onlinePaymentId, session: new URL(result.data.redirectUrl).pathname.split('/').pop() };
+  };
+  const pay = (session) => ok('POST', `/public/test-checkout/${session}/complete`, { choice: 'PAY' }, null);
+  const issued = async (unitPriceCents) => {
+    const invoice = await ok('POST', '/invoices', {
+      clientId: secondary.id,
+      title: `Lawn care ${suffix}`,
+      lineItems: [{ name: 'Lawn care', quantity: 1, unitPriceCents }],
+    });
+    return ok('POST', `/invoices/${invoice.id}/mark-sent`, {});
+  };
+  const [paid, open] = [await issued(5000), await issued(7000)];
+  const quote = await ok('POST', '/quotes', {
+    clientId: secondary.id,
+    title: `Hedges ${suffix}`,
+    lineItems: [{ name: 'Hedge trim', quantity: 1, unitPriceCents: 30000 }],
+    deposit: { kind: 'FIXED', value: 10000 },
+  });
+  await ok('POST', `/quotes/${quote.id}/transition`, { action: 'send' });
+  await ok('POST', `/quotes/${quote.id}/transition`, { action: 'approve' });
+  const first = await portal(`/portal/invoices/${paid.id}/pay`);
+  await pay(first.session);
+  const deposit = await portal(`/portal/quotes/${quote.id}/pay-deposit`);
+  await pay(deposit.session);
+  const pending = await portal(`/portal/invoices/${open.id}/pay`);
+  const rows = () =>
+    db.onlinePayment.findMany({ where: { id: { in: [first.id, deposit.id, pending.id] } }, orderBy: { id: 'asc' } });
+  const before = await rows();
+  assert.deepEqual(before.map((row) => row.status).sort(), ['PENDING', 'SUCCEEDED', 'SUCCEEDED']);
+
+  await ok('POST', `/clients/${primary.id}/merge`, { secondaryClientId: secondary.id });
+  assert.deepEqual(
+    await rows(),
+    before.map((row) => ({ ...row, clientId: primary.id })),
+    'only the client changed',
+  );
+  const billing = await ok('GET', `/clients/${primary.id}/billing`);
+  assert.deepEqual([billing.outstandingCents, billing.creditCents], [7000, 10000]);
+  await pay(pending.session);
+  assert.deepEqual(
+    [(await ok('GET', `/invoices/${open.id}`)).status, (await ok('GET', `/invoices/${open.id}`)).clientId],
+    ['PAID', primary.id],
+  );
+  await assert.rejects(
+    db.$executeRaw`UPDATE "OnlinePayment" SET "clientId" = ${users.admin.id} WHERE id = ${first.id}`,
+    /OnlinePayment_guard|keeps its invoice or quote/,
+  );
+});
+
+test('a merge keeps the type of a filled phone and email, and never turns emails to an address back on', async () => {
+  const off = {
+    quoteFollowupsEnabled: false,
+    invoiceRemindersEnabled: false,
+    appointmentRemindersEnabled: true,
+    jobFollowUpsEnabled: false,
+  };
+  const on = {
+    quoteFollowupsEnabled: true,
+    invoiceRemindersEnabled: true,
+    appointmentRemindersEnabled: true,
+    jobFollowUpsEnabled: true,
+  };
+  const switches = (row) => Object.fromEntries(Object.keys(on).map((name) => [name, row[name]]));
+  const pair = async (label, primary) => {
+    const email = `${label}-${suffix}@example.invalid`;
+    const kept = await ok('POST', '/clients', { name: `${label} primary ${suffix}`, ...primary(email) });
+    const merged = await ok('POST', '/clients', {
+      name: `${label} secondary ${suffix}`,
+      email,
+      emailType: 'WORK',
+      phone: '555 0142',
+      phoneType: 'MOBILE',
+      phoneReceivesMessages: true,
+      ...off,
+    });
+    return { kept, merged };
+  };
+  const merge = async ({ kept, merged }) => {
+    await ok('POST', `/clients/${kept.id}/merge`, { secondaryClientId: merged.id });
+    return db.client.findUniqueOrThrow({ where: { id: kept.id }, include: { contacts: true } });
+  };
+
+  const filled = await merge(await pair('fill', () => ({})));
+  assert.deepEqual(
+    [filled.emailType, filled.phoneType, filled.phoneReceivesMessages, switches(filled)],
+    ['WORK', 'MOBILE', true, off],
+    'an empty email and phone are filled with their types and switches',
+  );
+  const shared = await merge(await pair('same', (email) => ({ email: email.toUpperCase(), phone: '555 0199' })));
+  assert.deepEqual(
+    [shared.emailType, shared.phoneType, shared.phoneReceivesMessages, switches(shared)],
+    ['MAIN', 'MAIN', false, off],
+    'the same address stays opted out; the primary keeps its own types',
+  );
+  const different = await merge(await pair('other', () => ({ email: `other-own-${suffix}@example.invalid` })));
+  const contact = different.contacts.find((row) => row.role === 'Merged contact details');
+  assert.deepEqual([switches(different), switches(contact)], [on, off], 'the kept contact carries the choice');
+  const known = await pair('known', () => ({ email: `known-own-${suffix}@example.invalid` }));
+  await ok('POST', `/clients/${known.kept.id}/contacts`, { name: 'Accounts', email: known.merged.email });
+  const listed = await merge(known);
+  assert.deepEqual(
+    listed.contacts.filter((row) => row.email === known.merged.email).map(switches),
+    [off],
+    'an existing contact with that address too',
+  );
+  const quiet = await merge(await pair('quiet', () => ({ appointmentRemindersEnabled: false })));
+  assert.equal(quiet.appointmentRemindersEnabled, false, "the primary's own opt-out stands");
+});
+
+test('merging into an archived client reactivates it, unless both are archived', async () => {
+  const client = async (label, archived) => {
+    const row = await ok('POST', '/clients', { name: `${label} ${suffix}` });
+    if (archived) await ok('PATCH', `/clients/${row.id}`, { archived: true });
+    return row;
+  };
+  const merge = async (primary, secondary) => {
+    await ok('POST', `/clients/${primary.id}/merge`, { secondaryClientId: secondary.id });
+    const row = await db.client.findUniqueOrThrow({ where: { id: primary.id } });
+    const audited = await db.auditLog.findMany({
+      where: { companyId: company.id, entityId: primary.id, action: 'client.reactivated' },
+    });
+    return [row.archived, row.archivedAt !== null, audited.map((entry) => entry.metadata)];
+  };
+  const active = await client('Active duplicate', false);
+  await ok('POST', '/requests', { clientId: active.id, title: 'Hedge survey' });
+  assert.deepEqual(await merge(await client('Archived primary', true), active), [false, false, [{ reason: 'MERGE' }]]);
+  assert.deepEqual(await merge(await client('Archived pair', true), await client('Archived duplicate', true)), [
+    true,
+    true,
+    [],
+  ]);
 });

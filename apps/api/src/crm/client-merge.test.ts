@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergedFields, mergeInput } from './client-merge';
+import { mergedFields, mergeInput, optedOut } from './client-merge';
 
 const empty = { email: null, phone: null, billingAddress: null, notes: null, leadSourceId: null, contacts: [] };
 
@@ -54,6 +54,22 @@ test('Merge duplicate clients: the primary keeps its values and fills its empty 
     { email: null, phone: '555 0100' },
     'a filled email is not kept again, a different phone is',
   );
+});
+
+test('Only the emails a merged address opted out of are turned off; nothing is turned on', () => {
+  const on = {
+    quoteFollowupsEnabled: true,
+    invoiceRemindersEnabled: true,
+    appointmentRemindersEnabled: true,
+    jobFollowUpsEnabled: true,
+  };
+  const email = 'a.rao@example.invalid';
+  assert.deepEqual(optedOut({ ...on, email }), {});
+  assert.deepEqual(optedOut({ ...on, email, invoiceRemindersEnabled: false, jobFollowUpsEnabled: false }), {
+    invoiceRemindersEnabled: false,
+    jobFollowUpsEnabled: false,
+  });
+  assert.deepEqual(optedOut({ ...on, email: null, invoiceRemindersEnabled: false }), {}, 'no address, no choice');
 });
 
 test('A merge names exactly one other client', () => {
