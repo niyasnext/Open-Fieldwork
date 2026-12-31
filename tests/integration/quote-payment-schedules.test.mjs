@@ -347,7 +347,10 @@ test('quote payment schedules', async (t) => {
     const versionPdf = await api('GET', `/quotes/${quote.id}/versions/${accepted.id}/pdf`);
     assert.equal(versionPdf.status, 200, 'the accepted version still prints with its schedule');
     await transition(quote.id, 'request_reapproval');
-    await portal('POST', `/portal/quotes/${quote.id}/approve`, { name: 'Schedule Client' });
+    await portal('POST', `/portal/quotes/${quote.id}/approve`, {
+      name: 'Schedule Client',
+      expectedSentAt: (await ok('GET', `/quotes/${quote.id}`)).sentAt,
+    });
   });
 
   await t.test('creating the job carries the schedule; the quote deposit pays the first installment', async () => {

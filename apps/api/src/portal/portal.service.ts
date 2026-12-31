@@ -81,6 +81,7 @@ export const portalQuoteSelect = {
 const selectableQuoteSelect = {
   id: true,
   status: true,
+  sentAt: true,
   taxBps: true,
   discountCents: true,
   discountBps: true,
@@ -102,6 +103,18 @@ const selectableQuoteSelect = {
     },
   },
 } as const;
+
+/**
+ * A client answers the version of the quote they were shown. A quote's terms cannot change while it awaits a response
+ * and every send renews `sentAt`, so the same `sentAt` means the same version.
+ */
+export function assertShownVersion(quote: { sentAt: Date | null }, expectedSentAt: string | null) {
+  if ((quote.sentAt?.getTime() ?? null) !== (expectedSentAt === null ? null : Date.parse(expectedSentAt)))
+    throw new ConflictException({
+      code: 'QUOTE_UPDATED',
+      message: 'This quote was updated after you opened it. Look at the current version before you answer.',
+    });
+}
 
 export function assertActivePortalAccess(
   access: {
@@ -513,6 +526,7 @@ export class PortalService {
   async approve(
     token: unknown,
     quoteId: string,
+    expectedSentAt: string | null,
     name: string | undefined,
     selectedItemIds?: string[],
     signature?: string,
@@ -550,6 +564,7 @@ export class PortalService {
       });
       if (!current) throw new NotFoundException('Quote not found');
       if (current.status !== 'AWAITING_RESPONSE') throw new ConflictException('This quote is not awaiting approval');
+      assertShownVersion(current, expectedSentAt);
       // The selection the client is looking at is applied in the same transaction, so the approval covers exactly it.
       let lines = current.lineItems;
       let selection: { selectedItemIds: string[]; previousTotalCents: number; totalCents: number } | undefined;
@@ -697,7 +712,7 @@ export class PortalService {
     });
   }
 
-  async requestChanges(token: unknown, quoteId: string, message: string) {
+  async requestChanges(token: unknown, quoteId: string, expectedSentAt: string | null, message: string) {
     return this.db.serial(async (tx) => {
       const access = await this.authenticate(token, tx);
       await requireAcceptedTerms(tx, access);
@@ -718,10 +733,11 @@ export class PortalService {
           clientId: access.clientId,
           status: { notIn: ['DRAFT', 'ARCHIVED'] },
         },
-        select: { id: true, status: true },
+        select: { id: true, status: true, sentAt: true },
       });
       if (!quote) throw new NotFoundException('Quote not found');
       if (quote.status !== 'AWAITING_RESPONSE') throw new ConflictException('This quote is not awaiting a response');
+      assertShownVersion(quote, expectedSentAt);
       // The request is shown on the quote and sent to the quote-reply recipient.
       const result = await tx.quote.update({
         where: { id: quoteId },

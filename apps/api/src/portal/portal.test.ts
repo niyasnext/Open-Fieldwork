@@ -7,6 +7,7 @@ import { PrismaService } from '../common/prisma';
 import { PortalService, assertActivePortalAccess, hashPortalToken, validPortalToken } from './portal.service';
 
 const token = randomBytes(32).toString('base64url');
+const sentAt = '2031-03-04T09:00:00.000Z';
 function fixture() {
   const access = {
     id: 'access-a',
@@ -22,6 +23,7 @@ function fixture() {
     clientId: 'client-b',
     number: 17,
     status: 'AWAITING_RESPONSE',
+    sentAt: new Date(sentAt),
     totalCents: 10000,
     taxBps: 0,
     discountCents: 0,
@@ -206,8 +208,8 @@ test('unknown or malformed tokens cannot access the portal', async () => {
 
 test('another client quote cannot be approved or changed even within same company', async () => {
   const f = fixture();
-  await assert.rejects(() => f.service.approve(token, f.quote.id, 'Customer A'), NotFoundException);
-  await assert.rejects(() => f.service.requestChanges(token, f.quote.id, 'Change scope'), NotFoundException);
+  await assert.rejects(() => f.service.approve(token, f.quote.id, sentAt, 'Customer A'), NotFoundException);
+  await assert.rejects(() => f.service.requestChanges(token, f.quote.id, sentAt, 'Change scope'), NotFoundException);
   assert.equal(f.updated, false);
   assert.equal(f.audit, undefined);
 });
@@ -232,7 +234,7 @@ test('another client property cannot be attached to a portal request', async () 
 test('approval records typed acknowledgement and quote snapshot only for eligible quote', async () => {
   const f = fixture();
   f.quote.clientId = 'client-a';
-  const result = await f.service.approve(token, f.quote.id, 'Customer A');
+  const result = await f.service.approve(token, f.quote.id, sentAt, 'Customer A');
   assert.equal(result.status, 'APPROVED');
   const audit = f.audit as {
     action: string;
@@ -257,7 +259,23 @@ test('approval records typed acknowledgement and quote snapshot only for eligibl
     ': the approval stores an accepted version',
   );
   f.quote.status = 'CONVERTED';
-  await assert.rejects(() => f.service.approve(token, f.quote.id, 'Customer A'), ConflictException);
+  await assert.rejects(() => f.service.approve(token, f.quote.id, sentAt, 'Customer A'), ConflictException);
+});
+
+test('an answer counts only for the version of the quote the client was shown', async () => {
+  const f = fixture();
+  f.quote.clientId = 'client-a';
+  f.quote.sentAt = new Date('2031-03-05T09:00:00.000Z');
+  const updated = (error: ConflictException) =>
+    error.getStatus() === 409 && (error.getResponse() as { code?: string }).code === 'QUOTE_UPDATED';
+  for (const shown of [sentAt, null]) {
+    await assert.rejects(() => f.service.approve(token, f.quote.id, shown, 'Customer A'), updated);
+    await assert.rejects(() => f.service.requestChanges(token, f.quote.id, shown, 'Change scope'), updated);
+  }
+  assert.deepEqual([f.updated, f.audits.length, f.versions.length, f.events.length], [false, 0, 0, 0]);
+  // The same moment written with another offset is the same version.
+  const approved = await f.service.approve(token, f.quote.id, '2031-03-05T14:30:00.000+05:30', 'Customer A');
+  assert.equal(approved.status, 'APPROVED');
 });
 
 test('draft and archived quotes remain inaccessible to the customer', async () => {
@@ -265,6 +283,6 @@ test('draft and archived quotes remain inaccessible to the customer', async () =
   f.quote.clientId = 'client-a';
   for (const status of ['DRAFT', 'ARCHIVED']) {
     f.quote.status = status;
-    await assert.rejects(() => f.service.approve(token, f.quote.id, 'Customer A'), NotFoundException);
+    await assert.rejects(() => f.service.approve(token, f.quote.id, sentAt, 'Customer A'), NotFoundException);
   }
 });

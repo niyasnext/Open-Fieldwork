@@ -79,9 +79,10 @@ async function portalFor(client) {
 }
 async function approvedViaPortal(client) {
   const quote = await ok('POST', '/quotes', body(client));
-  await transition(quote, 'send');
+  const { sentAt } = await transition(quote, 'send');
   const portal = await portalFor(client);
   const approved = await portal('POST', `/portal/quotes/${quote.id}/approve`, {
+    expectedSentAt: sentAt,
     name: 'Version Client',
     selectedItemIds: [quote.lineItems[1].id],
   });
@@ -141,6 +142,37 @@ after(async () => {
 });
 
 test('accepted quote versions', async (t) => {
+  await t.test('a client answers only the version of the quote they were shown', async () => {
+    const client = await newClient(),
+      portal = await portalFor(client);
+    const shown = async (quote) => (await portal('GET', '/portal')).data.quotes.find((row) => row.id === quote.id);
+    const quote = await ok('POST', '/quotes', body(client, null, { lineItems: [items()[0]] }));
+    await transition(quote, 'send');
+    const first = await shown(quote);
+    await transition(quote, 'request_changes');
+    await ok('PATCH', `/quotes/${quote.id}`, body(client, quote, { lineItems: [items(90000)[0]] }));
+    await transition(quote, 'send');
+    const second = await shown(quote);
+    assert.deepEqual([first.totalCents, second.totalCents], [11000, 99000]);
+    const answers = (expectedSentAt) => [
+      ['approve', { name: 'Version Client', expectedSentAt }],
+      ['request-changes', { message: 'Please start in May', expectedSentAt }],
+    ];
+    for (const [action, payload] of answers(first.sentAt)) {
+      const refused = await portal('POST', `/portal/quotes/${quote.id}/${action}`, payload);
+      assert.deepEqual([refused.status, refused.data.code], [409, 'QUOTE_UPDATED'], action);
+      assert.match(refused.data.message, /updated after you opened it/);
+    }
+    // The version is always named; leaving it out is refused.
+    for (const [action, payload] of answers(undefined))
+      assert.equal((await portal('POST', `/portal/quotes/${quote.id}/${action}`, payload)).status, 400, action);
+    const stored = await ok('GET', `/quotes/${quote.id}`);
+    assert.deepEqual([stored.status, stored.changeRequest, stored.versions.length], ['AWAITING_RESPONSE', null, 0]);
+    const [[, approval]] = answers(second.sentAt);
+    const approved = await portal('POST', `/portal/quotes/${quote.id}/approve`, approval);
+    assert.deepEqual([approved.status, approved.data.status, approved.data.totalCents], [201, 'APPROVED', 99000]);
+  });
+
   await t.test('every approval stores the accepted terms as an immutable version', async () => {
     const client = await newClient();
     const { quote } = await approvedViaPortal(client);
@@ -279,7 +311,10 @@ test('accepted quote versions', async (t) => {
         2,
         'The revised quote is sent again',
       );
-      const again = await portal('POST', `/portal/quotes/${quote.id}/approve`, { name: 'Version Client' });
+      const again = await portal('POST', `/portal/quotes/${quote.id}/approve`, {
+        expectedSentAt: asked.sentAt,
+        name: 'Version Client',
+      });
       assert.equal(again.status, 201);
       const final = await ok('GET', `/quotes/${quote.id}`);
       assert.deepEqual(

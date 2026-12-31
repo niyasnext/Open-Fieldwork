@@ -323,7 +323,7 @@ test('email replies and notifications', async (t) => {
         await api(
           'POST',
           `/portal/quotes/${quote.id}/request-changes`,
-          { message: 'A different colour please.' },
+          { message: 'A different colour please.', expectedSentAt: (await ok('GET', `/quotes/${quote.id}`)).sentAt },
           null,
           { 'x-portal-token': token },
         )

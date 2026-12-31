@@ -14,9 +14,12 @@ Every approval stores a `QuoteVersion`:
 
 Methods:
 
-- `PORTAL_TYPED_NAME`: typed name and portal access id, from `POST /portal/quotes/:id/approve`. The client's optional-item selection is applied first.
+- `PORTAL_TYPED_NAME`: typed name and portal access id, with the drawn signature if there is one, from `POST /portal/quotes/:id/approve`. The client's optional-item selection is applied first.
+- `PORTAL_APPROVED`: the same route without a name, when the company does not require client signatures ([quote-replies.md](quote-replies.md)).
 - `STAFF_RECORDED`: the staff user, from `POST /quotes/:id/transition {action:'approve'}`.
 - `RECORDED_BEFORE_VERSIONING`: a quote approved before versions were stored. Only an upgrade from before migration 016 wrote it.
+
+**Which version the client answers.** `POST /portal/quotes/:id/approve` and `.../request-changes` need `expectedSentAt`: the `sentAt` of the quote as `GET /portal` returned it (null only for a quote without one). Every send renews `sentAt`, and a quote awaiting a response cannot be edited, so the value names one version. If the quote was sent again since, the answer is 409 `{code: "QUOTE_UPDATED", message}` and nothing is stored. The client hub then opens the current version and asks the client to look at it before answering.
 
 `GET /quotes/:id` adds `versions` (newest first, without snapshots), `acceptance` (the standing version or null) and `acceptanceRemoved` (APPROVED with no standing acceptance). Portal quotes carry `versions` holding only the standing acceptance.
 

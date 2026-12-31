@@ -47,6 +47,20 @@ test('Defaults, tabs and how a client approves', () => {
   );
 });
 
+test('a refused answer to a quote that was sent again is recognized', () => {
+  const refusal = (status, body) => Object.assign(new Error('Refused'), { status, body });
+  assert.deepEqual(
+    [
+      hub.isQuoteUpdated(refusal(409, { code: 'QUOTE_UPDATED' })),
+      hub.isQuoteUpdated(refusal(409, { code: 'TERMS_ACCEPTANCE_REQUIRED' })),
+      hub.isQuoteUpdated(refusal(400, { code: 'QUOTE_UPDATED' })),
+      hub.isQuoteUpdated(refusal(409, null)),
+      hub.isQuoteUpdated(null),
+    ],
+    [true, false, false, false, false],
+  );
+});
+
 test('client hub lists open visits soonest first, then the rest most recent first', () => {
   const visit = (id, startAt, status = 'SCHEDULED') => ({ id, startAt, status });
   const visits = [

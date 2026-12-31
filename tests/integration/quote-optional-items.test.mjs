@@ -99,6 +99,7 @@ const newQuote = (client, lineItems = scope(), extra = {}) =>
     ...extra,
   });
 const send = (quote) => ok('POST', `/quotes/${quote.id}/transition`, { action: 'send' });
+const sentAt = async (quote) => (await ok('GET', `/quotes/${quote.id}`)).sentAt;
 
 before(async () => {
   company = await db.company.create({
@@ -339,6 +340,7 @@ test('optional quote items', async (t) => {
         'Only the selection changes while a quote awaits a response',
       );
       const approved = await portal.ok('POST', `/portal/quotes/${quote.id}/approve`, {
+        expectedSentAt: await sentAt(quote),
         name: 'Options Client',
         selectedItemIds: [wash.id],
       });
@@ -423,6 +425,7 @@ test('optional quote items', async (t) => {
       'Staff cannot record approval of an empty selection',
     );
     const empty = await portal.call('POST', `/portal/quotes/${tiers.id}/approve`, {
+      expectedSentAt: await sentAt(tiers),
       name: 'Client',
       selectedItemIds: [],
     });
@@ -460,8 +463,13 @@ test('optional quote items', async (t) => {
       'A refused selection changes nothing',
     );
     assert.equal(
-      (await portal.call('POST', `/portal/quotes/${discounted.id}/approve`, { name: 'Client', selectedItemIds: [] }))
-        .status,
+      (
+        await portal.call('POST', `/portal/quotes/${discounted.id}/approve`, {
+          expectedSentAt: await sentAt(discounted),
+          name: 'Client',
+          selectedItemIds: [],
+        })
+      ).status,
       409,
     );
     assert.equal((await db.quote.findUniqueOrThrow({ where: { id: discounted.id } })).status, 'AWAITING_RESPONSE');

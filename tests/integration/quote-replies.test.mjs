@@ -64,8 +64,7 @@ async function sentQuote(title) {
     title,
     lineItems: [{ name: 'Hedge trim', quantity: 1, unitPriceCents: 12500 }],
   });
-  await ok('POST', `/quotes/${quote.id}/transition`, { action: 'send' });
-  return quote;
+  return ok('POST', `/quotes/${quote.id}/transition`, { action: 'send' });
 }
 const events = (quoteId, type) =>
   db.outboxEvent.findMany({
@@ -160,7 +159,11 @@ after(async () => {
 test('quote approval confirmations and reply notifications', async (t) => {
   await t.test('a portal approval confirms to the client and notifies active administrators by default', async () => {
     const quote = await sentQuote('Hedge care');
-    assert.equal((await portal('POST', `/portal/quotes/${quote.id}/approve`, { name: 'Reply Client' })).status, 201);
+    const { sentAt: expectedSentAt } = quote;
+    assert.equal(
+      (await portal('POST', `/portal/quotes/${quote.id}/approve`, { name: 'Reply Client', expectedSentAt })).status,
+      201,
+    );
     const [confirmation] = await events(quote.id, 'quote.approval_confirmation');
     const message = await deliver(confirmation);
     assert.deepEqual(message.to, [`reply-client-${suffix}@example.invalid`]);
@@ -198,6 +201,7 @@ test('quote approval confirmations and reply notifications', async (t) => {
         (
           await portal('POST', `/portal/quotes/${quote.id}/request-changes`, {
             message: 'Please add the side path and quote it separately.',
+            expectedSentAt: quote.sentAt,
           })
         ).status,
         201,
@@ -243,8 +247,12 @@ test('quote approval confirmations and reply notifications', async (t) => {
       assert.equal((await events(staffApproved.id, 'quote.reply_notification')).length, 0);
       const quote = await sentQuote('Fence stain');
       assert.equal(
-        (await portal('POST', `/portal/quotes/${quote.id}/request-changes`, { message: 'Different colour please.' }))
-          .status,
+        (
+          await portal('POST', `/portal/quotes/${quote.id}/request-changes`, {
+            message: 'Different colour please.',
+            expectedSentAt: quote.sentAt,
+          })
+        ).status,
         201,
       );
       await db.user.update({ where: { id: users.office.id }, data: { active: false } });
@@ -272,19 +280,18 @@ test('quote approval confirmations and reply notifications', async (t) => {
     );
     // Required (the default): a name, and a drawn signature only with a name and as a real PNG.
     const drawnQuote = await sentQuote(`Drawn ${suffix}`);
+    const approve = (quote, body) =>
+      portal('POST', `/portal/quotes/${quote.id}/approve`, { ...body, expectedSentAt: quote.sentAt });
     const refused = await Promise.all(
       [
         {},
         { signature: png },
         { name: 'Asha', signature: 'data:image/png;base64,aGVsbG8gd29ybGQ=' },
         { name: 'Asha', signature: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' },
-      ].map(async (body) => (await portal('POST', `/portal/quotes/${drawnQuote.id}/approve`, body)).status),
+      ].map(async (body) => (await approve(drawnQuote, body)).status),
     );
     assert.deepEqual(refused, [400, 400, 400, 400], 'no name, a drawing without a name, a broken PNG and a JPEG');
-    assert.equal(
-      (await portal('POST', `/portal/quotes/${drawnQuote.id}/approve`, { name: 'Asha Rao', signature: png })).status,
-      201,
-    );
+    assert.equal((await approve(drawnQuote, { name: 'Asha Rao', signature: png })).status, 201);
     const accepted = (await ok('GET', `/quotes/${drawnQuote.id}`)).versions[0];
     assert.deepEqual(
       [accepted.acceptanceMethod, accepted.typedName, accepted.signatureType],
@@ -310,12 +317,15 @@ test('quote approval confirmations and reply notifications', async (t) => {
       'client hub learns the settings',
     );
     const unsigned = await sentQuote(`Unsigned ${suffix}`);
-    assert.equal((await portal('POST', `/portal/quotes/${unsigned.id}/approve`, {})).status, 201);
+    assert.equal((await approve(unsigned, {})).status, 201);
     const unsignedVersion = (await ok('GET', `/quotes/${unsigned.id}`)).versions[0];
     assert.deepEqual([unsignedVersion.acceptanceMethod, unsignedVersion.typedName ?? null], ['PORTAL_APPROVED', null]);
     // Change requests off: refused.
     const noChanges = await sentQuote(`No changes ${suffix}`);
-    const change = await portal('POST', `/portal/quotes/${noChanges.id}/request-changes`, { message: 'Smaller hedge' });
+    const change = await portal('POST', `/portal/quotes/${noChanges.id}/request-changes`, {
+      message: 'Smaller hedge',
+      expectedSentAt: noChanges.sentAt,
+    });
     assert.deepEqual(
       [change.status, change.data.message],
       [403, 'Change requests are not taken in this client hub; contact your service provider'],

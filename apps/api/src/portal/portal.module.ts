@@ -19,7 +19,7 @@ import { DocumentsService } from '../documents/documents.service';
 import { ApiBody, ApiHeader, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { AuthRequest, Public } from '../auth/auth.module';
-import { id, optionalText, parse, text } from '../common/validation';
+import { date, id, optionalText, parse, text } from '../common/validation';
 import { PortalService, validPortalToken } from './portal.service';
 import { quoteSelectionInput } from '../work/quote-options';
 import { RequirePermission } from '../common/permissions';
@@ -174,7 +174,14 @@ export class PortalController {
     schema: {
       type: 'object',
       additionalProperties: false,
+      required: ['expectedSentAt'],
       properties: {
+        expectedSentAt: {
+          type: 'string',
+          format: 'date-time',
+          nullable: true,
+          description: 'The `sentAt` of the quote the client was shown; 409 QUOTE_UPDATED when it was sent again since',
+        },
         name: {
           type: 'string',
           minLength: 1,
@@ -197,6 +204,7 @@ export class PortalController {
     const input = parse(
       z
         .object({
+          expectedSentAt: date.nullable(),
           name: z.string().trim().min(1).max(200).optional(),
           signature: signatureDataUrl.optional(),
           selectedItemIds: quoteSelectionInput.shape.selectedItemIds.optional(),
@@ -204,7 +212,14 @@ export class PortalController {
         .strict(),
       body,
     );
-    return this.portal.approve(token, quoteId, input.name, input.selectedItemIds, input.signature);
+    return this.portal.approve(
+      token,
+      quoteId,
+      input.expectedSentAt,
+      input.name,
+      input.selectedItemIds,
+      input.signature,
+    );
   }
   @Post('quotes/:id/selection')
   @Header('Cache-Control', 'no-store')
@@ -241,14 +256,25 @@ export class PortalController {
     schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['message'],
-      properties: { message: { type: 'string', minLength: 1, maxLength: 5000 } },
+      required: ['expectedSentAt', 'message'],
+      properties: {
+        expectedSentAt: {
+          type: 'string',
+          format: 'date-time',
+          nullable: true,
+          description: 'The `sentAt` of the quote the client was shown; 409 QUOTE_UPDATED when it was sent again since',
+        },
+        message: { type: 'string', minLength: 1, maxLength: 5000 },
+      },
     },
   })
   requestChanges(@Headers('x-portal-token') token: unknown, @Param('id') quoteId: string, @Body() body: unknown) {
     portalLink(token);
-    const input = parse(z.object({ message: z.string().trim().min(1).max(5000) }).strict(), body);
-    return this.portal.requestChanges(token, quoteId, input.message);
+    const input = parse(
+      z.object({ expectedSentAt: date.nullable(), message: z.string().trim().min(1).max(5000) }).strict(),
+      body,
+    );
+    return this.portal.requestChanges(token, quoteId, input.expectedSentAt, input.message);
   }
   /** Accept the Client Hub Terms in effect, when the company asks clients to accept them. */
   @Post('legal/accept')

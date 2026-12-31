@@ -202,7 +202,12 @@ test('percentage discounts on quotes, jobs and invoices', async (t) => {
       assert.equal(selection.status, 201);
       assert.deepEqual(totals(selection.data), [40000, 6000, 1500, 1700, 35700]);
       assert.equal(
-        (await portal('POST', `/portal/quotes/${quote.id}/approve`, { name: 'Percentage Client' })).status,
+        (
+          await portal('POST', `/portal/quotes/${quote.id}/approve`, {
+            name: 'Percentage Client',
+            expectedSentAt: shown.sentAt,
+          })
+        ).status,
         201,
       );
       const version = await db.quoteVersion.findFirstOrThrow({ where: { quoteId: quote.id } });

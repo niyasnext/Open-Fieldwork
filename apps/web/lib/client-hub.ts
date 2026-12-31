@@ -45,6 +45,12 @@ export function approvalBody(required: boolean, mode: 'type' | 'draw', name: str
     return { error: 'Draw your signature and choose Use drawing, or choose to type your name.' } as const;
   return { body: { name: signer, ...(mode === 'draw' && drawn ? { signature: drawn } : {}) } } as const;
 }
+/** The refusal of an answer to a quote that was sent again after the page showed it. */
+export function isQuoteUpdated(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const { status, body } = error as { status?: unknown; body?: unknown };
+  return status === 409 && !!body && typeof body === 'object' && (body as { code?: unknown }).code === 'QUOTE_UPDATED';
+}
 /** Client hub lists open visits soonest first, so the next appointment leads, then the rest most recent first. */
 export function portalVisitOrder<T extends { startAt?: string | null; status: string }>(visits: T[]) {
   const open = (visit: T) => visit.status === 'SCHEDULED' || visit.status === 'IN_PROGRESS';

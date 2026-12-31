@@ -281,7 +281,15 @@ test('client document settings', async (t) => {
       assert.match(sent.text, /Here is your estimate from .*\.\n\nEstimate: #\d+/);
       assert.match(sent.text, /Required deposit: INR 20\.00\nA 25% deposit secures your date\./);
       assert.equal(
-        (await api('POST', `/portal/quotes/${quote.id}/approve`, { name: 'Document Client' }, null, token)).status,
+        (
+          await api(
+            'POST',
+            `/portal/quotes/${quote.id}/approve`,
+            { name: 'Document Client', expectedSentAt: (await ok('GET', `/quotes/${quote.id}`)).sentAt },
+            null,
+            token,
+          )
+        ).status,
         201,
       );
       const confirmation = await deliver('quote.approval_confirmation', 'quoteId', quote.id);

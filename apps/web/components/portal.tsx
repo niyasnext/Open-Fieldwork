@@ -19,7 +19,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { paymentMethodLabels, portalDownload, type PortalFile } from '@/lib/portal-downloads';
-import { approvalBody, hubOn, portalTabs, portalVisitOrder } from '@/lib/client-hub';
+import { approvalBody, hubOn, isQuoteUpdated, portalTabs, portalVisitOrder } from '@/lib/client-hub';
 import { SignaturePad } from './checklists/signature-pad';
 import { regionalFormat, hoursSummary } from '@/lib/company-settings';
 import { discountLabel } from '@/lib/discounts';
@@ -176,6 +176,7 @@ export function PortalAccess({
 type PortalDocument = Omit<Work, 'sourceJobs'> & {
   sourceJobs?: PublicInvoiceSource[];
   customFields?: PublicCustomField[];
+  /** When the quote was last sent: the version an answer is for. */ sentAt?: string | null;
   /** Shown only in a staff preview (the client cannot see it yet). */ previewOnly?: boolean;
   /** The required deposit already paid. */ depositPaidCents?: number;
 };
@@ -266,6 +267,7 @@ export function Portal() {
       setTimeZone(result.company.timeZone);
       setRegionalFormat(regionalFormat(result.company));
       setData(result);
+      return result;
     } catch (error) {
       setSignIn(target ? null : expiredLinkKey(error));
       setError(error instanceof Error ? error.message : 'Unable to open this portal.');
@@ -360,6 +362,25 @@ export function Portal() {
       await load();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Unable to confirm this appointment.');
+    }
+  }
+  // The client approves the quote or asks for changes. When it was sent again since the page showed it, the current
+  // version opens instead, and the client answers that one.
+  async function answer(record: PortalDocument, kind: 'approve' | 'request-changes', body: object) {
+    try {
+      await mutate(`portal/quotes/${record.id}/${kind}`, { ...body, expectedSentAt: record.sentAt ?? null });
+      return true;
+    } catch (failure) {
+      if (!isQuoteUpdated(failure)) throw failure;
+      const current = (await load())?.quotes.find((item) => item.id === record.id);
+      setSelected(current ? { kind: 'quotes', record: current } : null);
+      if (!current) throw failure;
+      setAction(null);
+      setDrawn(null);
+      setSelectionError(
+        `This ${word.one} was updated after you opened it. Look at the current version before you answer.`,
+      );
+      return false;
     }
   }
   // The client includes or leaves out optional items; the API recalculates and returns the quote.
@@ -1091,8 +1112,9 @@ export function Portal() {
                         )
                       : null;
                   if (approval && 'error' in approval) throw new Error(approval.error);
-                  await mutate(
-                    `portal/quotes/${selected.record.id}/${action}`,
+                  const answered = await answer(
+                    selected.record,
+                    approval ? 'approve' : 'request-changes',
                     approval
                       ? {
                           ...approval.body,
@@ -1102,6 +1124,7 @@ export function Portal() {
                         }
                       : { message: value(form, 'message') },
                   );
+                  if (!answered) return;
                 }
                 setSuccess(
                   action === 'approve'

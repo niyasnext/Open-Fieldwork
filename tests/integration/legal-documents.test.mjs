@@ -402,9 +402,10 @@ test('legal documents', async (t) => {
       [view.legal.termsToAccept.versionId, view.legal.termsToAccept.version, view.legal.termsToAccept.body],
       [second.id, 2, 'Use of the client hub, version 2.'],
     );
+    const { sentAt: expectedSentAt } = await ok('GET', `/quotes/${quote.id}`);
     for (const [path, body] of [
-      [`/portal/quotes/${quote.id}/approve`, { name: 'Hub client' }],
-      [`/portal/quotes/${quote.id}/request-changes`, { message: 'Smaller hedge' }],
+      [`/portal/quotes/${quote.id}/approve`, { name: 'Hub client', expectedSentAt }],
+      [`/portal/quotes/${quote.id}/request-changes`, { message: 'Smaller hedge', expectedSentAt }],
       ['/portal/requests', { title: 'Gutter cleaning' }],
       [`/portal/invoices/${invoice.id}/pay`, {}],
     ]) {

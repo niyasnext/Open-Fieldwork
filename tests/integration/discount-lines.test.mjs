@@ -228,7 +228,12 @@ test('discount line items on quotes, jobs, invoices and visits', async (t) => {
       );
       assert.equal(shown.totalCents, 9900);
       assert.equal(
-        (await portal('POST', `/portal/quotes/${quote.id}/approve`, { name: 'Discount Client' })).status,
+        (
+          await portal('POST', `/portal/quotes/${quote.id}/approve`, {
+            name: 'Discount Client',
+            expectedSentAt: shown.sentAt,
+          })
+        ).status,
         201,
       );
       const pdf = await api('GET', `/quotes/${quote.id}/pdf`);
