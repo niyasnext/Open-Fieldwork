@@ -42,9 +42,10 @@ The browser talks to storage directly with signed URLs: `S3_PUBLIC_ENDPOINT` (`D
 reachable from the browser, and the bucket needs the upload CORS rule (set automatically when `S3_MANAGE_BUCKET=true`).
 
 **Emails are not arriving.**
-Check the mail mode in Settings → Email delivery or the API log. `local` only delivers to Mailpit
+Check `MAIL_MODE` (`DEPLOY_MAIL_MODE` for the containers) and the API log. `local` only delivers to Mailpit
 (http://localhost:58025); `disabled` queues without sending; outside production `MAIL_ALLOWED_RECIPIENT_DOMAINS` limits
-recipients; `MAIL_SEND_FROM` holds older queued mail. See [mail delivery](../features/mail-delivery.md).
+recipients; `MAIL_SEND_FROM` holds older queued mail. The **Communication** tab of a client shows the state of each email,
+and why one failed. See [mail delivery](../features/mail-delivery.md).
 
 ## Tests
 

@@ -79,8 +79,9 @@ docker compose -f compose.yaml -f deploy/compose.app.yaml --profile bootstrap ru
 ```
 
 The seed creates the company and the administrator from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`. It is
-safe to run again: existing records and passwords are never changed. After signing in, change the password if the
-generated one was shared anywhere, and enable two-step sign-in (needs `MFA_ENCRYPTION_KEY`, which `setup-env` generates).
+safe to run again: existing records and passwords are never changed. After signing in, enable two-step sign-in (needs
+`MFA_ENCRYPTION_KEY`, which `setup-env` generates). To replace the generated password later, use "Forgot your password?" on
+the sign-in page; the link comes by email, so set up [email](#5-configure-email) first.
 
 ## 4. Put a reverse proxy in front
 
