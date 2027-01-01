@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { api, apiAll, apiCollection, ApiError, outOfReach } from './api';
 
@@ -52,6 +52,19 @@ export const useAll = <T>(path: string | null, refresh = 0) => useResource<T[]>(
 /** A page of a list, with the number of all its rows. */
 export const useCollection = <T>(path: string | null, refresh = 0) =>
   useResource<{ items: T[]; total: number }>(path, refresh, apiCollection);
+
+const phoneWidth = '(max-width: 760px)';
+/** Whether the screen is as narrow as a phone, where lists are cards (`table.stack`). */
+export const usePhone = () =>
+  useSyncExternalStore(
+    (changed) => {
+      const media = window.matchMedia(phoneWidth);
+      media.addEventListener('change', changed);
+      return () => media.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(phoneWidth).matches,
+    () => false,
+  );
 
 export function useDebouncedValue<T>(value: T, delay = 250) {
   const [debounced, setDebounced] = useState(value);

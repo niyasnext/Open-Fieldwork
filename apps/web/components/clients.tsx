@@ -368,11 +368,12 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
           <ErrorMessage message={resource.error} retry={resource.reload} />
         ) : clients.length ? (
           <div className="table-scroll">
-            <table className="stack">
-              <thead>
-                <tr>
+            {/* The roles are written out because Safari drops those of a table whose rows are laid out as cards. */}
+            <table className="stack" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
                   {selectable && (
-                    <th scope="col" className="select-cell">
+                    <th role="columnheader" scope="col" className="select-cell">
                       <input
                         type="checkbox"
                         aria-label="Select all clients on this page"
@@ -389,30 +390,46 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
                       />
                     </th>
                   )}
-                  <th scope="col">Client</th>
-                  <th scope="col">Contact information</th>
-                  <th scope="col">Tags</th>
-                  <th scope="col">Lead source</th>
-                  <th scope="col">Properties</th>
-                  <th scope="col">Last activity</th>
-                  <th scope="col" />
+                  <th role="columnheader" scope="col">
+                    Client
+                  </th>
+                  <th role="columnheader" scope="col">
+                    Contact information
+                  </th>
+                  <th role="columnheader" scope="col">
+                    Tags
+                  </th>
+                  <th role="columnheader" scope="col">
+                    Lead source
+                  </th>
+                  <th role="columnheader" scope="col">
+                    Properties
+                  </th>
+                  <th role="columnheader" scope="col">
+                    Last activity
+                  </th>
+                  <th role="columnheader" scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {clients.map((client) => (
-                  <tr key={client.id} className={selected.includes(client.id) ? 'selected-row' : undefined}>
+                  <tr role="row" key={client.id} className={selected.includes(client.id) ? 'selected-row' : undefined}>
                     {selectable && (
-                      <td className="select-cell">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${client.name}`}
-                          checked={selected.includes(client.id)}
-                          onChange={() => toggle(client.id)}
-                        />
+                      <td role="cell" className="select-cell">
+                        <label>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${client.name}`}
+                            checked={selected.includes(client.id)}
+                            onChange={() => toggle(client.id)}
+                          />
+                        </label>
                       </td>
                     )}
-                    <td>
-                      <Link className="table-person" href={`/clients/${client.id}`}>
+                    <td role="cell">
+                      <Link className="table-person card-link" href={`/clients/${client.id}`}>
                         <span className="avatar">{initials(client.name)}</span>
                         <div>
                           <strong>{client.name}</strong>
@@ -424,13 +441,13 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
                         </div>
                       </Link>
                     </td>
-                    <td>
+                    <td role="cell">
                       <div className="record-link">
                         <span>{client.email || 'No email'}</span>
                         <small>{client.phone || 'No phone'}</small>
                       </div>
                     </td>
-                    <td className={client.tags?.length ? undefined : 'cell-empty'}>
+                    <td role="cell" className={client.tags?.length ? undefined : 'cell-empty'}>
                       <div className="tag-chips">
                         {client.tags?.length
                           ? client.tags.map((tag) => (
@@ -441,17 +458,19 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
                           : '—'}
                       </div>
                     </td>
-                    <td className="cell-empty">{client.leadSource?.name || '—'}</td>
-                    <td className="cell-empty">
+                    <td role="cell" className="cell-empty">
+                      {client.leadSource?.name || '—'}
+                    </td>
+                    <td role="cell" className="cell-empty">
                       <span className="inline-icon">
                         <MapPin size={13} />
                         {client.properties?.length || 0}
                       </span>
                     </td>
-                    <td className="muted" data-label="Active">
+                    <td role="cell" className="muted" data-label="Active">
                       {client.lastActivityAt ? date(client.lastActivityAt) : '—'}
                     </td>
-                    <td className="cell-end">
+                    <td role="cell" className="cell-end">
                       <div className="row-actions">
                         <ClientRowMenu
                           client={client}

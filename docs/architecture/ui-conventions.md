@@ -54,8 +54,9 @@ Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dat
   under **More**. An action that opens a dialog of its own component stays outside, because closing the list would close it.
 - **Figures** above a list are one row of text (`components/lists.css`), not a row of tiles.
 - **Lists on a phone:** `<table className="stack">` turns each row into a small card. `cell-main` is the name, `cell-end`
-  the amount, `data-label` the word before a value, `cell-actions` the buttons, `cell-later` what comes last. A table whose columns people
-  choose stays a table and scrolls inside its box.
+  the amount, `data-label` the word before a value, `cell-actions` the buttons, `cell-later` what comes last. `card-link` on the link with
+  the name makes the whole card open the record. A table whose columns people choose stays a table and scrolls inside its
+  box.
 - **Empty parts** of a record take one line: what is missing and what it is for.
 - **Long forms:** the buttons (`form-footer`) stay at the bottom of the dialog, and an `ErrorMessage` right before them stays
   above them.
