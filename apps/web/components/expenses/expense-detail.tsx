@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecordProblem } from '../record-problem';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { FilePenLine, History, Pencil, Trash2, Wallet } from 'lucide-react';
@@ -9,7 +10,7 @@ import { useResource } from '@/lib/hooks';
 import { dateLabel } from '@/lib/time-presentation';
 import type { ExpenseOptions, ExpenseRecord } from '@/lib/expense-types';
 import { selectedExpense } from '@/lib/expense-presentation';
-import { Button, Empty, ErrorMessage, Field, Form, Loading, Modal, SectionTitle, value } from '../ui';
+import { Button, Empty, Field, Form, Loading, Modal, SectionTitle, value } from '../ui';
 import type { PageProps } from '../workspace';
 import { ExpenseEditor } from './expense-editor';
 import { ExpenseHistoryDialog } from './expense-history';
@@ -25,7 +26,7 @@ export function ExpenseDetail({ id, refresh, notify, user }: PageProps & { id: s
   const [uploading, setUploading] = useState(false),
     router = useRouter();
   if (resource.loading && !resource.data) return <Loading />;
-  if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
+  if (resource.error) return <RecordProblem resource={resource} list={{ href: '/expenses', name: 'Expenses' }} />;
   if (!resource.data) return <Empty title="Expense unavailable" />;
   const expense = resource.data;
   const saved = (message: string) => {

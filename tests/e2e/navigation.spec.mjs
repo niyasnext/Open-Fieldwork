@@ -99,6 +99,24 @@ test('a field worker has every page in the bar of the phone, and nothing that wo
     await screen.goto(path);
     await expect(screen.getByRole('heading', { name: 'You do not have access to this page' })).toBeVisible();
   }
+  // The link of a single record says the same, without asking the server.
+  const asked = [];
+  screen.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  for (const [path, name] of [
+    ['/invoices/unknown', 'Invoices'],
+    ['/clients/unknown', 'Clients'],
+  ]) {
+    await screen.goto(path);
+    await expect(screen.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(screen.getByText('Your role does not include this page.')).toBeVisible();
+  }
+  expect(asked.filter((path) => /\/api\/v1\/(invoices|clients)\//.test(path))).toEqual([]);
+  // A job that is not there, or not theirs, is "not found", and trying again would not help.
+  await screen.goto('/jobs/unknown');
+  await expect(screen.getByRole('heading', { level: 1, name: 'Job not found' })).toBeVisible();
+  await expect(screen.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await screen.getByRole('link', { name: 'Go to Jobs' }).click();
+  await expect(screen.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
 });
 
 test('the phone of an administrator opens the rest of the menu with More', async ({ page, browser }) => {

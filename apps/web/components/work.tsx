@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { RecordProblem } from './record-problem';
 import { emptyWork } from '@/lib/empty-list';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -868,7 +869,14 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
   const [badDebtReason, setBadDebtReason] = useState('');
   const [voidReason, setVoidReason] = useState<'DUPLICATE' | 'CREATED_IN_ERROR' | 'CLIENT_REQUEST'>('DUPLICATE');
   if (resource.loading && !resource.data) return <Loading />;
-  if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
+  if (resource.error)
+    return (
+      <RecordProblem
+        resource={resource}
+        list={{ href: `/${kind}`, name: humanize(kind) }}
+        assignedOnly={user.role === 'FIELD'}
+      />
+    );
   if (!resource.data) return <Empty />;
   const record = resource.data;
   const status = record.status;

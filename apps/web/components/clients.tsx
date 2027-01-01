@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecordProblem } from './record-problem';
 import { emptyClients } from '@/lib/empty-list';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, Fragment, useEffect } from 'react';
@@ -636,7 +637,14 @@ function ClientDetail({ id, refresh, notify, user }: PageProps & { id: string })
   // A created invoice is announced once its result is dismissed, not behind the dialog that shows it.
   const invoiced = useRef(false);
   if (resource.loading && resource.data?.id !== id) return <Loading />;
-  if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
+  if (resource.error)
+    return (
+      <RecordProblem
+        resource={resource}
+        list={{ href: '/clients', name: 'Clients' }}
+        assignedOnly={!onMenu(user, 'clients')}
+      />
+    );
   if (!resource.data) return <Empty />;
   const client = resource.data;
   const contacts = (client.contacts || []).filter((contact) => showInactive || contact.active !== false);

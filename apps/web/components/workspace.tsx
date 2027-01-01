@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { NoAccess } from './record-problem';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, CalendarDays, Check, Leaf, ShieldCheck } from 'lucide-react';
@@ -16,7 +17,7 @@ import {
 import { reportTopic } from '@/lib/report-list';
 import { regionalFormat } from '@/lib/company-settings';
 import { storedToast, toastKey, toastRecord } from '@/lib/toast';
-import { companyPages, entryOf, mayOpen, menuFor } from '@/lib/navigation';
+import { entryOf, mayOpen, menuFor } from '@/lib/navigation';
 import { Button, Empty, ErrorMessage, Field, Form, Loading, Modal, Toast, value } from './ui';
 import {
   clearOfflineData,
@@ -163,8 +164,8 @@ export function Workspace() {
   const settings = page === 'team' || (page === 'settings' && !!id);
   const report = page === 'reports' && !!id;
   const name = settings ? settingsTitle(page, id) : report ? (reportTopic(id)?.name ?? 'Report') : pageName(page);
-  // A list or tool page that this person cannot use says so. The page of one record asks the server.
-  const refused = !!name && !mayOpen(user, page) && (!id || report || companyPages.includes(page));
+  // A page that this person cannot use says so without asking the server, also for a single record.
+  const refused = !!name && !mayOpen(user, page);
   const props = { refresh, notify, user };
   // Signing out discards changes that have not synced, so it asks first; offline data leaves the device.
   async function logout(discard = false) {
@@ -312,22 +313,6 @@ export function Workspace() {
         )}
       </div>
     </SyncProvider>
-  );
-}
-
-function NoAccess() {
-  return (
-    <section className="card">
-      <Empty
-        title="You do not have access to this page"
-        text="Ask an administrator of your company if you need it."
-        action={
-          <Link href="/" className="button primary">
-            Go to Home
-          </Link>
-        }
-      />
-    </section>
   );
 }
 

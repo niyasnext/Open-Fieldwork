@@ -879,7 +879,7 @@ fieldset.form-fields {
   place-items: center;
   margin-bottom: 5px;
 }
-.empty h3 {
+.empty :is(h1, h3) {
   font-size: 15px;
   font-weight: 550;
   letter-spacing: -0.2px;

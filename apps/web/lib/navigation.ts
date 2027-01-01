@@ -66,14 +66,15 @@ export function inMenu(user: Person, key: string): boolean {
 }
 
 /**
- * Whether a list or tool page has something to show this person; the others say so instead of asking the server in
- * vain. The page of a single record is not covered: the API knows whether it is theirs.
+ * Whether a page, or any record in it, can show something to this person; the others say so instead of asking the
+ * server in vain. Whether one record is theirs is for the API to say.
  */
 export function mayOpen(user: Person, key: string): boolean {
   if (user.role === 'ADMIN' || key === 'account') return true;
   if (companyPages.includes(key)) return false;
   if (user.role === 'FIELD') return ['', 'schedule', 'jobs', 'time', 'expenses', 'checklists'].includes(key);
   if (recordAreas.includes(key)) return can(user, { area: key as Area, level: 'VIEW' });
+  if (key === 'properties' || key === 'chemicals') return can(user, { area: 'clients', level: 'VIEW' });
   if (key === 'invoicing') return can(user, { area: 'invoices', level: 'VIEW' });
   if (key === 'reports' || key === 'insights') return can(user, { switch: 'reports' });
   if (key === 'payments') return can(user, { switch: 'showPricing' });
