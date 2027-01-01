@@ -90,8 +90,8 @@ export function ExpenseReceipts({
   return (
     <section className="card expense-receipts">
       <SectionTitle
-        title="Private receipts"
-        description={`${current.length} of 10 receipt slots · PNG, JPEG or PDF · up to 20 MiB each`}
+        title="Receipts"
+        description={`${current.length} of 10 · PNG, JPEG or PDF, up to 20 MB each`}
         action={
           expense.permissions.canManageReceipts && (
             <label
@@ -252,7 +252,7 @@ export function ExpenseReceipts({
       )}
       {!expense.permissions.canManageReceipts && current.length > 0 && (
         <p className="expense-help">
-          Receipts are read-only for your current access to this expense. Paid and deleted expense evidence is retained.
+          Receipts are read-only for your current access to this expense. Receipts of paid and deleted expenses stay.
         </p>
       )}
       {remove && (
@@ -270,12 +270,10 @@ export function ExpenseReceipts({
               if (attempt?.intent?.id === remove.id) setAttempt(null);
               setRemove(null);
               setError('');
-              onChanged('Receipt removed. Its history is retained.');
+              onChanged('Receipt removed.');
             }}
           >
-            <p className="expense-notice">
-              Remove this receipt from the current expense? Retained history and sealed files are preserved.
-            </p>
+            <p className="expense-notice">Remove this receipt from the expense? It stays in the history.</p>
             <Field label="Reason" required>
               <textarea name="reason" rows={3} required maxLength={1000} />
             </Field>

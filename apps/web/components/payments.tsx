@@ -121,9 +121,12 @@ export function Payments({ refresh }: PageProps) {
           {ledger.totals.voidedCents ? ` · ${money(ledger.totals.voidedCents)} voided` : ''}
           {ledger.totals.refundedCents ? ` · ${money(ledger.totals.refundedCents)} refunded` : ''}
           {ledger.totals.pendingCents ? ` · ${money(ledger.totals.pendingCents)} pending online` : ''}
-          {ledger.totals.reviewCents ? ` · ${money(ledger.totals.reviewCents)} taken online, waiting for review` : ''}.
-          Dates are in {ledger.timeZone}. Payments your team records are bookkeeping; online payments count once the
-          payment provider confirms them, and attempts that did not go through are listed without counting.
+          {ledger.totals.reviewCents
+            ? ` · ${money(ledger.totals.reviewCents)} taken online, waiting for review`
+            : ''}.{' '}
+          <span className="muted" title={`Dates are in ${ledger.timeZone}.`}>
+            Online payments count once the payment provider confirms them.
+          </span>
         </p>
       )}
       {resource.loading && !ledger ? (
@@ -134,7 +137,7 @@ export function Payments({ refresh }: PageProps) {
         <Empty title="No payments match" text="Payments and deposits you record appear here." />
       ) : (
         <div className="table-scroll">
-          <table>
+          <table className="stack">
             <thead>
               <tr>
                 <th scope="col">Date</th>
@@ -150,8 +153,8 @@ export function Payments({ refresh }: PageProps) {
             <tbody>
               {ledger.items.map((row) => (
                 <tr key={`${row.kind}:${row.id}`} className={row.status === 'VOIDED' ? 'excluded-line' : undefined}>
-                  <td>{date(row.receivedAt)}</td>
-                  <td>
+                  <td className="cell-later">{date(row.receivedAt)}</td>
+                  <td className="cell-main">
                     <Link className="record-link" href={`/clients/${row.clientId}`}>
                       <strong>{row.clientName}</strong>
                     </Link>
@@ -174,7 +177,7 @@ export function Payments({ refresh }: PageProps) {
                       {ledgerStatus(row.status).label}
                     </span>
                   </td>
-                  <td className={notReceived(row) ? 'numeric muted' : 'numeric strong'}>
+                  <td className={`cell-end numeric ${notReceived(row) ? 'muted' : 'strong'}`}>
                     {row.kind === 'REFUND' ? `−${money(row.amountCents)}` : money(row.amountCents)}
                   </td>
                 </tr>

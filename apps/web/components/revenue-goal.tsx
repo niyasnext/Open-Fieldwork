@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Target } from 'lucide-react';
-import { money, save } from '@/lib/api';
+import { amountField, money, save } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { chartScale, goalCents, monthLabels, progressLabel, type RevenueGoalOverview } from '@/lib/revenue-goals';
 import { Button, ErrorMessage, Field, Form, Loading, Modal, SectionTitle } from './ui';
@@ -165,7 +165,7 @@ function ManageGoal({
               name="amount"
               inputMode="decimal"
               required
-              defaultValue={data.goal ? String(data.goal.amountCents / 100) : ''}
+              defaultValue={data.goal ? amountField(data.goal.amountCents) : ''}
               placeholder="e.g. 250000"
             />
           </Field>

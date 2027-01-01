@@ -5,7 +5,7 @@ import { InsightsController } from './insights.controller';
 import { clientHubSettingsFields, clientHubSettingsSelect } from './client-hub-settings';
 import { hiddenActivity } from './recent-activity';
 import { signInUrl } from '../portal/client-hub-sign-in';
-import { localDate } from '../time/time-policy';
+import { localDate, localMidnight } from '../time/time-policy';
 import { currencyOf } from './countries';
 import { alertLabel } from './profit-alerts-policy';
 import { jobTotalsSql, type JobTotals } from './job-totals';
@@ -647,27 +647,43 @@ class ReportingController {
       // With jobs off there are no visits to show.
       ...(viewsArea(req.actor, 'jobs') || restricted ? {} : { id: { in: [] as string[] } }),
     };
-    const upcomingVisits = await this.db.visit.findMany({
-      where: visitWhere,
-      include: {
-        job: {
-          select: {
-            id: true,
-            number: true,
-            title: true,
-            status: true,
-            bookedAt: true,
-            client: { select: { id: true, name: true, phone: true } },
-            property: true,
-          },
-        },
-        assignments: {
-          include: { user: { select: { id: true, name: true } } },
+    const { timeZone } = await this.db.company.findUniqueOrThrow({
+      where: { id: companyId },
+      select: { timeZone: true },
+    });
+    const today = localMidnight(localDate(new Date(), timeZone), timeZone);
+    const include = {
+      job: {
+        select: {
+          id: true,
+          number: true,
+          title: true,
+          status: true,
+          bookedAt: true,
+          client: { select: { id: true, name: true, phone: true } },
+          property: true,
         },
       },
-      orderBy: { startAt: 'asc' },
-      take: 12,
-    });
+      assignments: {
+        include: { user: { select: { id: true, name: true } } },
+      },
+    } satisfies Prisma.VisitInclude;
+    // Visits of earlier days that nobody finished come first, but never push today's off the list.
+    const [late, next] = await Promise.all([
+      this.db.visit.findMany({
+        where: { ...visitWhere, startAt: { lt: today } },
+        include,
+        orderBy: { startAt: 'desc' },
+        take: 3,
+      }),
+      this.db.visit.findMany({
+        where: { ...visitWhere, startAt: { gte: today } },
+        include,
+        orderBy: { startAt: 'asc' },
+        take: 12,
+      }),
+    ]);
+    const upcomingVisits = [...late.reverse(), ...next];
     if (restricted)
       return {
         stats: { scheduledVisits: await this.db.visit.count({ where: visitWhere }) },
@@ -705,7 +721,6 @@ class ReportingController {
       recentActivity,
       refunds,
       requestsNeedingApproval,
-      { timeZone },
     ] = await Promise.all([
       this.db.client.count({ where: { companyId, archived: false } }),
       this.db.serviceRequest.count({
@@ -741,7 +756,6 @@ class ReportingController {
       }),
       this.db.paymentRefund.findMany({ where: { companyId }, select: { amountCents: true, refundedAt: true } }),
       this.db.serviceRequest.count({ where: { companyId, approvalPending: true } }),
-      this.db.company.findUniqueOrThrow({ where: { id: companyId }, select: { timeZone: true } }),
     ]);
     const months = new Map<string, number>();
     const invoicing = await invoicingSummary(this.db, companyId);

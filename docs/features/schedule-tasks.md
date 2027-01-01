@@ -38,7 +38,7 @@ Tasks schedule time for work that will not be invoiced: errands, picking up supp
 
 ### Elsewhere
 
-- **Schedule:** tasks show in every view in light blue (greyed with "Task · done" when completed), all-day ones before timed work; **New task** for people who may add tasks; a task opens its details (Mark complete or Reopen, Edit, Delete with "Only this one" or "This and later").
+- **Schedule:** tasks show in every view in light blue (greyed with "Task · done" when completed), all-day ones before timed work; **Add → Task** for people who may add tasks; a task opens its details (Mark complete or Reopen, Edit, Delete with "Only this one" or "This and later").
 - **Client page:** the Client schedule card lists the client's tasks with their visits and assessments and has **New task**.
 - **Online booking:** an open, timed task keeps its assignees busy (`busyBetween`).
 - **Deleting and merging clients:** `removes.tasks` counts the tasks that go with a deleted client; the merge preview counts `tasks` that move.
@@ -51,7 +51,7 @@ Events are assigned to the entire team, so everyone sees them on their schedule,
 - **Data** (migration 074, `ScheduleEvent`): name (1-200 characters, trimmed), optional details (up to 5,000), a time or all day (at most seven days), the creator (a scope key keeps them in the company). The guard is exercised by `tests/migrations/schedule-events.mjs`.
 - **Routes:** `GET /schedule-events?from=&to=` (everyone, field users included, sees every event of the company; at most 500 per answer, with `X-Total-Count`, `limit` and `offset` as for tasks), `POST /schedule-events` `{title, details?, startAt+endAt | date}`, `PATCH /schedule-events/:id` (fields that are not sent stay as they are), `DELETE /schedule-events/:id`. Audited as `schedule_event.created`, `.updated` and `.deleted`.
 - **Who:** administrators and office users who edit their own or everyone's schedule add events; the creator changes or deletes theirs, and anyone who edits everyone's schedule changes any; viewers and field users only see them (403 otherwise; another company's event 404).
-- **Schedule:** yellow cards ("Event · whole team", time or All day, name), greyed with a check ("Event · done") once ended; the type filter has **Events**; **New event** for people who may add them; a card opens its details with Edit and Delete.
+- **Schedule:** yellow cards ("Event · whole team", time or All day, name), greyed with a check ("Event · done") once ended; the type filter has **Events**; **Add → Event** for people who may add them; a card opens its details with Edit and Delete.
 - **Online booking:** a timed event keeps the whole team busy; an all-day event does not block bookings (as all-day work).
 - **Tests:** `tests/integration/schedule-events.test.mjs`.
 

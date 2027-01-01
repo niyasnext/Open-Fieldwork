@@ -2,38 +2,10 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Activity,
-  ArrowDownLeft,
-  BarChart3,
-  BriefcaseBusiness,
-  CalendarDays,
-  Check,
-  ClipboardCheck,
-  Clock3,
-  CreditCard,
-  FileText,
-  FlaskConical,
-  Home,
-  Lightbulb,
-  SquareKanban,
-  Leaf,
-  LogOut,
-  Menu,
-  Package,
-  Plus,
-  Receipt,
-  Settings2,
-  ShieldCheck,
-  Users,
-  Wallet,
-} from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, Leaf, ShieldCheck } from 'lucide-react';
 import {
   api,
   ApiError,
-  date,
-  greeting,
-  initials,
   save,
   setCurrency,
   setPricingVisible,
@@ -41,9 +13,10 @@ import {
   setTimeZone,
   type User,
 } from '@/lib/api';
+import { reportTopic } from '@/lib/report-list';
 import { regionalFormat } from '@/lib/company-settings';
 import { storedToast, toastKey, toastRecord } from '@/lib/toast';
-import { can, nameAndAddressOnly, onMenu } from '@/lib/permissions';
+import { companyPages, entryOf, mayOpen, menuFor } from '@/lib/navigation';
 import { Button, Empty, ErrorMessage, Field, Form, Loading, Modal, Toast, value } from './ui';
 import {
   clearOfflineData,
@@ -76,82 +49,13 @@ import { PublicFeedback } from './job-follow-ups';
 import { ForgotPassword, ResetPassword } from './account-security';
 import { AccountSecurity, MfaLoginStep } from './two-step';
 import { isMfaChallenge } from '@/lib/mfa';
-import { canUsePipeline } from '@/lib/pipeline';
+import { settingsTitle } from './settings';
 import { ResponsiveSidebar } from './responsive-sidebar';
+import { CreateMenu, FoldButton, MainMenu, PageTabs, PhoneBar, ProfileMenu, useFoldedMenu } from './navigation';
 import { MentionsBell } from './mentions-bell';
 import { SessionEnded } from './session-ended';
 import { setMailDelivery } from '@/lib/mail-delivery';
-import { pageTitle } from '@/lib/page-title';
-
-const navigation = [
-  {
-    section: 'WORKSPACE',
-    items: [
-      { key: '', name: 'Overview', icon: Home },
-      { key: 'schedule', name: 'Schedule', icon: CalendarDays },
-      { key: 'clients', name: 'Clients', icon: Users },
-    ],
-  },
-  {
-    section: 'WORK',
-    items: [
-      { key: 'requests', name: 'Requests', icon: ArrowDownLeft },
-      { key: 'quotes', name: 'Quotes', icon: FileText },
-      { key: 'pipeline', name: 'Pipeline', icon: SquareKanban },
-      { key: 'jobs', name: 'Jobs', icon: BriefcaseBusiness },
-      { key: 'invoices', name: 'Invoices', icon: Receipt },
-      { key: 'payments', name: 'Payments', icon: CreditCard },
-      { key: 'invoicing', name: 'To invoice', icon: ClipboardCheck },
-    ],
-  },
-  {
-    section: 'BUSINESS',
-    items: [
-      { key: 'products', name: 'Products & services', icon: Package },
-      { key: 'checklists', name: 'Checklists & forms', icon: ClipboardCheck },
-      { key: 'team', name: 'Team', icon: Users },
-      { key: 'time', name: 'Time tracking', icon: Clock3 },
-      { key: 'expenses', name: 'Expenses', icon: Wallet },
-      { key: 'chemicals', name: 'Chemicals', icon: FlaskConical },
-      { key: 'insights', name: 'Insights', icon: Lightbulb },
-      { key: 'reports', name: 'Reports', icon: BarChart3 },
-    ],
-  },
-];
-const pageMeta: Record<string, { title: string; description: string }> = {
-  '': { title: 'Your business, at a glance', description: 'A little clarity for a productive day.' },
-  properties: { title: 'Service properties', description: 'Service details and work history at every address.' },
-  clients: { title: 'Clients', description: 'Good relationships start with the details.' },
-  requests: { title: 'Requests', description: 'Turn new opportunities into your next great job.' },
-  quotes: { title: 'Quotes', description: 'Clear estimates. Confident clients.' },
-  jobs: { title: 'Jobs', description: 'Keep every job moving from booked to done.' },
-  invoicing: { title: 'To invoice', description: 'Prepare drafts for completed work and planned billing periods.' },
-  invoices: { title: 'Invoices', description: 'Stay on top of what’s paid and what’s next.' },
-  schedule: { title: 'Schedule', description: 'The right people, in the right place, on time.' },
-  products: { title: 'Products & services', description: 'Your catalog, ready for every quote and job.' },
-  team: { title: 'Your team', description: 'The people who make great work happen.' },
-  checklists: {
-    title: 'Checklists & forms',
-    description: 'Clear steps. Consistent service. A record of every detail.',
-  },
-  time: { title: 'Time tracking', description: 'Know where the time goes. Make every hour count.' },
-  expenses: { title: 'Expenses', description: 'A clear record of what it takes to get the job done.' },
-  payments: {
-    title: 'Payments',
-    description: 'Every payment, deposit and refund, and the online payments clients started.',
-  },
-  pipeline: { title: 'Sales pipeline', description: 'Every open request and quote, from first contact to won.' },
-  chemicals: {
-    title: 'Chemical tracking',
-    description: 'Every chemical and pesticide application, ready when you need the record.',
-  },
-  insights: { title: 'Insights', description: 'How the business is doing, at a glance.' },
-  reports: { title: 'Business reports', description: 'The numbers behind your next move.' },
-  settings: { title: 'Company settings', description: 'Make Open Fieldwork work for your business.' },
-  audit: { title: 'Activity log', description: 'A transparent record of changes in your company.' },
-  // everyone's own account security.
-  account: { title: 'Account security', description: 'Two-step sign-in and recovery codes for your own account.' },
-};
+import { pageName, pageTitle } from '@/lib/page-title';
 
 export type PageProps = { refresh: number; notify: (message: string) => void; user: User };
 
@@ -162,6 +66,7 @@ export function Workspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(false);
+  const [folded, toggleFolded] = useFoldedMenu();
   const [toast, setToast] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [signingOut, setSigningOut] = useState(false),
@@ -253,23 +158,13 @@ export function Workspace() {
       </div>
     );
   if (!user) return <Login onLogin={loadUser} error={error} />;
-  // With client access at NAME_ADDRESS the menu is their own schedule, time and expenses, like a field crew's.
-  const allowed = (key: string) =>
-    user.role === 'FIELD'
-      ? ['', 'schedule', 'jobs', 'time', 'expenses'].includes(key)
-      : nameAndAddressOnly(user)
-        ? ['', 'schedule', 'time'].includes(key) || (key === 'expenses' && can(user, { expenses: 'OWN' }))
-        : user.role === 'OFFICE'
-          ? !['team', 'settings', 'audit', 'communications'].includes(key) &&
-            (!['reports', 'insights'].includes(key) || can(user, { switch: 'reports' })) &&
-            (key !== 'payments' || can(user, { switch: 'showPricing' })) &&
-            (key !== 'chemicals' || !!user.company?.chemicalTrackingEnabled) &&
-            (key !== 'pipeline' || canUsePipeline(user)) &&
-            (key !== 'invoicing' || can(user, { area: 'invoices', level: 'VIEW' })) &&
-            (key !== 'expenses' || can(user, { expenses: 'OWN' })) &&
-            (!['clients', 'requests', 'quotes', 'jobs', 'invoices'].includes(key) || onMenu(user, key as 'clients'))
-          : key !== 'chemicals' || !!user.company?.chemicalTrackingEnabled;
-  const meta = pageMeta[page];
+  const menu = menuFor(user);
+  const entry = entryOf(menu, page);
+  const settings = page === 'team' || (page === 'settings' && !!id);
+  const report = page === 'reports' && !!id;
+  const name = settings ? settingsTitle(page, id) : report ? (reportTopic(id)?.name ?? 'Report') : pageName(page);
+  // A list or tool page that this person cannot use says so. The page of one record asks the server.
+  const refused = !!name && !mayOpen(user, page) && (!id || report || companyPages.includes(page));
   const props = { refresh, notify, user };
   // Signing out discards changes that have not synced, so it asks first; offline data leaves the device.
   async function logout(discard = false) {
@@ -300,133 +195,48 @@ export function Workspace() {
   }
   return (
     <SyncProvider userId={user.id} onSynced={notify}>
-      <div className="app-shell">
+      <div className={`app-shell ${folded ? 'folded' : ''}`}>
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
         <ResponsiveSidebar open={drawer} onClose={closeDrawer}>
-          <Link href="/" className="brand">
-            <span className="brand-mark">
-              <Leaf size={24} strokeWidth={2.4} />
-            </span>
-            <span>
-              open fieldwork<span className="brand-dot">.</span>
-            </span>
-          </Link>
-          <div className="workspace-switch">
-            <span className="workspace-avatar">{(user.company?.name || 'W').trim().charAt(0).toUpperCase()}</span>
-            <div>
-              <strong>{user.company?.name || 'My workspace'}</strong>
-              <small>Single company</small>
-            </div>
-            <ShieldCheck size={16} />
-          </div>
-          <nav>
-            {navigation
-              .filter((group) => group.items.some((item) => allowed(item.key)))
-              .map((group) => (
-                <div className="nav-group" key={group.section}>
-                  <p>{group.section}</p>
-                  {group.items
-                    .filter((item) => allowed(item.key))
-                    .map((item) => (
-                      <Link
-                        href={`/${item.key}`}
-                        key={item.key}
-                        className={`nav-item ${page === item.key ? 'active' : ''}`}
-                        aria-current={page === item.key ? 'page' : undefined}
-                      >
-                        <item.icon size={18} />
-                        <span>{item.name}</span>
-                        {page === item.key && <span className="active-dot" />}
-                      </Link>
-                    ))}
-                </div>
-              ))}
-          </nav>
+          <MainMenu user={user} menu={menu} page={page} folded={folded} />
           <div className="sidebar-bottom">
-            {user.role === 'ADMIN' && (
-              <>
-                <Link href="/settings" className={`nav-item ${page === 'settings' ? 'active' : ''}`}>
-                  <Settings2 size={18} />
-                  Settings
-                </Link>
-                <Link href="/audit" className={`nav-item ${page === 'audit' ? 'active' : ''}`}>
-                  <Activity size={18} />
-                  Activity log
-                </Link>
-              </>
-            )}
-            <Link href="/account" className={`nav-item ${page === 'account' ? 'active' : ''}`}>
-              <ShieldCheck size={18} />
-              Account security
-            </Link>
-            <div className="profile">
-              <span className="avatar">{initials(user.name)}</span>
-              <div>
-                <strong>{user.name}</strong>
-                <small>{user.role.toLowerCase()}</small>
-              </div>
-              <button aria-label="Sign out" onClick={() => void logout()}>
-                <LogOut size={17} />
-              </button>
-            </div>
+            <FoldButton folded={folded} onToggle={toggleFolded} />
+            <ProfileMenu user={user} page={page} placement="sidebar" onSignOut={() => void logout()} />
           </div>
         </ResponsiveSidebar>
         <div className="main-shell">
           <header className="topbar">
-            <div className="breadcrumb">
-              <button
-                className="icon-button menu-button"
-                aria-label="Open navigation"
-                aria-haspopup="dialog"
-                aria-expanded={drawer}
-                aria-controls="open-fieldwork-mobile-navigation"
-                onClick={() => setDrawer(true)}
-              >
-                <Menu size={22} />
-              </button>
-              <span>Workspace</span>
-              <span className="slash">/</span>
-              <strong>
-                {meta?.title === 'Your business, at a glance' ? 'Overview' : pageMeta[page]?.title || 'Page'}
-              </strong>
-              {id && (
-                <>
-                  <span className="slash">/</span>
-                  <span>Details</span>
-                </>
-              )}
-            </div>
+            {(settings || report) && name && !refused ? (
+              <>
+                <Link className="topbar-back" href={report ? '/reports' : '/settings'}>
+                  <ArrowLeft size={17} aria-hidden="true" />
+                  <span>{report ? 'Reports' : 'Settings'}</span>
+                </Link>
+                <h1>{name}</h1>
+              </>
+            ) : id && name && !refused ? (
+              <Link className="topbar-back" href={`/${page === 'properties' ? 'clients' : page}`}>
+                <ArrowLeft size={17} aria-hidden="true" />
+                {page === 'properties' ? 'Clients' : name}
+              </Link>
+            ) : (
+              <h1>{name ?? 'Page not found'}</h1>
+            )}
+            {!id && !refused && <PageTabs entry={entry} page={page} />}
             <div className="topbar-right">
-              <MentionsBell user={user} />
-              <span className="today-label">
-                {date(new Date().toISOString(), { weekday: 'short', month: 'short', day: 'numeric' })}
-              </span>
               <ConnectionLabel />
-              <span className="avatar small">{initials(user.name)}</span>
+              <CreateMenu user={user} />
+              <MentionsBell user={user} />
+              <ProfileMenu user={user} page={page} placement="top" onSignOut={() => void logout()} />
             </div>
           </header>
           <main id="main-content" className="main-content">
             <SyncBanner />
-            {!id && (
-              <div className="page-heading">
-                <div>
-                  <div className="eyebrow">
-                    {page ? 'YOUR WORK, CONNECTED' : `${greeting()}, ${user.name.split(' ')[0]}`.toUpperCase()}
-                  </div>
-                  <h1>{meta?.title || 'Page not found'}</h1>
-                  <p>{meta?.description || 'This page is not part of your workspace.'}</p>
-                </div>
-                {page === '' && user.role !== 'FIELD' && can(user, { area: 'requests', level: 'EDIT' }) && (
-                  <Link className="button primary" href="/requests?new=1">
-                    <Plus size={18} />
-                    New request
-                  </Link>
-                )}
-              </div>
-            )}
-            {page === '' ? (
+            {refused ? (
+              <NoAccess />
+            ) : page === '' ? (
               <Dashboard {...props} />
             ) : page === 'clients' ? (
               <Clients {...props} id={id} />
@@ -452,41 +262,30 @@ export function Workspace() {
               <Insights {...props} />
             ) : page === 'payments' ? (
               <Payments {...props} />
-            ) : page === 'chemicals' && user.role !== 'FIELD' ? (
+            ) : page === 'chemicals' ? (
               <ChemicalsPage {...props} />
-            ) : page === 'pipeline' && canUsePipeline(user) ? (
+            ) : page === 'pipeline' ? (
               <PipelinePage {...props} />
             ) : page === 'account' ? (
               <AccountSecurity {...props} />
-            ) : ['pipeline', 'chemicals'].includes(page) ||
-              (['team', 'settings', 'audit'].includes(page) && user.role !== 'ADMIN') ? (
+            ) : name ? (
+              <Administration {...props} page={page} id={id} />
+            ) : (
               <section className="card">
                 <Empty
-                  title="You do not have access to this page"
-                  text="Ask an administrator of your company if you need it."
+                  title="This page does not exist"
+                  text="The address may be mistyped or out of date."
                   action={
                     <Link href="/" className="button primary">
-                      Back to overview
+                      Go to Home
                     </Link>
                   }
                 />
               </section>
-            ) : meta ? (
-              <Administration {...props} page={page} />
-            ) : (
-              <div className="card">
-                <Link href="/" className="button primary">
-                  Back to overview
-                </Link>
-              </div>
             )}
           </main>
-          <footer className="workspace-footer">
-            <Leaf size={14} />
-            <span>Made for the work that matters.</span>
-            <span className="footer-right">Open Fieldwork · Company workspace</span>
-          </footer>
         </div>
+        <PhoneBar menu={menu} page={page} open={drawer} onMore={() => setDrawer(true)} />
         {toast && <Toast message={toast} onClose={closeToast} />}
         <SessionEnded user={user} onSignedIn={() => notify('You are signed in again.')} />
         {signingOut && (
@@ -516,6 +315,22 @@ export function Workspace() {
   );
 }
 
+function NoAccess() {
+  return (
+    <section className="card">
+      <Empty
+        title="You do not have access to this page"
+        text="Ask an administrator of your company if you need it."
+        action={
+          <Link href="/" className="button primary">
+            Go to Home
+          </Link>
+        }
+      />
+    </section>
+  );
+}
+
 function Login({ onLogin, error }: { onLogin: () => Promise<void>; error: string }) {
   // With two-step sign-in on, a right password leads to a code step.
   const [challenge, setChallenge] = useState<string | null>(null);
@@ -531,8 +346,7 @@ function Login({ onLogin, error }: { onLogin: () => Promise<void>; error: string
         <div className="login-copy">
           <span className="eyebrow">GREAT SERVICE STARTS HERE</span>
           <h1>
-            Less busywork.
-            <br />
+            Less busywork. <br />
             More good work.
           </h1>
           <p>Your clients, your team, and everything in between. A clearer way to run your service business.</p>
@@ -574,9 +388,7 @@ function Login({ onLogin, error }: { onLogin: () => Promise<void>; error: string
             Your company workspace
           </span>
           <h2>{challenge ? 'Two-step sign-in' : 'Welcome back'}</h2>
-          <p>
-            {challenge ? 'One more step to keep your account safe.' : 'Sign in and make room for a better workday.'}
-          </p>
+          <p>{challenge ? 'One more step to keep your account safe.' : 'Sign in to your company’s workspace.'}</p>
           {error && !challenge && <ErrorMessage message={error} />}
           {challenge ? (
             <MfaLoginStep

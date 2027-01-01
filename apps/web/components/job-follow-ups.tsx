@@ -36,7 +36,18 @@ import { SentEmailDialog } from './sent-email';
 import { EmailAttachmentsPicker, noAttachments, type AttachmentChoice } from './email-attachments';
 import { EmailRecipientsPicker } from './email-recipients';
 import type { RecipientResult } from '@/lib/email-recipients';
-import { Button, CancelButton, Empty, ErrorMessage, Field, Loading, Modal, SectionTitle, Select } from './ui';
+import {
+  Button,
+  CancelButton,
+  Empty,
+  ErrorMessage,
+  Field,
+  Loading,
+  Modal,
+  SectionTitle,
+  Select,
+  useUnsaved,
+} from './ui';
 import { mailNotDelivered, mailQueued } from '@/lib/mail-delivery';
 
 /**
@@ -103,7 +114,10 @@ export function JobFollowUpsCard({
           ) : (
             <Empty
               title="No follow-ups yet"
-              text={data.blocked ?? 'Send one when the work is done, or turn on automatic follow-ups in Settings.'}
+              text={
+                data.blocked ??
+                'Send one when the work is done, or turn on automatic follow-ups in Settings → Job follow-ups.'
+              }
             />
           )}
         </>
@@ -226,23 +240,27 @@ function SendFollowUpDialog({
 export function JobFollowUpSettings({ notify }: { notify: (message: string) => void }) {
   const resource = useResource<FollowUpSettings>('job-follow-up-settings');
   const [draft, setDraft] = useState<FollowUpSettings | null>(null);
+  const [stored, setStored] = useState<FollowUpSettings | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   useEffect(() => {
-    if (resource.data) setDraft(resource.data);
+    if (!resource.data) return;
+    setDraft(resource.data);
+    setStored(resource.data);
   }, [resource.data]);
+  useUnsaved(!!draft && JSON.stringify(draft) !== JSON.stringify(stored));
   async function submit() {
     if (!draft) return;
     setBusy(true);
     setError('');
     try {
-      setDraft(
-        await save<FollowUpSettings>(
-          'job-follow-up-settings',
-          { auto: draft.auto, survey: draft.survey, question: draft.question.trim() },
-          'PUT',
-        ),
+      const result = await save<FollowUpSettings>(
+        'job-follow-up-settings',
+        { auto: draft.auto, survey: draft.survey, question: draft.question.trim() },
+        'PUT',
       );
+      setDraft(result);
+      setStored(result);
       notify('Job follow-up settings saved.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The settings could not be saved.');

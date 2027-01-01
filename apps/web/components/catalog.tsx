@@ -125,7 +125,7 @@ export function Catalog({ refresh, notify, user }: PageProps) {
           />
         ) : (
           <div className="table-scroll">
-            <table>
+            <table className="stack">
               <thead>
                 <tr>
                   <th scope="col">Product / service</th>
@@ -158,9 +158,13 @@ export function Catalog({ refresh, notify, user }: PageProps) {
                     </td>
                     <td>{humanize(item.type || 'SERVICE')}</td>
                     <td>{item.taxable === false ? 'Exempt' : 'Taxable'}</td>
-                    <td className="numeric">{money(item.unitCostCents)}</td>
-                    <td className="numeric">{markupLabel(item.markupBps)}</td>
-                    <td className="numeric strong">{money(item.unitPriceCents)}</td>
+                    <td className="numeric" data-label="Cost">
+                      {money(item.unitCostCents)}
+                    </td>
+                    <td className="numeric" data-label="Markup">
+                      {markupLabel(item.markupBps)}
+                    </td>
+                    <td className="numeric strong cell-end">{money(item.unitPriceCents)}</td>
                     <td>
                       <span className={`badge ${item.active === false ? 'gray' : 'green'}`}>
                         <span />
@@ -168,7 +172,7 @@ export function Catalog({ refresh, notify, user }: PageProps) {
                       </span>
                     </td>
                     {manage && (
-                      <td>
+                      <td className="cell-actions">
                         <div className="table-actions">
                           <Button variant="ghost" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item)}>
                             <Pencil size={14} />

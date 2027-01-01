@@ -7,4 +7,4 @@
   - **Questions:** answers are matched by the question's wording, so a reworded question starts a new column; at most 50 question columns, the most answered first.
 - **Status overview:** counts of New, Assessment scheduled, Assessment completed, Converted and Archived for the date filter; the client filter does not change it. `status` narrows the rows and the CSV.
 - **CSV:** `GET /reports/requests/csv` with the same filters and `columns` (`requests-report.csv`).
-- **Web:** a **Requests** card after Quotes: client, date and range filters, Columns (questions included), both exports, five status buttons that filter, and the table.
+- **Web:** a **Requests** page: client, date and range filters, Columns (questions included), both exports, five status buttons that filter, and the table.

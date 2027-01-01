@@ -104,30 +104,48 @@ function Segmented({
   );
 }
 
-/** Overview, revenue, cashflow and lead conversion for office users with Reports. */
+const subjects = [
+  { key: 'revenue', name: 'Revenue' },
+  { key: 'profit', name: 'Profit' },
+  { key: 'cashflow', name: 'Cashflow' },
+  { key: 'leads', name: 'Lead conversion' },
+  { key: 'jobs', name: 'Jobs' },
+] as const;
+
+/** For office users with Reports: the overview, and one subject at a time below it. */
 export function Insights({ refresh, user }: PageProps) {
+  const [subject, setSubject] = useState<(typeof subjects)[number]['key']>('revenue');
+  // Profit needs job costing.
+  const shown = subjects.filter((item) => item.key !== 'profit' || can(user, { switch: 'jobCosting' }));
   return (
     <div className="insights-page">
       <OverviewSection refresh={refresh} />
-      <h2 className="insight-heading">Revenue</h2>
-      <div className="insight-grid two">
-        <RevenueWidget refresh={refresh} />
-        <LeadSourceWidget refresh={refresh} />
+      <div className="history-tabs insight-subjects" role="group" aria-label="Subject">
+        {shown.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            aria-pressed={subject === item.key}
+            className={subject === item.key ? 'selected' : ''}
+            onClick={() => setSubject(item.key)}
+          >
+            {item.name}
+          </button>
+        ))}
       </div>
-      <RevenueHeatmapWidget refresh={refresh} />
-      {/* Profit needs job costing; the Jobs section closes the page. */}
-      {can(user, { switch: 'jobCosting' }) && (
+      {subject === 'revenue' && (
         <>
-          <h2 className="insight-heading">Profit and loss</h2>
-          <ProfitSection refresh={refresh} />
+          <div className="insight-grid two">
+            <RevenueWidget refresh={refresh} />
+            <LeadSourceWidget refresh={refresh} />
+          </div>
+          <RevenueHeatmapWidget refresh={refresh} />
         </>
       )}
-      <h2 className="insight-heading">Cashflow</h2>
-      <CashflowSection refresh={refresh} />
-      <h2 className="insight-heading">Lead conversion</h2>
-      <LeadConversionSection refresh={refresh} />
-      <h2 className="insight-heading">Jobs</h2>
-      <JobsSection refresh={refresh} />
+      {subject === 'profit' && <ProfitSection refresh={refresh} />}
+      {subject === 'cashflow' && <CashflowSection refresh={refresh} />}
+      {subject === 'leads' && <LeadConversionSection refresh={refresh} />}
+      {subject === 'jobs' && <JobsSection refresh={refresh} />}
     </div>
   );
 }
@@ -284,7 +302,7 @@ function RevenueWidget({ refresh }: { refresh: number }) {
               ) : (
                 <span />
               )}
-              <Link className="text-link" href="/reports">
+              <Link className="text-link" href="/reports/invoices">
                 View invoices report
                 <ArrowRight size={15} />
               </Link>
@@ -329,7 +347,7 @@ function LeadSourceWidget({ refresh }: { refresh: number }) {
             </ul>
             <div className="insight-foot">
               <span />
-              <Link className="text-link" href="/reports">
+              <Link className="text-link" href="/reports/lead-sources">
                 View lead source report
                 <ArrowRight size={15} />
               </Link>
@@ -373,7 +391,7 @@ function CashflowSection({ refresh }: { refresh: number }) {
               <p className="muted">No client owes anything.</p>
             )}
             {data.receivables.top && (
-              <Link className="text-link" href="/reports">
+              <Link className="text-link" href="/reports/client-balances">
                 View client balance summary
                 <ArrowRight size={15} />
               </Link>
@@ -395,7 +413,7 @@ function CashflowSection({ refresh }: { refresh: number }) {
                 {dateLabel(data.projectedIncome.to)}
               </span>
             </div>
-            <Link className="text-link" href="/reports">
+            <Link className="text-link" href="/reports/receivables">
               View projected income
               <ArrowRight size={15} />
             </Link>

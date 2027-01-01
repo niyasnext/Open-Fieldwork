@@ -384,12 +384,7 @@ function ChecklistHistoryDialog({ instance, onClose }: { instance: ChecklistInst
   const history = useResource<{ items: ChecklistSubmission[] }>(`checklist-instances/${instance.id}/history`);
   const [selected, setSelected] = useState<ChecklistSubmission | null>(null);
   return (
-    <Modal
-      title="Saved checklist history"
-      subtitle="Earlier saved responses are retained as separate records."
-      onClose={onClose}
-      wide
-    >
+    <Modal title="Saved checklist history" subtitle="What was saved earlier." onClose={onClose} wide>
       {history.loading ? (
         <Loading />
       ) : history.error ? (

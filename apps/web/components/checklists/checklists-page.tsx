@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ClipboardCheck, Eye, Pencil, Plus } from 'lucide-react';
+import { Eye, Pencil, Plus } from 'lucide-react';
 import { date, type User } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import type { ChecklistTemplate } from '@/lib/checklist-types';
@@ -48,32 +48,25 @@ export function ChecklistsPage({ user, refresh, notify }: PageProps) {
           aria-pressed={tab === 'reports'}
           onClick={() => setTab('reports')}
         >
-          Saved response reports
+          Saved responses
         </button>
       </div>
       {tab === 'reports' ? (
         <ChecklistReports templates={templates.data || []} user={user} />
       ) : (
         <>
-          <div className="checklist-intro">
-            <span className="square-icon">
-              <ClipboardCheck size={24} />
-            </span>
-            <div>
-              <h2>Consistent work, from the first question.</h2>
-              <p>
-                Reusable forms collect site details, photos and signatures. Each visit and assessment keeps its own
-                responses.
-              </p>
-            </div>
-          </div>
           <section className="card table-card">
             <div className="table-toolbar">
               <div className="toolbar-left">
-                <h2>
-                  Checklist templates <span className="count">{rows.length}</span>
-                </h2>
                 <SearchField value={search} onChange={setSearch} placeholder="Search checklists…" />
+                <label className="inline-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={showInactive}
+                    onChange={(event) => setShowInactive(event.target.checked)}
+                  />
+                  Include inactive
+                </label>
               </div>
               {user.role === 'ADMIN' && (
                 <Button onClick={() => setEditing('new')}>
@@ -82,23 +75,13 @@ export function ChecklistsPage({ user, refresh, notify }: PageProps) {
                 </Button>
               )}
             </div>
-            <div className="checklist-list-filters">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={showInactive}
-                  onChange={(event) => setShowInactive(event.target.checked)}
-                />
-                Include inactive templates
-              </label>
-            </div>
             {templates.loading ? (
               <Loading />
             ) : templates.error ? (
               <ErrorMessage message={templates.error} retry={templates.reload} />
             ) : !rows.length ? (
               <Empty
-                title={search ? 'No matching templates' : 'Start with the questions that matter'}
+                title={search ? 'No matching templates' : 'No checklists yet'}
                 text={
                   search
                     ? 'Try another search.'
@@ -107,7 +90,7 @@ export function ChecklistsPage({ user, refresh, notify }: PageProps) {
               />
             ) : (
               <div className="table-scroll">
-                <table>
+                <table className="stack">
                   <thead>
                     <tr>
                       <th scope="col">Template</th>
@@ -138,8 +121,8 @@ export function ChecklistsPage({ user, refresh, notify }: PageProps) {
                         <td>
                           <Badge status={template.active ? 'ACTIVE' : 'INACTIVE'} />
                         </td>
-                        <td>{date(template.updatedAt)}</td>
-                        <td>
+                        <td data-label="Updated">{date(template.updatedAt)}</td>
+                        <td className="cell-actions">
                           <div className="checklist-row-actions">
                             <Button variant="ghost" onClick={() => setPreview(template.id)}>
                               <Eye size={14} />

@@ -128,8 +128,8 @@ export function TemplateEditor({
           </label>
         </div>
         <p className="checklist-help">
-          Existing forms retain the revision they were attached with. Updating this template does not rewrite earlier
-          forms or responses.
+          Forms already attached keep their questions. Updating this template does not rewrite earlier forms or
+          responses.
         </p>
         <div className="checklist-builder-heading">
           <h3>

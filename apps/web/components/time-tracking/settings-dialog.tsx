@@ -229,11 +229,7 @@ export function TimeSettingsDialog({
                       onChanged('Time activity saved.');
                     }}
                   >
-                    <Field
-                      label="Activity name"
-                      required
-                      hint="Historical entries retain the activity name they were recorded with."
-                    >
+                    <Field label="Activity name" required hint="Existing entries keep the old name.">
                       <input name="name" required maxLength={80} defaultValue={editing === 'new' ? '' : editing.name} />
                     </Field>
                     {(editing === 'new' || !editing.builtIn) && (

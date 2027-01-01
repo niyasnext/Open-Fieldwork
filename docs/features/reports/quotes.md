@@ -13,4 +13,4 @@
     - **Span:** a date range sets the months shown, empty ones included. Without a range they run from the first to the last month with activity, at most the latest 24 (`omittedMonths` counts the rest). It follows the client and salesperson filters and the range, not the drafted, approved or converted filter.
     - **Web:** two bars a month (Sent and Converted values) under the figures, with the counts, values and rate in each month's tooltip and the description.
 - **CSV:** `GET /reports/quotes/csv` with the same filters and `columns` (`quotes-report.csv`).
-- **Web:** a **Quotes** card after Lead sources: client, salesperson, date and range filters, Columns, both exports, figures for quotes sent, converted, the conversion rate and quotes listed, six status buttons that filter, and the table.
+- **Web:** a **Quotes** page: client, salesperson, date and range filters, Columns, both exports, figures for quotes sent, converted, the conversion rate and quotes listed, six status buttons that filter, and the table.

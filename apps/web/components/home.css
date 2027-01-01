@@ -1,0 +1,198 @@
+/* Home, and one report with the list of reports. */
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.home-grid.single {
+  grid-template-columns: minmax(0, 860px);
+}
+.home-grid.lower {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 14px;
+}
+.home-grid ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-grid .section-title {
+  margin-bottom: 8px;
+}
+.home-day + .home-day {
+  margin-top: 12px;
+}
+.home-day h3 {
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+.home-day > p {
+  padding: 10px 0 2px;
+}
+.home-day li + li {
+  border-top: 1px solid #edf0e8;
+}
+.home-visit {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto 17px;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -8px;
+  padding: 9px 8px;
+  border-radius: 7px;
+}
+.home-visit:hover,
+.home-waiting a:hover {
+  background: #f6f9f1;
+}
+.home-visit time {
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 650;
+}
+.home-visit-body,
+.home-visit-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.home-visit-body strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.home-visit-body > span,
+.home-visit small {
+  color: var(--muted-strong);
+  font-size: 13px;
+}
+.home-visit-body small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.home-visit-side {
+  align-items: flex-end;
+  text-align: right;
+}
+.home-visit > svg,
+.home-waiting svg {
+  color: var(--muted);
+}
+.home-waiting li + li {
+  border-top: 1px solid #edf0e8;
+}
+.home-waiting a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.home-waiting a > span {
+  flex: 1;
+}
+.home-waiting b {
+  font-size: 15px;
+}
+.home-news li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 7px 0;
+  font-size: 14px;
+}
+.home-news li + li {
+  border-top: 1px solid #edf0e8;
+}
+.home-news a:hover {
+  color: var(--green);
+  text-decoration: underline;
+}
+.home-news small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.report-overview > .search-field {
+  margin-top: 2px;
+}
+.report-overview > .card {
+  margin-top: 20px;
+}
+.report-overview,
+.report-page {
+  margin: 0;
+}
+.report-switch {
+  max-width: 320px;
+  margin-bottom: 12px;
+}
+.report-switch select {
+  width: 100%;
+}
+.report-stack {
+  display: grid;
+  gap: 14px;
+}
+.activity-log td {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+@media (max-width: 900px) {
+  .home-grid,
+  .home-grid.lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .home-visit {
+    grid-template-columns: 64px minmax(0, 1fr) 17px;
+    min-height: 56px;
+  }
+  .home-visit-side {
+    grid-column: 2;
+    grid-row: 2;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .home-visit > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .home-waiting a {
+    min-height: 46px;
+  }
+}
+.home-day.late h3,
+.home-day.late time {
+  color: #9a3b22;
+}
+/* The header names the report already. */
+.report-page > section > .section-title:first-child h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 760px) {
+  .report-switch {
+    max-width: none;
+  }
+  .report-page .section-title {
+    flex-wrap: wrap;
+  }
+}
+/* Insights: one subject at a time. */
+.insight-subjects {
+  margin: 14px 0 12px;
+  padding: 0;
+}

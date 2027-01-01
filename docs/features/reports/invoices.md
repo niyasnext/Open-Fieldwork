@@ -37,7 +37,7 @@
 
 ## Web
 
-Reports page, under Taxation: **Invoices**.
+The **Invoices** page of Reports.
 
 - **Filters:** client, date type and range (Today, Yesterday, This week, Last week, Last 30 days, This month, Last month, This year, Last 12 months, All time, Custom range). Weeks start on the company's first day of the week.
 - **Columns:** checkboxes remembered in this browser; Invoice # always shows.

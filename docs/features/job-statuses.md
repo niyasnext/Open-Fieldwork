@@ -103,13 +103,13 @@ A job is one-off or recurring. It becomes recurring only through `POST /jobs/:id
 
 ## Web
 
-- The jobs list shows status badges and a Needs attention tile (late, action required, to invoice).
+- The jobs list shows status badges.
 - Office users also see the key metrics above the list:
-  - an Overview card, whose status counts filter the list (pressed while chosen);
+  - a row of status counts, which filter the list (pressed while chosen);
   - Recent visits (last 30 days) and Visits scheduled (next 30 days), each a value with its visit count, or the count alone without Show pricing.
   - The status filter lists Active, Ending within 30 days, Late, Today, Upcoming, Unscheduled, Action required, Requires invoicing and Archived.
 - The visit editor has **Delete visit**, which asks first ("Delete this visit?") and shows the server's refusal if the visit has records.
-- The job page offers Close job (with a dialog listing open visits and the completed/cancelled choice), Reopen job for closed jobs, and Create similar (client and property choice).
+- The job page shows the visits first, except for the address and the way to reach the client. It offers Close job (with a dialog listing open visits and the completed/cancelled choice), Reopen job for closed jobs, and under **More** Create similar (client and property choice) and Delete.
 
 ## Sorting the list
 

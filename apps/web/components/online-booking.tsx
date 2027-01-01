@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
   CalendarCheck,
@@ -47,7 +48,7 @@ import {
   type PublicBooking,
   type ServicePick,
 } from '@/lib/booking';
-import { Button, ErrorMessage, Field, Form, Loading, Modal } from './ui';
+import { Button, ErrorMessage, Field, Form, Loading, Modal, useUnsaved } from './ui';
 
 export { bookingSummary };
 
@@ -63,11 +64,11 @@ export function BookingAvailabilitySettings({
   refresh?: number;
 }) {
   const [changed, setChanged] = useState(0);
-  // Saving business hours in Company settings above refreshes the page, so the summary follows it.
   const resource = useResource<BookingSettingsView>('booking/settings', changed + refresh);
   const [area, setArea] = useState<string | null>(null);
   const [areaError, setAreaError] = useState('');
   const [busy, setBusy] = useState(false);
+  useUnsaved(area !== null);
   const [member, setMember] = useState<BookingMember | null>(null);
   if (resource.loading && !resource.data) return <Loading />;
   if (resource.error || !resource.data)
@@ -106,8 +107,8 @@ export function BookingAvailabilitySettings({
             </p>
           ) : (
             <p className="info-note">
-              Set business hours in Company settings above before taking bookings. Booking forms offer times only when
-              you are open.
+              Set your <Link href="/settings/region">business hours</Link> before taking bookings. Booking forms offer
+              times only when you are open.
             </p>
           )}
         </div>
@@ -316,7 +317,7 @@ export function BookingOptions({
         <>
           {settings.data && !settings.data.businessHours && (
             <p className="info-note">
-              Set business hours in Company settings first: times are offered only when you are open.
+              Set business hours in Settings → Region and hours first: times are offered only when you are open.
             </p>
           )}
           {booking.kind === 'JOB' && (

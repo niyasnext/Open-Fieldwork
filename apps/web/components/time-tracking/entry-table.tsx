@@ -37,7 +37,7 @@ export function TimeEntryTable({
     );
   return (
     <div className="table-scroll">
-      <table className="time-entry-table">
+      <table className="time-entry-table stack">
         <thead>
           <tr>
             <th scope="col">Team member / activity</th>
@@ -90,7 +90,7 @@ export function TimeEntryTable({
                   </small>
                 </div>
               </td>
-              <td className="numeric">
+              <td className="numeric cell-end">
                 <strong
                   className="time-duration"
                   title={entry.isRunning ? 'Timer is running' : `${entry.durationSeconds} seconds`}
@@ -102,7 +102,7 @@ export function TimeEntryTable({
               <td>
                 <Badge status={entry.deletedAt ? 'DELETED' : entry.status} />
               </td>
-              <td>
+              <td className="cell-actions">
                 <div className="time-row-actions">
                   {entry.canStop && (
                     <button

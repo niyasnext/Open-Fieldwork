@@ -9,4 +9,4 @@
 - **Each row:** the number of lines and their amount for each use. Rows are sorted by invoiced amount, then quoted, then scheduled, then name; totals follow.
 - **Columns:** `columns` (`{key, label}` after Item). The CSV takes `columns=` (comma-separated keys, in the order asked; unknown keys are 400; without it, every column). Shared rule: `common/report-columns.ts`.
 - **CSV:** `GET /reports/products-services/csv` (`products-and-services.csv`) with Item, Type, In catalog, the three counts and amounts, and a Total line.
-- **Web:** a **Products and services** card under Client balances, with the Invoices report's ranges, **Columns** (kept in the browser), the table with a total row, **Export CSV** (chosen columns) and **Export all columns**.
+- **Web:** a **Products and services** page, with the Invoices report's ranges, **Columns** (kept in the browser), the table with a total row, **Export CSV** (chosen columns) and **Export all columns**.

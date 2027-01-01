@@ -129,13 +129,14 @@ export function SyncProvider({
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }
 
-/** The header's connection label: connected, or offline while changes wait on this device. */
+/** The header says when the device is offline. Being connected is the normal case and needs no words. */
 export function ConnectionLabel() {
   const { online } = useSync();
+  if (online) return null;
   return (
-    <span className={`secure-label${online ? '' : ' offline'}`}>
-      <span />
-      {online ? 'Workspace connected' : 'Offline'}
+    <span className="secure-label">
+      <CloudOff size={16} aria-hidden="true" />
+      Offline
     </span>
   );
 }

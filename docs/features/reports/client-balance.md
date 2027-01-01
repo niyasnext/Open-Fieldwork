@@ -10,4 +10,4 @@
 - **Rows:** clients with any of these amounts, largest balance first (then by name), with name, phone and email. `show` keeps owing (positive) or credit (negative) clients.
 - **Overview:** the number of clients owing and the total owed; the number with credit and the total credit.
 - **CSV:** `GET /reports/client-balances/csv` (same filters; `client-balance-summary.csv`) with Client, Balance, Paid to date, Invoiced, Initial balance, Written off, Phone and Email.
-- **Web:** a **Client balances** card under Invoices: Show (All clients with activity, Owing, With credit), a period (This year, Last 12 months, All time, Custom range), the two overview figures, the table (names link to the client; credit reads "₹25.00 credit") and **Export CSV**.
+- **Web:** a **Client balances** page: Show (All clients with activity, Owing, With credit), a period (This year, Last 12 months, All time, Custom range), the two overview figures, the table (names link to the client; credit reads "₹25.00 credit") and **Export CSV**.

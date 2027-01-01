@@ -18,7 +18,7 @@ export function PayrollHistoryDialog({ users, onClose }: { users: ExpensePerson[
   return (
     <Modal
       title="Payment history"
-      subtitle="Immutable records of payroll and reimbursement confirmed outside Open Fieldwork."
+      subtitle="Payroll and reimbursements that were paid outside Open Fieldwork. These records cannot be changed."
       onClose={onClose}
       wide
     >
@@ -44,10 +44,7 @@ export function PayrollHistoryDialog({ users, onClose }: { users: ExpensePerson[
       ) : resource.error ? (
         <ErrorMessage message={resource.error} retry={resource.reload} />
       ) : !resource.data?.items.length ? (
-        <Empty
-          title="No payment confirmations yet"
-          text="Earlier time payments may predate batch history and are not assigned invented payment records."
-        />
+        <Empty title="No payment confirmations yet" text="Reimbursements and payroll you confirm appear here." />
       ) : (
         <div className="table-scroll expense-scroll">
           <table>

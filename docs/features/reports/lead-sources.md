@@ -6,4 +6,4 @@
 - **Order:** by invoice value, then leads, then name; a total row follows. An inactive source is shown as such.
 - **Columns:** `columns` (`{key, label}` after Lead source). The CSV takes `columns=` (comma-separated keys, in the order asked; unknown keys are 400; without it, every column).
 - **CSV:** `GET /reports/lead-sources/csv` (`lead-source-report.csv`) with the same columns and a Total line.
-- **Web:** a **Lead sources** card under Products and services, with ranges (Last week, Last 30 days, Last month, This year, Last 12 months, All time, Custom range), **Columns** (kept in the browser), the table with a total row, **Export CSV** and **Export all columns**.
+- **Web:** a **Lead sources** page, with ranges (Last week, Last 30 days, Last month, This year, Last 12 months, All time, Custom range), **Columns** (kept in the browser), the table with a total row, **Export CSV** and **Export all columns**.

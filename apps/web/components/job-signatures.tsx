@@ -130,7 +130,7 @@ function CollectSignatureDialog({
   return (
     <Modal
       title="Collect signature"
-      subtitle={`Job #${job.number} · ${money(job.totalCents)} · ${job.lineItems?.length ?? 0} items`}
+      subtitle={`Job #${job.number} · ${money(job.totalCents)} · ${job.lineItems?.length ?? 0} ${job.lineItems?.length === 1 ? 'item' : 'items'}`}
       onClose={onClose}
       wide
     >

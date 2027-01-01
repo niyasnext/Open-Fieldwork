@@ -145,7 +145,7 @@ export function JobsSection({ refresh }: { refresh: number }) {
                     );
                   })}
                 </ul>
-                <Link className="text-link" href="/reports">
+                <Link className="text-link" href="/reports/visits">
                   View visits report
                   <ArrowRight size={15} />
                 </Link>
@@ -193,7 +193,7 @@ export function JobsSection({ refresh }: { refresh: number }) {
                 {money(data.monthlyRecurringValue.previousCents)} in{' '}
                 {monthLabel(data.monthlyRecurringValue.previousMonth)}.
               </p>
-              <Link className="text-link" href="/reports">
+              <Link className="text-link" href="/reports/recurring-jobs">
                 View recurring jobs report
                 <ArrowRight size={15} />
               </Link>
@@ -219,7 +219,7 @@ export function JobsSection({ refresh }: { refresh: number }) {
                     </li>
                   ))}
                 </ol>
-                <Link className="text-link" href="/reports">
+                <Link className="text-link" href="/reports/team-productivity">
                   View team productivity
                   <ArrowRight size={15} />
                 </Link>

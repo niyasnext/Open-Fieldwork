@@ -8,7 +8,7 @@ Request forms themselves are described in [request-forms.md](request-forms.md).
 
 - `GET /api/v1/booking/settings` returns:
   - `timeZone`;
-  - `businessHours`: Company settings, null when no day is open;
+  - `businessHours`: Settings → Region and hours, null when no day is open;
   - `serviceArea`: the postal codes;
   - `areaForms`: forms that accept only clients in the area;
   - active `members` with their own `hours` (null follows the business hours).

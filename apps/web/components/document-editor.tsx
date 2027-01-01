@@ -78,12 +78,7 @@ export function DocumentEditor({
     setItems((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }
   return (
-    <Modal
-      title={`Edit ${kind.slice(0, -1)}`}
-      subtitle="Update the scope and pricing before moving the work forward."
-      onClose={onClose}
-      wide
-    >
+    <Modal title={`Edit ${kind.slice(0, -1)}`} onClose={onClose} wide>
       <Form
         onCancel={onClose}
         submitLabel="Save changes"

@@ -5,4 +5,4 @@
   - Most recently closed first, then by name; at most 5,000.
 - **Columns:** Name (fixed, linked to the client), Phone #, Email, Billing address and Last job closed (the local date).
 - **CSV:** `GET /reports/client-reengagement/csv?columns=` (`client-reengagement-report.csv`).
-- **Web:** a **Client re-engagement** card after Team productivity with Columns, both exports and the table.
+- **Web:** a **Client re-engagement** page with Columns, both exports and the table.

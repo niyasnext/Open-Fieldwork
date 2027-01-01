@@ -475,7 +475,6 @@ export function Portal() {
                 <>
                   <div className="page-heading">
                     <div>
-                      <span className="eyebrow">GOOD SERVICE, ALL IN ONE PLACE</span>
                       <h1>Welcome, {data.client.name.split(' ')[0]}.</h1>
                       <p>View your {word.many}, invoices, and upcoming service visits.</p>
                     </div>
@@ -679,7 +678,7 @@ export function Portal() {
                       </div>
                       {data[tab as 'quotes' | 'invoices'].length ? (
                         <div className="table-scroll">
-                          <table>
+                          <table className="stack">
                             <thead>
                               <tr>
                                 <th scope="col">{tab === 'quotes' ? word.One : 'Invoice'}</th>
@@ -698,7 +697,7 @@ export function Portal() {
                             <tbody>
                               {data[tab as 'quotes' | 'invoices'].map((record) => (
                                 <tr key={record.id}>
-                                  <td>
+                                  <td className="cell-main">
                                     <strong>
                                       {tab === 'quotes' ? word.One : 'Invoice'} #{record.number}
                                     </strong>
@@ -706,15 +705,15 @@ export function Portal() {
                                   <td>
                                     <Badge status={record.status} />
                                   </td>
-                                  <td className="numeric">
+                                  <td className="numeric cell-end">
                                     {record.totalCents == null ? '—' : money(record.totalCents, companyCurrency)}
                                   </td>
                                   {tab === 'invoices' && (
-                                    <td className="numeric">
+                                    <td className="numeric" data-label="Balance">
                                       {money((record.totalCents || 0) - (record.paidCents || 0), companyCurrency)}
                                     </td>
                                   )}
-                                  <td>
+                                  <td className="cell-actions">
                                     <Button
                                       variant="secondary"
                                       onClick={() => setSelected({ kind: tab as 'quotes' | 'invoices', record })}
@@ -835,7 +834,7 @@ export function Portal() {
               </div>
             )}
             <div className="table-scroll">
-              <table>
+              <table className="stack">
                 <thead>
                   <tr>
                     <th scope="col">Item</th>
@@ -875,7 +874,11 @@ export function Portal() {
                       key={item.id || index}
                       className={quoteLineState(item) === 'excluded' ? 'excluded-line' : undefined}
                     >
-                      <td className={selected.kind === 'quotes' && item.imageId ? 'line-image-cell' : undefined}>
+                      <td
+                        className={
+                          selected.kind === 'quotes' && item.imageId ? 'cell-main line-image-cell' : 'cell-main'
+                        }
+                      >
                         {selected.kind === 'quotes' && item.imageId && item.id && (
                           <ItemImageThumb
                             src={preview ? itemImageSrc(item.imageId) : portalItemImageSrc(selected.record.id, item.id)}
@@ -908,20 +911,26 @@ export function Portal() {
                         )}
                       </td>
                       {clientViewOf(selected.record).showQuantities && (
-                        <td className="numeric">{Number(item.quantity)}</td>
+                        <td className="numeric" data-label="Quantity">
+                          {Number(item.quantity)}
+                        </td>
                       )}
                       {selected.record.progress ? (
                         <>
-                          <td className="numeric">{money(item.totalCents, companyCurrency)}</td>
-                          <td className="numeric">{money(item.dueCents ?? 0, companyCurrency)}</td>
+                          <td className="numeric" data-label="Item total">
+                            {money(item.totalCents, companyCurrency)}
+                          </td>
+                          <td className="numeric cell-end">{money(item.dueCents ?? 0, companyCurrency)}</td>
                         </>
                       ) : (
                         <>
                           {clientViewOf(selected.record).showUnitPrices && (
-                            <td className="numeric">{money(item.unitPriceCents, companyCurrency)}</td>
+                            <td className="numeric" data-label="Unit price">
+                              {money(item.unitPriceCents, companyCurrency)}
+                            </td>
                           )}
                           {clientViewOf(selected.record).showLineTotals && (
-                            <td className="numeric">{money(item.totalCents, companyCurrency)}</td>
+                            <td className="numeric cell-end">{money(item.totalCents, companyCurrency)}</td>
                           )}
                         </>
                       )}

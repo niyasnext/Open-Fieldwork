@@ -12,4 +12,4 @@ Office users with Reports, everyone's timesheets and viewing jobs (Reports alrea
 - **Time:** finished, undeleted time entries started in the range. **Time tracked on jobs:** entries on a job or visit; **General time tracked:** the rest (including assessment time); **Total time tracked**; all as HH:mm.
 - **Job productivity:** revenue per hour of job time; **Overall productivity:** revenue per hour of all time; none without time.
 - **CSV:** `GET /reports/team-productivity/csv` with the same range and `columns` (`team-productivity-report.csv`).
-- **Web:** a **Team productivity** card after Clients with ranges (Last week, Last 30 days, Last month, This year, Last 12 months, All time, Custom range), Columns, Export CSV, four totals (Visits, Job revenue, Not attributed, Time tracked) and the table.
+- **Web:** a **Team productivity** page with ranges (Last week, Last 30 days, Last month, This year, Last 12 months, All time, Custom range), Columns, Export CSV, four totals (Visits, Job revenue, Not attributed, Time tracked) and the table.

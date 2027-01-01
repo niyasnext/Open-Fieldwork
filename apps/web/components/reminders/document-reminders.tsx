@@ -12,7 +12,7 @@ import type {
   ReminderOccurrence,
 } from '@/lib/reminder-types';
 import { currentReminderPlan, reminderDateTime } from '@/lib/reminder-presentation';
-import { Button, Empty, ErrorMessage, Field, Form, Loading, Modal, SectionTitle, value } from '../ui';
+import { Button, ErrorMessage, Field, Form, Loading, Modal, SectionTitle, value } from '../ui';
 import { useRequestKey } from '../time-tracking/timer-state';
 import { LocalCaptureNotice, ReminderReasons, ReminderRecipients, ReminderStatus } from './shared';
 import { ReminderSettingsDialog } from './settings';
@@ -50,7 +50,9 @@ export function DocumentReminderCard({
     <section className="card reminder-document">
       <SectionTitle
         title={kind === 'QUOTE' ? 'Quote follow-ups' : 'Payment reminders'}
-        description={`Schedule, recipient preferences, and ${mailCapture()} history.`}
+        description={
+          kind === 'QUOTE' ? 'Emails that ask the client about an open quote.' : 'Emails that ask the client to pay.'
+        }
         action={
           <div className="reminder-actions">
             <Button type="button" variant="ghost" busy={resource.loading} onClick={resource.reload}>
@@ -72,16 +74,15 @@ export function DocumentReminderCard({
       ) : (
         detail && (
           <>
-            <ReminderReasons reasons={detail.reasons} />
+            {detail.episode && <ReminderReasons reasons={detail.reasons} />}
             {!detail.episode ? (
-              <div className="reminder-notice warning">
-                There is no recorded original send for this document.{' '}
+              <p className="muted">
                 {detail.kind === 'INVOICE'
-                  ? 'Payment reminders start once this invoice is emailed, on its own or in a delivery run; recipients and schedules are never invented.'
+                  ? 'Reminders start once this invoice is emailed.'
                   : detail.legacy
-                    ? 'Existing records are not assigned invented recipients or a reminder schedule.'
-                    : 'Sending the quote creates the original send record.'}
-              </div>
+                    ? 'This quote was sent before reminders existed, so it has none.'
+                    : 'Reminders start once this quote is sent.'}
+              </p>
             ) : (
               <>
                 <div className="reminder-episode">
@@ -120,20 +121,18 @@ export function DocumentReminderCard({
                   )}
                 </div>
                 <details className="reminder-recipient-detail">
-                  <summary>Requested, captured, and currently eligible recipients</summary>
+                  <summary>Who gets the reminders</summary>
                   <div className="reminder-recipient-columns">
                     <section>
-                      <h3>Requested original recipients</h3>
+                      <h3>Sent to</h3>
                       <ReminderRecipients recipients={detail.episode.originalRecipients} />
                     </section>
                     <section>
-                      <h3>Original recipients {mailCaptured()}</h3>
+                      <h3>Received ({mailCaptured()})</h3>
                       <ReminderRecipients
                         recipients={detail.episode.acceptedRecipients || []}
                         emptyText={
-                          detail.episode.acceptedRecipients === null
-                            ? 'No locally accepted recipient record yet.'
-                            : 'No recipients were captured.'
+                          detail.episode.acceptedRecipients === null ? 'Not delivered yet.' : 'Nobody received it.'
                         }
                       />
                       {detail.episode.capturedAt && (
@@ -143,50 +142,38 @@ export function DocumentReminderCard({
                       )}
                     </section>
                     <section>
-                      <h3>Currently eligible captured recipients</h3>
-                      <ReminderRecipients
-                        recipients={detail.eligibleRecipients}
-                        emptyText="No captured original recipients currently qualify."
-                      />
+                      <h3>Get the next reminder</h3>
+                      <ReminderRecipients recipients={detail.eligibleRecipients} emptyText="Nobody at the moment." />
                     </section>
                   </div>
                   <p className="reminder-help">
-                    Only recipients accepted during the original {mailCapture()} can receive its follow-ups.
-                    Preferences, address changes, billing contact status, and property membership are checked again
-                    before each attempt. Adding an address does not add it to an existing send.
+                    Reminders go only to people who received the first email. Their preferences and addresses are
+                    checked again each time. An address added later joins with the next send.
                   </p>
                 </details>
               </>
             )}
-            <div className="reminder-plan">
-              <h3>Current reminder plan</h3>
-              {current.length ? (
-                current.map((item) => (
+            {current.length > 0 && (
+              <div className="reminder-plan">
+                <h3>Planned reminders</h3>
+                {current.map((item) => (
                   <OccurrenceRow key={item.id} item={item} disabled={resource.loading} onAction={setAction} />
-                ))
-              ) : (
-                <Empty
-                  title="No reminders scheduled"
-                  text="Check the company rules and the original send status above. No message has been inferred or queued by this view."
-                />
-              )}
-            </div>
+                ))}
+              </div>
+            )}
+            {detail.episode && !current.length && <p className="muted">No reminders are planned for this send.</p>}
             {!!earlier.length && (
               <details className="reminder-history">
-                <summary>Earlier send schedules ({earlier.length})</summary>
+                <summary>Reminders of earlier sends ({earlier.length})</summary>
                 {earlier.map((item) => (
                   <OccurrenceRow key={item.id} item={item} disabled={resource.loading} onAction={setAction} />
                 ))}
               </details>
             )}
-            <section className="reminder-attempts">
-              <h3>Authorized message attempts</h3>
-              <p className="reminder-help">
-                A planned reminder is not a sent message. This history contains the text and recipients recorded when
-                each attempt was authorized.
-              </p>
-              {detail.attempts.length ? (
-                detail.attempts.map((item) => {
+            {detail.attempts.length > 0 && (
+              <section className="reminder-attempts">
+                <h3>Sent reminders</h3>
+                {detail.attempts.map((item) => {
                   const occurrence = detail.occurrences.find((occurrence) => occurrence.id === item.occurrenceId);
                   return (
                     <div className="reminder-attempt" key={item.id}>
@@ -203,20 +190,13 @@ export function DocumentReminderCard({
                       </div>
                       <Button type="button" variant="ghost" onClick={() => setAttempt(item)}>
                         <History size={14} />
-                        View attempt
+                        View message
                       </Button>
                     </div>
                   );
-                })
-              ) : (
-                <p className="reminder-help">No reminder attempt has been authorized.</p>
-              )}
-            </section>
-            <p className="reminder-help">
-              Refresh to check progress. An already authorized message cannot be recalled.{' '}
-              {`${mailCapture()[0].toUpperCase()}${mailCapture().slice(1)}`} can repeat after an interrupted delivery;
-              delivery is not guaranteed to be exactly once.
-            </p>
+                })}
+              </section>
+            )}
           </>
         )
       )}
@@ -256,6 +236,20 @@ function OccurrenceRow({
   disabled: boolean;
   onAction: (action: Action) => void;
 }) {
+  // A reminder that will not be sent any more needs one line.
+  if (['CANCELED', 'CANCELLED', 'SKIPPED'].includes(item.state) && !item.capabilities.canRetry)
+    return (
+      <article className="reminder-occurrence finished">
+        <div className="reminder-heading">
+          <div>
+            <strong>Reminder {item.slot}</strong>
+            <small>{reminderDateTime(item.dueAt, item.timeZone)}</small>
+          </div>
+          <ReminderStatus state={item.state} />
+        </div>
+        <ReminderReasons reasons={item.reason ? [item.reason] : []} />
+      </article>
+    );
   return (
     <article className="reminder-occurrence">
       <div className="reminder-heading">
@@ -267,7 +261,7 @@ function OccurrenceRow({
         </div>
         <ReminderStatus state={item.state} />
       </div>
-      <p className="reminder-planned-subject">Planned subject: {item.rule.subject}</p>
+      <p className="reminder-planned-subject">Subject: {item.rule.subject}</p>
       <ReminderReasons reasons={[...(item.reason ? [item.reason] : []), ...item.reasons]} />
       {item.deliveredAt && (
         <p className="reminder-help">
@@ -428,8 +422,8 @@ function AttemptDialog({
 }) {
   return (
     <Modal
-      title="Reminder attempt"
-      subtitle="Immutable text and recipients recorded at authorization."
+      title="Reminder message"
+      subtitle="The text and the people as they were when it was sent."
       onClose={onClose}
       wide
     >
@@ -437,7 +431,7 @@ function AttemptDialog({
       <ReminderStatus state={attempt.result} />
       <dl className="reminder-attempt-facts">
         <div>
-          <dt>Authorized</dt>
+          <dt>Started</dt>
           <dd>
             {reminderDateTime(attempt.authorizedAt, timeZone)} · {timeZone}
           </dd>
@@ -452,7 +446,7 @@ function AttemptDialog({
         </div>
       </dl>
       {attempt.error && <ErrorMessage message={attempt.error} />}
-      <h3 className="reminder-subheading">Recipients at authorization</h3>
+      <h3 className="reminder-subheading">Sent to</h3>
       <ReminderRecipients recipients={attempt.recipients} />
       <div className="reminder-message-snapshot">
         {attempt.body === null ? (

@@ -343,15 +343,11 @@ function InvoicingPlanDialog({
           )}
         </fieldset>
         <p className="invoicing-help">
-          Calendar plans with an end date cover up to five years and 366 reminders; with no end date they start with a
-          year of reminders and continue in the same rhythm until you set an end or close the job. Numbered dates
-          missing from a month are skipped. “Last day” uses the actual month end. New service windows use the current
-          company time zone, shown in the preview. Existing coverage keeps its original time zone.
+          Without an end date, reminders continue until the job closes. With one, a plan covers up to five years and 366
+          reminders. A day that a month does not have, such as the 31st, is skipped.
         </p>
         <p className="invoicing-help">
-          Editing preserves already-due work, individually edited exceptions and resolved history. Only future
-          unmodified calendar reminders are replaced. Choosing no automatic reminders does not dismiss existing due
-          work.
+          Saving replaces future reminders that nobody has changed. Reminders that are due, edited or done stay.
         </p>
         {error && <ErrorMessage message={error} />}
         {closeNotice && busy === 'save' && (
@@ -388,8 +384,8 @@ function InvoicingPlanDialog({
           <h3>Schedule preview</h3>
           <InvoicingReasons reasons={current.warnings} />
           <p className="invoicing-help">
-            {current.retainedReminderIds.length} existing reminders retained · {current.replacedReminderIds.length}{' '}
-            future reminders replaced.{' '}
+            {current.retainedReminderIds.length} existing reminders stay · {current.replacedReminderIds.length} future
+            reminders replaced.{' '}
             {current.mode === 'ON_CLOSE' || current.mode === 'AFTER_VISIT'
               ? 'This plan responds only to future completion events.'
               : ''}

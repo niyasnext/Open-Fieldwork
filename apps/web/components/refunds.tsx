@@ -2,7 +2,17 @@
 
 import { useState } from 'react';
 import { CreditCard, Undo2 } from 'lucide-react';
-import { companyDateKey, date, humanize, localInputToIso, money, save, type Payment, type Work } from '@/lib/api';
+import {
+  amountField,
+  companyDateKey,
+  date,
+  humanize,
+  localInputToIso,
+  money,
+  save,
+  type Payment,
+  type Work,
+} from '@/lib/api';
 import {
   canRefund,
   refundBody,
@@ -140,7 +150,7 @@ function RefundDialog({
               min="0.01"
               step="0.01"
               max={refundable / 100}
-              defaultValue={refundable / 100}
+              defaultValue={amountField(refundable)}
             />
           </Field>
           <Field label="Returned by" required>

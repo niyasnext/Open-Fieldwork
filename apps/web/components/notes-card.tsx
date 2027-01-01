@@ -290,7 +290,7 @@ function NoteRow({
         <div className="note-composer">
           <textarea
             aria-label="Edit note"
-            rows={3}
+            rows={2}
             maxLength={10000}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -439,7 +439,7 @@ function LinkPlaces({
   return (
     <fieldset className="note-links">
       <legend>
-        Linked to related<small>{linkHint(kind)}</small>
+        <span title={linkHint(kind) ?? undefined}>Also show on</span>
       </legend>
       <div className="note-link-places">
         {downstreamOf[kind].map((place) => (

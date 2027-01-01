@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock,
+  CalendarDays,
   CalendarRange,
   Check,
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   Clock3,
   MapPin,
   MapPinned,
+  ListTodo,
   Plus,
   Settings2,
   Users,
@@ -36,7 +38,7 @@ import { can, nameAndAddressOnly } from '@/lib/permissions';
 import { AssignedVisitDialog } from './assigned-visit';
 import { EditVisitDialog } from './visit-edit';
 import { useAll, useResource } from '@/lib/hooks';
-import { Badge, Button, Empty, ErrorMessage, Loading, Modal, Select } from './ui';
+import { Badge, Button, Empty, ErrorMessage, Loading, Modal, MoreActions, MoreFilters, Select } from './ui';
 import { CrewFilter, ManageCrewsDialog } from './crews';
 import { UnscheduledDrawer, VISIT_DRAG } from './unscheduled-drawer';
 import { ScheduleMapDrawer } from './schedule-map';
@@ -456,6 +458,8 @@ export function Schedule({ refresh, notify, user }: PageProps) {
   }, [loading, days, settings.showWeekends]);
   const eventCount = entries.filter((entry) => entry.type === 'event').length;
   const taskCount = entries.filter(isTask).length;
+  // Adding visits and managing crews need everyone's schedule (Viewers and own-schedule users see theirs).
+  const plans = user.role !== 'FIELD' && can(user, { schedule: true });
   return (
     <>
       <div className={`schedule-layout${sideOpen ? ' with-drawer' : ''}`}>
@@ -512,51 +516,50 @@ export function Schedule({ refresh, notify, user }: PageProps) {
                   </button>
                 ))}
               </div>
-              {/* Adding to the schedule and managing crews need everyone's schedule (Viewers and own-schedule users see theirs). */}
-              {user.role !== 'FIELD' && can(user, { schedule: true }) && (
-                <>
-                  <Button
-                    variant={bulkOpen ? 'primary' : 'ghost'}
-                    aria-pressed={bulkOpen}
-                    onClick={() => (bulkOpen ? closeBulk() : setBulkOpen(true))}
-                  >
+              <MoreActions>
+                {plans && (
+                  <Button variant="ghost" onClick={() => (bulkOpen ? closeBulk() : setBulkOpen(true))}>
                     <CalendarRange size={15} />
-                    Reschedule &amp; reassign
+                    {bulkOpen ? 'Stop rescheduling' : 'Reschedule & reassign'}
                   </Button>
+                )}
+                {plans && (
                   <Button variant="ghost" onClick={() => setManagingCrews(true)}>
                     <Users size={15} />
                     Manage crews
                   </Button>
-                  <Button variant="secondary" onClick={() => setCreate('assessment')}>
+                )}
+                <Button variant="ghost" onClick={() => setEditingSettings(true)}>
+                  <Settings2 size={15} />
+                  Schedule settings
+                </Button>
+              </MoreActions>
+              <MoreActions label="Add" variant="primary" icon={<Plus size={16} aria-hidden="true" />}>
+                {plans && (
+                  <Button variant="ghost" onClick={() => setCreate('visit')}>
+                    <CalendarClock size={15} />
+                    Job visit
+                  </Button>
+                )}
+                {plans && (
+                  <Button variant="ghost" onClick={() => setCreate('assessment')}>
                     <ClipboardList size={15} />
                     Assessment
                   </Button>
-                  <Button onClick={() => setCreate('visit')}>
-                    <Plus size={16} />
-                    Schedule visit
+                )}
+                {mayAddTasks(user) && (
+                  <Button variant="ghost" onClick={() => setTaskForm({})}>
+                    <ListTodo size={15} />
+                    Task
                   </Button>
-                </>
-              )}
-              {mayAddTasks(user) && (
-                <Button variant="secondary" onClick={() => setTaskForm({})}>
-                  <Plus size={15} />
-                  New task
-                </Button>
-              )}
-              {mayAddEvents(user) && (
-                <Button variant="secondary" onClick={() => setEventForm({})}>
-                  <Plus size={15} />
-                  New event
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                aria-label="Schedule settings"
-                title="Schedule settings"
-                onClick={() => setEditingSettings(true)}
-              >
-                <Settings2 size={15} />
-              </Button>
+                )}
+                {mayAddEvents(user) && (
+                  <Button variant="ghost" onClick={() => setEventForm({})}>
+                    <CalendarDays size={15} />
+                    Event
+                  </Button>
+                )}
+              </MoreActions>
             </div>
           </div>
           <div className="calendar-filter">
@@ -567,14 +570,17 @@ export function Schedule({ refresh, notify, user }: PageProps) {
               {eventCount ? ` · ${eventCount} ${eventCount === 1 ? 'event' : 'events'}` : ''}
               {user.role !== 'FIELD' && ` · ${counted('invoicing', 'invoicing reminder', 'invoicing reminders')}`}
             </span>
-            <div className="calendar-filters">
+            <MoreFilters
+              onPhone
+              active={[crewId, type !== 'all', status !== 'all', invoicingState !== 'OPEN'].filter(Boolean).length}
+            >
               {user.role !== 'FIELD' && <CrewFilter value={crewId} onChange={setCrewId} refresh={refresh} />}
               <Select
                 aria-label="Filter calendar item type"
                 value={type}
                 onChange={(event) => setType(event.target.value)}
               >
-                <option value="all">All calendar items</option>
+                <option value="all">All items</option>
                 <option value="visit">Job visits</option>
                 <option value="assessment">Assessments</option>
                 <option value="task">Tasks</option>
@@ -586,7 +592,7 @@ export function Schedule({ refresh, notify, user }: PageProps) {
                 value={status}
                 onChange={(event) => setStatus(event.target.value)}
               >
-                <option value="all">All appointment statuses</option>
+                <option value="all">All statuses</option>
                 <option value="SCHEDULED">Scheduled</option>
                 <option value="IN_PROGRESS">In progress</option>
                 <option value="COMPLETED">Completed</option>
@@ -598,14 +604,14 @@ export function Schedule({ refresh, notify, user }: PageProps) {
                   value={invoicingState}
                   onChange={(event) => setInvoicingState(event.target.value)}
                 >
-                  <option value="OPEN">Open invoicing reminders</option>
+                  <option value="OPEN">Open reminders</option>
                   <option value="">All reminder states</option>
                   <option value="INVOICED">Invoice created</option>
                   <option value="DISMISSED">Dismissed</option>
                   <option value="CANCELED">Cancelled</option>
                 </Select>
               )}
-            </div>
+            </MoreFilters>
           </div>
           {bulkOpen && (
             <BulkSchedulePanel
@@ -720,8 +726,8 @@ export function Schedule({ refresh, notify, user }: PageProps) {
             </div>
           ) : (
             <Empty
-              title="A little room in the calendar"
-              text="No calendar items match this period and these filters."
+              title="Nothing planned"
+              text="No visits, tasks or events in this period with these filters."
               action={
                 user.role !== 'FIELD' && (
                   <Button variant="secondary" onClick={() => setCreate('visit')}>

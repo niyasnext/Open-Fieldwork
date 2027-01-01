@@ -32,7 +32,7 @@ A job follow-up is an email to the client when a job is closed or sent by a pers
 
 ## Report
 
-The **Job follow-up emails** card on the Reports page (`GET /reports/job-follow-ups`, office users with Reports) lists the follow-ups that asked the survey question (a job appears only when its follow-up had the survey on), newest first, by when they were queued (company-local dates; This week to a custom range): the client, the job, the question, the score, the feedback, when it was answered, who sent it (or "Automatically, when the job closed") and the email's status. Totals: surveys sent, answered (and the share) and the average score to one decimal. `GET /reports/job-follow-ups/csv` exports every column.
+The report **Job follow-ups** (`GET /reports/job-follow-ups`, office users with Reports) lists the follow-ups that asked the survey question (a job appears only when its follow-up had the survey on), newest first, by when they were queued (company-local dates; This week to a custom range): the client, the job, the question, the score, the feedback, when it was answered, who sent it (or "Automatically, when the job closed") and the email's status. Totals: surveys sent, answered (and the share) and the average score to one decimal. `GET /reports/job-follow-ups/csv` exports every column.
 
 ## Attachments
 

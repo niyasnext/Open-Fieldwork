@@ -79,7 +79,7 @@ export function Operations({ page, refresh, notify, user }: PageProps & { page: 
         ) : (
           <div className="table-scroll">
             {page === 'products' ? (
-              <table>
+              <table className="stack">
                 <thead>
                   <tr>
                     <th scope="col">Product / service</th>
@@ -115,7 +115,7 @@ export function Operations({ page, refresh, notify, user }: PageProps & { page: 
                 </tbody>
               </table>
             ) : (
-              <table>
+              <table className="stack">
                 <thead>
                   <tr>
                     <th scope="col">Team member</th>
@@ -149,7 +149,7 @@ export function Operations({ page, refresh, notify, user }: PageProps & { page: 
                       <td>
                         <Badge status={member.active === false ? 'INACTIVE' : 'ACTIVE'} />
                       </td>
-                      <td>
+                      <td className="cell-actions">
                         <div className="table-actions">
                           <Button
                             variant="ghost"
@@ -188,7 +188,7 @@ export function Operations({ page, refresh, notify, user }: PageProps & { page: 
           title={editing ? 'Edit team member' : `Add ${title}`}
           subtitle={
             page === 'team'
-              ? 'Manage a secure account for someone on your team.'
+              ? 'What this person can see and do, and how they sign in.'
               : 'Add an item to your company catalog.'
           }
           onClose={() => setOpen(false)}

@@ -5,7 +5,7 @@ How screens in `apps/web` look and behave. What a particular screen must do is o
 
 ## Look
 
-- Colors, shadow and the sidebar width are CSS variables at the top of `apps/web/app/globals.css` (`--forest`, `--green`,
+- Colors and shadow are CSS variables at the top of `apps/web/app/globals.css` (`--forest`, `--green`,
   `--mint`, `--lime`, `--canvas`, `--surface`, `--ink`, `--muted`, `--line`, `--red`). Use them instead of new values.
 - Text needs a contrast of at least 4.5:1. `--muted` reaches that on white and on the canvas; use `--muted-strong` on tinted
   backgrounds, and `--red-text`, `--amber-text`, `--blue-text` or `--purple-text` for colored text.
@@ -17,13 +17,16 @@ How screens in `apps/web` look and behave. What a particular screen must do is o
 
 Use the shared controls in `apps/web/components/ui.tsx` before you write a new one:
 
-| Component                                   | For                                                                               |
-| ------------------------------------------- | --------------------------------------------------------------------------------- |
-| `Button`, `Badge`, `SectionTitle`           | Actions, states and headings                                                      |
-| `Form`, `Field`, `Select`, `SearchField`    | Forms: labels, a disabled state while saving, and the error message               |
-| `NumberInput`                               | A number kept in state (price, quantity, rate): the text stays as typed           |
-| `Modal`                                     | Dialogs: keeps the focus inside, asks before changes are lost, closes with Escape |
-| `Loading`, `ErrorMessage`, `Empty`, `Toast` | Every list and page has a loading, an error (with "Try again") and an empty state |
+| Component                                   | For                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `Button`, `Badge`, `SectionTitle`           | Actions, states and headings                                                         |
+| `Form`, `Field`, `Select`, `SearchField`    | Forms: labels, a disabled state while saving, and the error message                  |
+| `NumberInput`                               | A number kept in state (price, quantity, rate): the text stays as typed              |
+| `Modal`                                     | Dialogs: keeps the focus inside, asks before changes are lost, closes with Escape    |
+| `MoreActions`                               | Actions that are used rarely, behind one **More** button; empty when none is allowed |
+| `MoreFilters`                               | Filters that are used rarely, behind **Filters (n)**; it counts the active ones      |
+| `DateRange`                                 | A period: it applies as soon as it is valid, and says what is wrong with it          |
+| `Loading`, `ErrorMessage`, `Empty`, `Toast` | Every list and page has a loading, an error (with "Try again") and an empty state    |
 
 Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dates and times with the helpers in
 `apps/web/lib/api.ts`, which know the company's currency, time zone and formats.
@@ -43,6 +46,42 @@ Data comes through `useResource` and `save` in `apps/web/lib`. Format money, dat
 - **Say what happened, not what was asked for.** "Queued" is not "sent", and "recorded" is not "paid".
 - **Numbers come from the API.** The browser does not calculate totals; a preview is labeled as such.
 - **Words:** sentence case, short sentences, no jargon. Say "client", "team member", "visit", "quote" and "invoice".
+
+## Pages, lists and forms
+
+- **Order:** what people come for is first. A job starts with its visits, a client with their work, Home with today.
+- **Actions of a record:** the next step is the one filled button, two or three others stand beside it, and the rest is
+  under **More**. An action that opens a dialog of its own component stays outside, because closing the list would close it.
+- **Figures** above a list are one row of text (`components/lists.css`), not a row of tiles.
+- **Lists on a phone:** `<table className="stack">` turns each row into a small card. `cell-main` is the name, `cell-end`
+  the amount, `data-label` the word before a value, `cell-actions` the buttons, `cell-later` what comes last. A table whose columns people
+  choose stays a table and scrolls inside its box.
+- **Empty parts** of a record take one line: what is missing and what it is for.
+- **Long forms:** the buttons (`form-footer`) stay at the bottom of the dialog, and an `ErrorMessage` right before them stays
+  above them.
+- **One subject at a time:** a page longer than about three screens becomes a list with a page for each topic, or tabs.
+- **Sizes:** text is at least 12 pixels, and on a phone a button or field is 44 pixels high.
+
+## Navigation
+
+The menu, the tabs and the lists under "New" come from `apps/web/lib/navigation.ts`, which leaves out what a person may
+not use; `components/navigation.tsx` draws them.
+
+- **Menu:** one entry for each kind of work, in the order of the work, and the whole menu fits a screen 720 pixels high.
+  Before you add an entry, look for the entry it belongs to.
+- **Tabs:** pages that show the same work share an entry and are tabs in the header: Requests and Pipeline; Invoices, To
+  invoice and Payments; Insights and Reports. Each keeps its own address.
+- **Header:** the name of the page or the way back to its list, the tabs, **New** and the bell. It stays in view. A page does
+  not repeat its name below it, and has no slogan.
+- **New** opens the form of a record from any page through its address, such as `/quotes?new=1` (`useCreateForm`).
+- **Profile menu:** what is not daily work. For administrators Settings and the activity log; for everyone account security
+  and signing out. At the bottom of the sidebar, and at the top right on a phone.
+- **Settings:** `lib/settings-sections.ts` lists every topic with its group, address (`/settings/<key>`) and search words, and
+  `components/settings.tsx` shows it. A new setting goes to the topic it belongs to; add a topic only when none fits. A
+  topic with one card shows the card's description and not its title, which the header already has. `useUnsaved` guards
+  fields outside a `Form`, so that leaving a topic asks before typed text is lost.
+- **Phones:** a bar at the bottom with the four most used pages and **More**. A menu of up to five entries fits completely.
+- **Folded menu:** icons only, chosen on each device; a tablet starts with it.
 
 ## Phones and offline
 

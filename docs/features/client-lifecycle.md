@@ -142,16 +142,16 @@ Files on the client page are gathered into one gallery with search, filters, a d
 
 ## Web
 
-- **Client list:** a metrics strip, the status and sort selects, a Lead note under lead names and a Last activity column.
+- **Client list:** a row of figures, the status and sort selects, a Lead note under lead names and a Last activity column.
 - **Profile header:** a Lead badge with "Lead added", otherwise "Client since". Lifetime value appears for users with Show pricing.
 - **Client schedule card:** Upcoming and Past tabs, with links to the job or request.
-- **Client list actions:**
+- **Client list actions:** labels, import and export are under **More** beside **New client**.
   - **Selection:** users who edit or delete clients get a checkbox column with a header checkbox for the page (indeterminate when only some rows are chosen). A selection belongs to the page and filters it was made on.
   - **Bulk bar:** "2 selected" with **Edit tags** (clients Edit), **Delete** (clients Delete) and **Clear selection**.
   - **Row menu:** **Edit tags**, **Send email** (Client communications), **Archive**/**Reactivate** (administrators), **Delete** and **Open in new tab**. It is placed against the viewport so the table cannot clip it, and closes on an outside click, Escape, scrolling or resizing.
   - **Edit tags dialog:** every active tag (and inactive ones some chosen client has) with **No change**, **Add** or **Remove** (inactive: no Add) and how many chosen clients have it ("On 1 of 2", or "On this client"). The result reads "Tags updated on 2 clients." or "No change: the clients already had those tags.".
   - **Delete dialogs:** one client: "Delete “Ash Lane” permanently, with their 1 property and 2 contacts? They have no requests, quotes, jobs, invoices, payments or deposits. This cannot be undone." with the box "I understand this permanently deletes the client" ("Tick the box to confirm." otherwise), or the server's refusal with Close. Several clients: a confirmation, then "Deleted 1 client." and the kept clients with their records; Done shows the summary.
-- **Profile:** **Delete** beside Archive (clients Delete) opens the same dialog and returns to the client list with "Client deleted.". Archive uses the shared dialog.
+- **Profile:** View as client, Archive, Merge and **Delete** are under **More**. Delete (clients Delete) opens the same dialog and returns to the client list with "Client deleted.". Archive uses the shared dialog.
 - **Communication** (users with Client communications):
   - **Tabs:** **Client information** and **Communication** above the profile's main column.
   - **Sidebar:** **Last communication** names the latest email sent and when, for example "Quote #15 sent · Oct 16, 2026 · 5:13 PM"; choosing it opens the Communication tab. Without one it reads "No emails sent yet", with a link to any waiting or failed messages.
@@ -168,7 +168,7 @@ Files on the client page are gathered into one gallery with search, filters, a d
   - **Downloading several files:** each grid tile and list row has a checkbox ("Select roof.png"); chosen tiles are outlined. The toolbar reads "2 files · 3 KB" with **Download ZIP** and **Clear**, or, with nothing chosen, **Select shown** (the files shown, at most the first 50). Choices outside the limits are refused before sending ("Choose at most 50 files at a time.", "Choose files totalling at most 100 MB."); a file no longer listed is left out. The ZIP is saved under the server's name and the result reads "Downloading 2 files as a ZIP."; the profile then reloads, which clears the selection.
   - **Empty:** "No files yet". A filter that matches nothing reads "No files match".
 
-- **Customize view:** each user can reorder the profile's sections. The order is kept in that browser (`apps/web/lib/client-layout.ts`).
+- **Customize view:** each user can reorder the profile's sections. The usual order starts with the work history and the schedule, then billing, properties, contacts and notes. The order is kept in that browser (`apps/web/lib/client-layout.ts`).
 
 ## Not supported
 

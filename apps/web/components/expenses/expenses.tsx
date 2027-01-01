@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, FileDown, History, Plus, Receipt, Settings2, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, History, Plus, Settings2, Wallet } from 'lucide-react';
 import { companyDateKey, money } from '@/lib/api';
-import { useDebouncedValue, useResource } from '@/lib/hooks';
+import { useCreateForm, useDebouncedValue, useResource } from '@/lib/hooks';
 import { dateLabel, shiftDate } from '@/lib/time-presentation';
 import type { ExpenseOptions, ExpensePage, ExpenseRecord } from '@/lib/expense-types';
-import { Button, Empty, ErrorMessage, Field, Loading, SearchField, Select } from '../ui';
+import { Button, DateRange, Empty, ErrorMessage, Loading, MoreActions, MoreFilters, SearchField, Select } from '../ui';
 import type { PageProps } from '../workspace';
-import { can, ownExpensesOnly } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { ChecklistFileDownload } from '../checklists/file-download';
 import { ExpenseEditor } from './expense-editor';
 import { ExpenseStatus, CostBasis } from './expense-status';
@@ -44,11 +44,9 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
   const [deleted, setDeleted] = useState('exclude'),
     [sort, setSort] = useState('DATE_DESC'),
     [offset, setOffset] = useState(0);
-  const [from, setFrom] = useState(shiftDate(today, -30)),
-    [to, setTo] = useState(today);
-  const [range, setRange] = useState({ from: shiftDate(today, -30), to: today }),
-    [rangeError, setRangeError] = useState('');
-  const [dialog, setDialog] = useState<'new' | 'codes' | 'payroll' | 'history' | null>(null);
+  const [range, setRange] = useState({ from: shiftDate(today, -30), to: today });
+  const [dialog, setDialog] = useState<'codes' | 'payroll' | 'history' | null>(null);
+  const [create, setCreate] = useCreateForm();
   const debounced = useDebouncedValue(search),
     router = useRouter();
   const options = useResource<ExpenseOptions>('expense-options', refresh);
@@ -75,60 +73,28 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
   }
   return (
     <div className="expense-workspace">
-      <div className="expense-toolbar">
-        <div className="expense-heading-note">
-          <Receipt size={19} />
-          <span>
-            {ownExpensesOnly(user)
-              ? 'Your submitted costs and reimbursement claims.'
-              : 'Company costs, credits and team reimbursements.'}
-          </span>
-        </div>
-        <div className="action-group">
-          {user.role === 'ADMIN' && (
-            <>
-              <Button variant="secondary" onClick={() => setDialog('codes')}>
-                <Settings2 size={15} />
-                Accounting codes
-              </Button>
-              <Button variant="secondary" onClick={() => setDialog('history')}>
-                <History size={15} />
-                Payment history
-              </Button>
-              <Button variant="secondary" onClick={() => setDialog('payroll')}>
-                <Wallet size={15} />
-                Confirm reimbursements
-              </Button>
-            </>
-          )}
-          <Button onClick={() => setDialog('new')}>
-            <Plus size={16} />
-            Add expense
-          </Button>
-        </div>
-      </div>
       {page && (
         <div className={`expense-summary-grid ${resource.loading ? 'updating' : ''}`} aria-busy={resource.loading}>
           {[
             {
               label: 'Recorded cost',
               amount: page.totals.amountCents,
-              detail: `${page.totals.count} ${page.totals.count === 1 ? 'record' : 'records'} · credits included`,
+              detail: `${page.totals.count} ${page.totals.count === 1 ? 'record' : 'records'}`,
             },
             {
               label: 'General costs',
               amount: page.totals.generalExpenseCents,
-              detail: `Job-linked costs: ${money(page.totals.jobExpenseCents)}`,
+              detail: `${money(page.totals.jobExpenseCents)} on jobs`,
             },
             {
               label: 'Pending reimbursement',
               amount: page.totals.pendingReimbursementCents,
-              detail: 'Positive claims awaiting payment recording',
+              detail: '',
             },
             {
               label: 'Reimbursed',
               amount: page.totals.paidReimbursementCents,
-              detail: 'Already part of recorded cost',
+              detail: '',
             },
           ].map((metric) => (
             <div className="metric-card" key={metric.label}>
@@ -136,9 +102,11 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
                 <span>{metric.label}</span>
               </div>
               <strong>{money(metric.amount)}</strong>
-              <div className="metric-bottom">
-                <small>{metric.detail}</small>
-              </div>
+              {metric.detail && (
+                <div className="metric-bottom">
+                  <small>{metric.detail}</small>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -146,71 +114,54 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
       <section className="card table-card expense-directory">
         <div className="table-toolbar">
           <div className="toolbar-left">
-            <h2>
-              Expenses <span className="count">{page?.total ?? '—'}</span>
-            </h2>
             <SearchField
               value={search}
               onChange={(value) => filter(setSearch, value)}
               placeholder="Search expense, details, code or client…"
             />
           </div>
-          {range.from && range.to ? (
-            <ChecklistFileDownload
-              path={`expense-reports/csv?${query}`}
-              fileName="open-fieldwork-expenses.csv"
-              label="Export CSV"
-              type="text/csv"
-              disabled={resource.loading || !!resource.error}
-            />
-          ) : (
-            <span className="expense-help">
-              <FileDown size={14} />
-              Choose dates to export.
-            </span>
-          )}
+          <div className="action-group">
+            <MoreActions>
+              {user.role === 'ADMIN' && (
+                <Button variant="ghost" onClick={() => setDialog('payroll')}>
+                  <Wallet size={15} />
+                  Confirm reimbursements
+                </Button>
+              )}
+              {user.role === 'ADMIN' && (
+                <Button variant="ghost" onClick={() => setDialog('history')}>
+                  <History size={15} />
+                  Payment history
+                </Button>
+              )}
+              {user.role === 'ADMIN' && (
+                <Button variant="ghost" onClick={() => setDialog('codes')}>
+                  <Settings2 size={15} />
+                  Accounting codes
+                </Button>
+              )}
+            </MoreActions>
+            <Button onClick={() => setCreate(true)}>
+              <Plus size={16} />
+              Add expense
+            </Button>
+          </div>
         </div>
-        <div className="expense-filters">
-          <form
-            className="expense-date-filter"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!!from !== !!to) {
-                setRangeError('Choose both dates, or clear both for all dates.');
-                return;
-              }
-              if (from && to < from) {
-                setRangeError('The through date must be on or after the from date.');
-                return;
-              }
-              setRangeError('');
-              setRange({ from, to });
+        <div className="filter-row">
+          <DateRange
+            range={range}
+            onChange={(next) => {
+              setRange(next);
               setOffset(0);
             }}
+          />
+          <MoreFilters
+            active={
+              [status, scope !== 'ALL', jobId, creatorId, codeId, deleted !== 'exclude', sort !== 'DATE_DESC'].filter(
+                Boolean,
+              ).length
+            }
           >
-            <Field label="From">
-              <input
-                type="date"
-                min="1900-01-01"
-                max="2200-12-31"
-                value={from}
-                onChange={(event) => setFrom(event.target.value)}
-              />
-            </Field>
-            <Field label="Through">
-              <input
-                type="date"
-                min="1900-01-01"
-                max="2200-12-31"
-                value={to}
-                onChange={(event) => setTo(event.target.value)}
-              />
-            </Field>
-            <Button variant="secondary" type="submit">
-              Apply dates
-            </Button>
-          </form>
-          <div className="expense-filter-selects">
             <Select
               aria-label="Expense reimbursement status"
               value={status}
@@ -287,15 +238,18 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
               <option value="AMOUNT_DESC">Highest amount</option>
               <option value="NAME_ASC">Name A–Z</option>
             </Select>
-          </div>
-          <p className="expense-help">
-            Totals cover all matching expenses, without deleted ones. The through date is included. CSV exports support
-            up to 366 days and 10,000 rows. The job chooser lists up to 50 active jobs; search by job or client name
-            above for historical work.
-          </p>
-          {rangeError && <ErrorMessage message={rangeError} />}
-          {options.error && <ErrorMessage message={`Filter choices: ${options.error}`} retry={options.reload} />}
+          </MoreFilters>
+          {range.from && range.to && (
+            <ChecklistFileDownload
+              path={`expense-reports/csv?${query}`}
+              fileName="open-fieldwork-expenses.csv"
+              label="Export CSV"
+              type="text/csv"
+              disabled={resource.loading || !!resource.error}
+            />
+          )}
         </div>
+        {options.error && <ErrorMessage message={`Filter choices: ${options.error}`} retry={options.reload} />}
         {resource.loading ? (
           <Loading />
         ) : resource.error ? (
@@ -330,12 +284,12 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
           </div>
         </div>
       </section>
-      {dialog === 'new' && (
+      {create && (
         <ExpenseEditor
           user={user}
-          onClose={() => setDialog(null)}
+          onClose={() => setCreate(false)}
           onSaved={(expense) => {
-            setDialog(null);
+            setCreate(false);
             notify('Expense recorded.');
             router.push(`/expenses/${expense.id}`);
           }}
@@ -364,7 +318,7 @@ function ExpenseDirectory({ refresh, notify, user }: PageProps) {
 export function ExpenseTable({ expenses }: { expenses: ExpenseRecord[] }) {
   return (
     <div className="table-scroll">
-      <table>
+      <table className="stack">
         <thead>
           <tr>
             <th scope="col">Expense</th>
@@ -384,7 +338,7 @@ export function ExpenseTable({ expenses }: { expenses: ExpenseRecord[] }) {
                 <Link className="record-link" href={`/expenses/${expense.id}`}>
                   <strong>{expense.name || expense.description || 'Historical expense'}</strong>
                   <small>
-                    {expense.name ? expense.description : 'Original description retained'}
+                    {expense.name ? expense.description : 'Older expense'}
                     {expense.originalExpenseId && ' · Linked adjustment'}
                   </small>
                 </Link>
@@ -401,13 +355,13 @@ export function ExpenseTable({ expenses }: { expenses: ExpenseRecord[] }) {
                 <ExpenseStatus expense={expense} />
                 {expense.reimbursableTo && <small className="cell-note">{expense.reimbursableTo.name}</small>}
               </td>
-              <td className={`numeric strong ${expense.amountCents < 0 ? 'negative' : ''}`}>
+              <td className={`cell-end numeric strong ${expense.amountCents < 0 ? 'negative' : ''}`}>
                 {money(expense.amountCents)}
                 <small className="cell-note">
                   <CostBasis basis={expense.costBasis} />
                 </small>
               </td>
-              <td>
+              <td className="cell-open">
                 <Link
                   className="icon-link"
                   href={`/expenses/${expense.id}`}

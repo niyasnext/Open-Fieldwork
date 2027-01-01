@@ -286,7 +286,7 @@ export function SendQuoteDialog({
       kind="QUOTE"
       id={quoteId}
       title="Mark as sent"
-      copy={`Mark this quote as awaiting a client response and queue its original message ${mailFor()}.${mailNotDelivered()} The original recipient record is used for any enabled follow-ups.`}
+      copy={`The quote then waits for the client’s answer, and its email is queued ${mailFor()}.${mailNotDelivered()} Follow-ups go to the same people.`}
       path={`quotes/${quoteId}/transition`}
       body={{ action: 'send' }}
       onClose={onClose}
@@ -334,7 +334,7 @@ export function IssueInvoiceDialog({
       kind="INVOICE"
       id={invoiceId}
       title="Issue invoice"
-      copy={`Issue this invoice and queue its original message ${mailFor()}.${mailNotDelivered()} Enabled payment reminders use this original recipient record.`}
+      copy={`The invoice is then open for payment, and its email is queued ${mailFor()}.${mailNotDelivered()} Payment reminders go to the same people.`}
       path={`invoices/${invoiceId}/issue`}
       body={{}}
       onClose={onClose}

@@ -30,7 +30,7 @@ export function CompleteAppointmentDialog({
   return (
     <Modal
       title={`Complete ${kind === 'visits' ? 'visit' : 'assessment'}`}
-      subtitle="Review required checklist answers before completing this appointment."
+      subtitle="Required checklist answers must be saved first."
       onClose={onClose}
     >
       {status.loading ? (

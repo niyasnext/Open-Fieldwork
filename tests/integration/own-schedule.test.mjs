@@ -239,6 +239,31 @@ test('own-schedule permissions and the senior field crew preset', async (t) => {
       ),
       'the dashboard shows their visits',
     );
+    // Late visits come first, three at most, so that they cannot push the coming ones off the list.
+    const late = await Promise.all(
+      [1, 2, 3, 4].map((day) =>
+        db.visit.create({
+          data: {
+            companyId: company.id,
+            jobId: job.id,
+            startAt: new Date(`2001-03-0${day}T09:00:00.000Z`),
+            endAt: new Date(`2001-03-0${day}T10:00:00.000Z`),
+            assignments: { create: { userId: users.senior.id } },
+          },
+        }),
+      ),
+    );
+    const { upcomingVisits } = await ok('GET', '/dashboard', undefined, cookies.senior);
+    assert.deepEqual(
+      upcomingVisits.slice(0, 3).map((visit) => visit.id),
+      late.slice(1).map((visit) => visit.id),
+      'the three latest, oldest first',
+    );
+    assert.ok(
+      upcomingVisits.slice(3).some((visit) => visit.id === visits.senior.id),
+      'the coming visits follow',
+    );
+    await db.visit.deleteMany({ where: { id: { in: late.map((visit) => visit.id) } } });
   });
 
   await t.test('editing their own schedule changes the date and time of assigned visits only', async () => {

@@ -89,7 +89,7 @@ export function InvoicingReminderDialog({
                 <dt>Source</dt>
                 <dd>
                   {invoicingSource(reminder.source)}
-                  {reminder.manuallyEdited && <small>Edited individually; retained when the plan changes</small>}
+                  {reminder.manuallyEdited && <small>Edited by hand; stays when the plan changes</small>}
                 </dd>
               </div>
               <div>
@@ -148,7 +148,7 @@ export function InvoicingReminderDialog({
                       version: reminder.version,
                       reason: value(data, 'reason'),
                     });
-                    changed('Invoicing reminder dismissed with a retained history.');
+                    changed('Invoicing reminder dismissed.');
                   }}
                 >
                   <Field label="Reason" required>
@@ -233,7 +233,7 @@ function EditReminder({
           </Field>
           <p className="invoicing-help">
             Changing the date does not change which visits or service period this reminder covers. This edited exception
-            is retained when the job plan changes.
+            stays when the job plan changes.
           </p>
         </Form>
       )}

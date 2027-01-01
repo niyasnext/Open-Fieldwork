@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { FileText, Pencil, Plus, ReceiptText, Undo2, Wallet } from 'lucide-react';
 import { StatementDialog } from './client-statement';
 import { ClientPaymentList, RecordClientPaymentDialog } from './client-payment';
-import { companyDateKey, date, localInputToIso, money, save, type Work } from '@/lib/api';
+import { amountField, companyDateKey, date, localInputToIso, money, save, type Work } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { refundBody, refundDate } from '@/lib/refunds';
 import {
@@ -151,7 +151,7 @@ function RecordDepositDialog({
             min="0.01"
             step="0.01"
             required
-            defaultValue={defaultCents ? defaultCents / 100 : undefined}
+            defaultValue={defaultCents ? amountField(defaultCents) : undefined}
           />
         </Field>
         <div className="form-row">
@@ -386,7 +386,7 @@ function RefundDepositDialog({
               min="0.01"
               step="0.01"
               max={deposit.availableCents / 100}
-              defaultValue={deposit.availableCents / 100}
+              defaultValue={amountField(deposit.availableCents)}
             />
           </Field>
           <Field label="Returned by" required>

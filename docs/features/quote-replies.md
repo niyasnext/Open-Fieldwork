@@ -19,7 +19,7 @@ Staff-recorded approvals (`POST /quotes/:id/transition {action: "approve"}`) sen
 
 ## Reply recipient
 
-Administrators choose who receives quote replies under Settings → Email replies and notifications, in the Quotes row ([email-templates.md](email-templates.md)). The choice can be a person, the company email address or, by default, every active administrator.
+Administrators choose who receives quote replies under Settings → Email replies and delivery, in the Quotes row ([email-templates.md](email-templates.md)). The choice can be a person, the company email address or, by default, every active administrator.
 
 - **At delivery:** messages go to the chosen person while they are active and may edit quotes. Otherwise they go to every active administrator. With nobody to send to, the event needs configuration.
 - **`quoteReplyUserId`:** `GET /settings` and `PATCH /settings` (administrators) also carry the chosen person as `quoteReplyUserId`: an active administrator or office user of the company, or `null`. Anything else is 400. Setting it here changes both the Quotes and the Requests choice.
