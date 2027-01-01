@@ -44,6 +44,8 @@ export function Payments({ refresh }: PageProps) {
     setPage(0);
   };
   const ledger = resource.data;
+  const { preset, ...others } = filters;
+  const filtered = preset !== 'ALL' || Object.values(others).some(Boolean);
   return (
     <section className="card table-card payments-card">
       <div className="table-toolbar payments-toolbar">
@@ -134,7 +136,10 @@ export function Payments({ refresh }: PageProps) {
       ) : resource.error ? (
         <ErrorMessage message={resource.error} retry={resource.reload} />
       ) : !ledger?.items.length ? (
-        <Empty title="No payments match" text="Payments and deposits you record appear here." />
+        <Empty
+          title={filtered ? 'No payments match these filters' : 'No payments yet'}
+          text={filtered ? 'Change or clear the filters.' : 'Payments and deposits you record appear here.'}
+        />
       ) : (
         <div className="table-scroll">
           <table className="stack">

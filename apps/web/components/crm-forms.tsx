@@ -571,7 +571,7 @@ export function ClassificationManager({ onClose, notify }: { onClose: () => void
   return (
     <Modal
       title="Manage client labels"
-      subtitle="Keep your directory organized and track where clients come from."
+      subtitle="Tags group your clients, and lead sources say where they come from."
       onClose={onClose}
     >
       <div className="label-manager-toolbar">
@@ -618,7 +618,7 @@ export function ClassificationManager({ onClose, notify }: { onClose: () => void
       ) : (
         <Empty
           title={`No ${kind === 'tags' ? 'tags' : 'lead sources'} yet`}
-          text={`Create a ${label} to organize your client directory.`}
+          text={`Create a ${label}, then choose it on a client.`}
         />
       )}
       <p className="confirm-copy">
