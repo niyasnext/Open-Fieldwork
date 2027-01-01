@@ -4,7 +4,8 @@ Open Fieldwork upgrades are forward-only: each release adds database migrations 
 the new API starts. Migrations are never edited after release, and none of them deletes business data without an
 explicit, documented reason in the release notes.
 
-Read [From 0.2.0](#from-020) or [From 0.1.0](#from-010) as well, depending on the version you have now.
+Read [From 0.3.0](#from-030), [From 0.2.0](#from-020) or [From 0.1.0](#from-010) as well, depending on the version you
+have now.
 
 ## Before you upgrade
 
@@ -47,6 +48,23 @@ docker compose -f compose.yaml -f deploy/compose.app.yaml logs migrate
 
 The safest recovery is to restore the backup taken before the upgrade, fix the cause, and upgrade again. Do not edit
 migration files to get past an error; ask in the issue tracker if a migration fails on your data.
+
+## From 0.3.0
+
+Upgrade as described above. No setting has to change, and the database stays as it is. All addresses still work, but some
+pages are in another place, so tell your team:
+
+| Page                                               | Where it is now                                                             |
+| -------------------------------------------------- | --------------------------------------------------------------------------- |
+| Settings, Activity log, Account security, Sign out | The menu with your name: at the bottom left, or at the top right on a phone |
+| Team                                               | Settings                                                                    |
+| Pipeline                                           | A tab of Requests                                                           |
+| To invoice and Payments                            | Tabs of Invoices                                                            |
+| Insights                                           | A tab of Reports                                                            |
+
+- **Pages that were open during the upgrade:** reload the page once.
+- **Programs that use the API:** `GET /dashboard` returns at most three late visits before the coming ones. Use
+  `GET /visits` for a complete list.
 
 ## From 0.2.0
 
