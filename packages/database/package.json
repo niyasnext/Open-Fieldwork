@@ -1,6 +1,6 @@
 {
   "name": "@open-fieldwork/database",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Database schema, SQL migrations and first-administrator seed of Open Fieldwork (Prisma, PostgreSQL)",
   "keywords": [
     "field-service-management",

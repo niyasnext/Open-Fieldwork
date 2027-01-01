@@ -1,6 +1,6 @@
 {
   "name": "@open-fieldwork/api",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "REST API of Open Fieldwork, self-hosted field service management software (NestJS, Prisma, PostgreSQL)",
   "keywords": [
     "field-service-management",

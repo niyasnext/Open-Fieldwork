@@ -9,6 +9,12 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+This version makes daily work easier to find: a shorter menu, Settings by topic, and screens that fit a phone. No feature
+was removed, no address changed, and there is no change of the database. Read
+[From 0.3.0](docs/operations/upgrades.md#from-030) for where things are now.
+
 ### Changed
 
 - **New navigation.** The menu has 12 entries instead of 21, in the order of the work, and fits a small laptop without
@@ -309,7 +315,8 @@ The first public release.
 - Online payments work only with the simulated gateway. No real payment provider is included.
 - See the [product overview](docs/product/overview.md#current-limitations) for the rest.
 
-[Unreleased]: https://github.com/niyasnext/Open-Fieldwork/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/niyasnext/Open-Fieldwork/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.4.0
 [0.3.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.3.0
 [0.2.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.2.0
 [0.1.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.1.0
