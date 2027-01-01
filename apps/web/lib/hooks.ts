@@ -1,7 +1,7 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { api, apiAll, apiCollection, outOfReach } from './api';
+import { api, apiAll, apiCollection, ApiError, outOfReach } from './api';
 
 /**
  * Loads a path, and loads it again when `refresh` changes. While the server cannot be reached, what is already shown
@@ -10,6 +10,8 @@ import { api, apiAll, apiCollection, outOfReach } from './api';
 export function useResource<T>(path: string | null, refresh = 0, load: (path: string) => Promise<T> = api) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
+  /** The HTTP status of a refusal, null for no error or no answer. */
+  const [status, setStatus] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const generation = useRef(0);
   const shown = useRef<string | null>(null);
@@ -21,6 +23,7 @@ export function useResource<T>(path: string | null, refresh = 0, load: (path: st
     }
     setLoading(true);
     setError('');
+    setStatus(null);
     try {
       const result = await load(path);
       if (generation.current !== current) return;
@@ -29,6 +32,7 @@ export function useResource<T>(path: string | null, refresh = 0, load: (path: st
     } catch (error) {
       if (generation.current !== current || (shown.current === path && outOfReach(error))) return;
       setError(error instanceof Error ? error.message : 'Unable to load data.');
+      setStatus(error instanceof ApiError ? error.status : null);
     } finally {
       if (generation.current === current) setLoading(false);
     }
@@ -40,7 +44,7 @@ export function useResource<T>(path: string | null, refresh = 0, load: (path: st
       generation.current += 1;
     };
   }, [reload, refresh]);
-  return { data, error, loading, reload };
+  return { data, error, status, loading, reload };
 }
 /** All rows of a list that answers in pages, for views that must not leave any out. */
 export const useAll = <T>(path: string | null, refresh = 0) => useResource<T[]>(path, refresh, apiAll);
@@ -48,6 +52,19 @@ export const useAll = <T>(path: string | null, refresh = 0) => useResource<T[]>(
 /** A page of a list, with the number of all its rows. */
 export const useCollection = <T>(path: string | null, refresh = 0) =>
   useResource<{ items: T[]; total: number }>(path, refresh, apiCollection);
+
+const phoneWidth = '(max-width: 760px)';
+/** Whether the screen is as narrow as a phone, where lists are cards (`table.stack`). */
+export const usePhone = () =>
+  useSyncExternalStore(
+    (changed) => {
+      const media = window.matchMedia(phoneWidth);
+      media.addEventListener('change', changed);
+      return () => media.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(phoneWidth).matches,
+    () => false,
+  );
 
 export function useDebouncedValue<T>(value: T, delay = 250) {
   const [debounced, setDebounced] = useState(value);

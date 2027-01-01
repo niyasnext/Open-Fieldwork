@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { RecordProblem } from './record-problem';
 import { emptyWork } from '@/lib/empty-list';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -38,7 +39,7 @@ import { catalogLine, itemImageSrc } from '@/lib/item-images';
 import { AddToCatalog } from './add-to-catalog';
 import { InvoiceClientView } from './invoice-client-view';
 import { catalogEditorRule } from '@/lib/catalog';
-import { useCreateForm, useResource } from '@/lib/hooks';
+import { useCreateForm, useResource, usePhone } from '@/lib/hooks';
 import {
   Badge,
   Button,
@@ -362,30 +363,41 @@ export function WorkTable({
   rows: Work[];
   showFinancial?: boolean;
 }) {
+  // On a phone the whole card opens the record, so the client is text there; their page is a tap away from the record.
+  const phone = usePhone();
+  // The roles are written out because Safari drops those of a table whose rows are laid out as cards.
   return (
     <div className="table-scroll">
-      <table className="stack">
-        <thead>
-          <tr>
-            <th scope="col">{humanize(singular[kind])}</th>
-            <th scope="col">Client</th>
-            <th scope="col">Status</th>
+      <table className="stack" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">
+              {humanize(singular[kind])}
+            </th>
+            <th role="columnheader" scope="col">
+              Client
+            </th>
+            <th role="columnheader" scope="col">
+              Status
+            </th>
             {kind !== 'requests' && showFinancial && (
-              <th scope="col" className="numeric">
+              <th role="columnheader" scope="col" className="numeric">
                 Amount
               </th>
             )}
-            <th scope="col">{kind === 'invoices' ? 'Due date' : 'Created'}</th>
-            <th scope="col">
+            <th role="columnheader" scope="col">
+              {kind === 'invoices' ? 'Due date' : 'Created'}
+            </th>
+            <th role="columnheader" scope="col">
               <span className="sr-only">Details</span>
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((record) => (
-            <tr key={record.id}>
-              <td>
-                <Link className="record-link" href={`/${kind}/${record.id}`}>
+            <tr role="row" key={record.id}>
+              <td role="cell">
+                <Link className="record-link card-link" href={`/${kind}/${record.id}`}>
                   <strong>{record.title}</strong>
                   <small>
                     {humanize(singular[kind])}
@@ -393,17 +405,25 @@ export function WorkTable({
                   </small>
                 </Link>
               </td>
-              <td>{record.client ? <Link href={`/clients/${record.clientId}`}>{record.client.name}</Link> : '—'}</td>
-              <td>
+              <td role="cell">
+                {record.client && !phone ? (
+                  <Link href={`/clients/${record.clientId}`}>{record.client.name}</Link>
+                ) : (
+                  (record.client?.name ?? '—')
+                )}
+              </td>
+              <td role="cell">
                 <Badge status={requestBadge(record)} />
               </td>
               {kind !== 'requests' && showFinancial && (
-                <td className="numeric strong cell-end">{money(record.totalCents)}</td>
+                <td role="cell" className="numeric strong cell-end">
+                  {money(record.totalCents)}
+                </td>
               )}
-              <td className="muted" data-label={kind === 'invoices' ? 'Due' : 'Created'}>
+              <td role="cell" className="muted" data-label={kind === 'invoices' ? 'Due' : 'Created'}>
                 {date(kind === 'invoices' ? record.dueAt : record.createdAt)}
               </td>
-              <td className="cell-open">
+              <td role="cell" className="cell-open">
                 <Link className="icon-link" aria-label={`Open ${record.title}`} href={`/${kind}/${record.id}`}>
                   <ChevronRight size={18} />
                 </Link>
@@ -868,7 +888,14 @@ export function WorkDetail({ kind, id, refresh, notify, user }: PageProps & { ki
   const [badDebtReason, setBadDebtReason] = useState('');
   const [voidReason, setVoidReason] = useState<'DUPLICATE' | 'CREATED_IN_ERROR' | 'CLIENT_REQUEST'>('DUPLICATE');
   if (resource.loading && !resource.data) return <Loading />;
-  if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
+  if (resource.error)
+    return (
+      <RecordProblem
+        resource={resource}
+        list={{ href: `/${kind}`, name: humanize(kind) }}
+        assignedOnly={user.role === 'FIELD'}
+      />
+    );
   if (!resource.data) return <Empty />;
   const record = resource.data;
   const status = record.status;

@@ -276,6 +276,52 @@
   table.stack > tbody > tr:last-child {
     border-bottom: 0;
   }
+  /* The link with the name covers its card, so that the whole card opens the record. Controls in the card lie above it. */
+  table.stack > tbody > tr:has(.card-link) {
+    position: relative;
+  }
+  table.stack .card-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  table.stack > tbody > tr:has(.card-link:focus-visible) {
+    outline: 2px solid var(--green);
+    outline-offset: -2px;
+  }
+  table.stack > tbody > tr:has(.card-link:active) {
+    background: #f6faef;
+  }
+  table.stack .select-cell > label {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -6px -10px;
+  }
+  table.stack .select-cell input {
+    width: 20px;
+    height: 20px;
+  }
+  table.stack .row-menu > summary {
+    width: 44px;
+    height: 44px;
+  }
+  table.stack .row-menu > div > :is(button, a) {
+    min-height: 44px;
+  }
+  table.stack > tbody > tr.selected-row {
+    background: #f6faef;
+  }
+  table.stack > tbody > tr.selected-row > td {
+    background: none;
+  }
+  /* The card itself opens the record. */
+  table.stack .row-actions > .icon-link {
+    display: none;
+  }
   /* The details start on a line of their own. */
   table.stack > tbody > tr::after {
     content: '';

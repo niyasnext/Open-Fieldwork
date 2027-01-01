@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecordProblem } from './record-problem';
 import { useState } from 'react';
 import { ArrowLeft, ChevronRight, Mail, MapPin, Pencil, Phone, Trash2 } from 'lucide-react';
 import { DeletePropertyDialog } from './property-delete';
@@ -8,12 +9,12 @@ import { PropertyChemicalTreatments, type TreatmentList } from './chemicals';
 import { date, money, type Property, type Work, visitTimeRange } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
 import { assessmentBadge } from '@/lib/request-status';
-import { Badge, Button, Empty, ErrorMessage, Loading, SectionTitle } from './ui';
+import { Badge, Button, Empty, Loading, SectionTitle } from './ui';
 import { PropertyForm } from './crm-forms';
 import { WorkTable, type WorkKind } from './work';
 import type { PageProps } from './workspace';
 import { CustomFieldsCard } from './custom-fields';
-import { can, canCreate } from '@/lib/permissions';
+import { can, canCreate, onMenu } from '@/lib/permissions';
 import { PropertyLocationCard } from './maps';
 
 type HistoryTab = WorkKind | 'visits' | 'assessments' | 'treatments';
@@ -45,7 +46,14 @@ export function Properties({ id, refresh, notify, user }: PageProps & { id?: str
     );
   // A refresh after a change (notify) keeps this property on screen instead of flashing the loading screen.
   if (resource.loading && resource.data?.id !== id) return <Loading />;
-  if (resource.error) return <ErrorMessage message={resource.error} retry={resource.reload} />;
+  if (resource.error)
+    return (
+      <RecordProblem
+        resource={resource}
+        list={{ href: '/clients', name: 'Clients' }}
+        assignedOnly={!onMenu(user, 'clients')}
+      />
+    );
   if (!resource.data) return <Empty />;
   const property = resource.data;
   const clientId = property.clientId || property.client?.id || '';

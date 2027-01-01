@@ -32,6 +32,66 @@ test('a list on a phone shows the status and the amount of every record without 
   expect(button.height).toBeGreaterThanOrEqual(44);
 });
 
+test('a tap anywhere on a card opens the record, and its controls are large enough for a thumb', async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, admin);
+  const lastName = word();
+  const client = await api(page.context(), 'POST', '/clients', { firstName: 'Mina', lastName });
+  const job = await api(page.context(), 'POST', '/jobs', {
+    clientId: client.id,
+    title: `Hedge ${word()}`,
+    lineItems: [{ name: 'Cutting', quantity: 1, unitPriceCents: 4500 }],
+  });
+  const context = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    storageState: await page.context().storageState(),
+  });
+  const phone = await context.newPage();
+  const card = phone.getByRole('row').filter({ hasText: lastName });
+  const tap = async (x, y) => {
+    await card.scrollIntoViewIfNeeded();
+    const box = await card.boundingBox();
+    await phone.touchscreen.tap(box.x + box.width * x, box.y + box.height * y);
+  };
+  // The amount, the client and the empty part beside the date.
+  for (const [x, y] of [
+    [0.92, 0.25],
+    [0.12, 0.8],
+    [0.95, 0.9],
+  ]) {
+    await phone.goto('/jobs');
+    await phone.getByPlaceholder('Search jobs…').fill(job.title);
+    await expect(phone.getByRole('row').filter({ hasText: 'Hedge' })).toHaveCount(1);
+    await tap(x, y);
+    await expect(phone).toHaveURL(new RegExp(`/jobs/${job.id}$`));
+  }
+
+  const find = async () => {
+    await phone.goto('/clients');
+    await phone.getByPlaceholder('Search names, emails, or phones…').fill(lastName);
+    await expect(phone.getByRole('row').filter({ hasText: 'Mina' })).toHaveCount(1);
+  };
+  await find();
+  const box = card.getByRole('checkbox');
+  for (const control of [card.locator('.select-cell label'), card.locator('summary')]) {
+    const size = await control.boundingBox();
+    expect(size.width).toBeGreaterThanOrEqual(44);
+    expect(size.height).toBeGreaterThanOrEqual(44);
+  }
+  // The controls do their own work and do not open the record.
+  await card.locator('.select-cell label').tap();
+  await expect(box).toBeChecked();
+  await card.locator('summary').tap();
+  await expect(card.getByRole('menuitem', { name: 'Archive' })).toBeVisible();
+  await expect(phone).toHaveURL(/\/clients(\?.*)?$/);
+  await find();
+  await tap(0.9, 0.9);
+  await expect(phone).toHaveURL(new RegExp(`/clients/${client.id}$`));
+});
+
 test('rarely used actions of a record are under More, and Escape gives the focus back', async ({ page }) => {
   await signIn(page, admin);
   const client = await api(page.context(), 'POST', '/clients', { firstName: 'Mina', lastName: word() });

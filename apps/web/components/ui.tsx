@@ -641,17 +641,19 @@ export function Empty({
   title = 'Nothing here yet',
   text,
   action,
+  heading: Heading = 'h3',
 }: {
   title?: string;
   text?: string;
   action?: ReactNode;
+  /** h1 where this is all there is on a page whose header has no heading. */ heading?: 'h1' | 'h3';
 }) {
   return (
     <div className="empty">
       <div className="empty-icon">
         <Inbox size={28} />
       </div>
-      <h3>{title}</h3>
+      <Heading>{title}</Heading>
       {text && <p>{text}</p>}
       {action}
     </div>

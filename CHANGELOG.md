@@ -13,6 +13,10 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 - Empty lists of a new company say what is missing and what to do next, in plain words. Some still had slogans, and an
   empty client list suggested another filter when none was set.
+- The link of a single record, such as an invoice, says in plain words when a person's role does not include it, as lists
+  already did. A record that does not exist leads back to its list, and both pages have a main heading.
+- On a phone a tap anywhere on a client, request, quote, job or invoice opens it, and the checkbox and the menu of a client
+  are large enough for a thumb.
 
 ## [0.4.0] - 2027-01-01
 

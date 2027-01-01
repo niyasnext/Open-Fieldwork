@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from 'react';
 import { ArrowUpRight, Archive, Mail, MoreHorizontal, RotateCcw, Tags, Trash2, Merge } from 'lucide-react';
 import { save, type Classification, type Client } from '@/lib/api';
 import { useResource } from '@/lib/hooks';
@@ -415,12 +415,16 @@ export function ClientRowMenu({
     }
     const rect = summary.getBoundingClientRect(),
       right = Math.max(8, window.innerWidth - rect.right);
-    setPlace(
-      window.innerHeight - rect.bottom < 200
-        ? { bottom: window.innerHeight - rect.top + 4, right }
-        : { top: rect.bottom + 4, right },
-    );
+    setPlace({ top: rect.bottom + 4, right });
   };
+  // Without enough room below, it opens upward. Its height depends on the permissions and is larger on a phone.
+  useLayoutEffect(() => {
+    const summary = ref.current?.querySelector('summary')?.getBoundingClientRect(),
+      height = ref.current?.querySelector('[role=menu]')?.getBoundingClientRect().height;
+    if (!place?.top || !summary || !height) return;
+    if (summary.bottom + 4 + height > window.innerHeight && summary.top - 4 - height >= 0)
+      setPlace({ bottom: window.innerHeight - summary.top + 4, right: place.right });
+  }, [place]);
   useEffect(() => {
     if (!place) return;
     const close = () => ref.current?.removeAttribute('open');

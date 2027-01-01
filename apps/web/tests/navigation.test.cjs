@@ -124,7 +124,11 @@ test('a page that a person cannot use is refused; one that is only off the menu 
   assert.equal(mayOpen(office({ menu: { ...full.menu, quotes: false } }), 'quotes'), true);
   assert.equal(mayOpen(office({ quotes: 'NONE' }), 'quotes'), false);
   assert.equal(mayOpen(office({ invoices: 'NONE' }), 'invoicing'), false);
-  assert.equal(mayOpen(office({ clients: 'NAME_ADDRESS' }), 'clients'), false);
+  // Properties and chemical treatments are part of the clients.
+  for (const key of ['clients', 'properties', 'chemicals']) {
+    assert.equal(mayOpen(office({ clients: 'NAME_ADDRESS' }), key), false, key);
+    assert.equal(mayOpen(office({ clients: 'VIEW' }), key), true, key);
+  }
   // Every page of a person's menu can be opened.
   for (const user of [admin, field, office(), office({ clients: 'NAME_ADDRESS' }), office({ reports: false })])
     for (const page of menuFor(user)
