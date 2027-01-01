@@ -9,6 +9,11 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ## [Unreleased]
 
+### Fixed
+
+- Empty lists of a new company say what is missing and what to do next, in plain words. Some still had slogans, and an
+  empty client list suggested another filter when none was set.
+
 ## [0.4.0] - 2027-01-01
 
 This version makes daily work easier to find: a shorter menu, Settings by topic, and screens that fit a phone. No feature

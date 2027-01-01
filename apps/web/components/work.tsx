@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { emptyWork } from '@/lib/empty-list';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -296,20 +297,11 @@ export function WorkList({ kind, refresh, notify, user }: PageProps & { kind: Wo
           <WorkTable kind={kind} rows={rows} showFinancial={user.role !== 'FIELD'} />
         ) : (
           <Empty
-            title={
-              search || status !== 'all'
-                ? `No matching ${kind}`
-                : creates
-                  ? `Your first ${singular[kind]} starts here`
-                  : `No ${kind} yet`
-            }
-            text={
-              search || status !== 'all'
-                ? 'Try another search or status filter.'
-                : creates
-                  ? `Create ${kind === 'invoices' ? 'an' : 'a'} ${singular[kind]} to keep your business moving forward.`
-                  : `${user.role === 'FIELD' ? 'Jobs you are assigned to' : `Your company’s ${kind}`} appear here.`
-            }
+            {...emptyWork(kind, {
+              filtered: !!search || status !== 'all',
+              creates,
+              field: user.role === 'FIELD',
+            })}
             action={
               creates &&
               !search &&

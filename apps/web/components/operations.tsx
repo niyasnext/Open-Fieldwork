@@ -66,7 +66,7 @@ export function Operations({ page, refresh, notify, user }: PageProps & { page: 
         ) : !filtered.length ? (
           <Empty
             title={search ? 'No matching records' : `Add your first ${title}`}
-            text={search ? 'Try a different search.' : `Create a ${title} to keep the details in one place.`}
+            text={search ? 'Try a different search.' : undefined}
             action={
               !search && (
                 <Button variant="secondary" onClick={() => setOpen(true)}>

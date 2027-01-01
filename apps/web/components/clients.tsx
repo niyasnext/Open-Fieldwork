@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { emptyClients } from '@/lib/empty-list';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, Fragment, useEffect } from 'react';
 import {
@@ -473,14 +474,11 @@ function ClientDirectory({ refresh, notify, user }: PageProps) {
           </div>
         ) : (
           <Empty
-            title={
-              search || tagIds.length || sourceId
-                ? 'No clients match your filters'
-                : status === 'archived'
-                  ? 'No archived clients'
-                  : 'Great service starts with a client'
-            }
-            text={canEdit ? 'Try another filter or add a new client to your directory.' : 'Try another filter.'}
+            {...emptyClients({
+              filtered: !!(search || tagIds.length || sourceId) || status === 'lead' || status === 'client',
+              archived: status === 'archived',
+              edits: canEdit,
+            })}
             action={
               canEdit && (
                 <Button variant="secondary" onClick={() => setCreate(true)}>
