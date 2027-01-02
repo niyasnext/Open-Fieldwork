@@ -22,6 +22,22 @@ test('The shown name and the line under it', () => {
   assert.equal(names.nameDetail({}), '');
 });
 
+test('The client portal greets a person by first name and a company by its full name', () => {
+  const greeting = (parts) => names.greetingName({ name: names.nameFromParts(parts), ...parts });
+  assert.equal(greeting({ firstName: 'Alex', lastName: 'Morgan' }), 'Alex');
+  assert.equal(greeting({ firstName: 'Mary Ann', lastName: 'Lee' }), 'Mary Ann', 'the whole first name');
+  assert.equal(greeting({ companyName: 'Green Valley School' }), 'Green Valley School');
+  const both = { firstName: 'Asha', lastName: 'Rao', companyName: 'Alder Tree Works' };
+  assert.equal(greeting({ ...both, companyNamePrimary: true }), 'Alder Tree Works', 'shown as the company');
+  assert.equal(greeting({ ...both, companyNamePrimary: false }), 'Asha', 'shown as the person');
+  assert.equal(greeting({ title: 'MR', lastName: 'van Dyke' }), 'van Dyke', 'only a last name');
+  assert.equal(
+    names.greetingName({ name: 'Green Valley School', firstName: null, companyNamePrimary: false }),
+    'Green Valley School',
+    'a single name without parts',
+  );
+});
+
 test('The form sends parts once any is filled, a single name otherwise, and explains what is missing', () => {
   const blank = { title: '', firstName: '', lastName: '', companyName: '', companyNamePrimary: false };
   assert.deepEqual(

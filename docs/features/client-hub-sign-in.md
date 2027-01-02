@@ -31,6 +31,7 @@ Each company has a public client hub sign-in page. Clients enter their email add
 
 - `/client-hub/<key>` (`apps/web/components/client-hub-sign-in.tsx`, `apps/web/lib/client-hub-sign-in.ts`): company name, logo and brand color as on public request forms; an email field; and the generic confirmation with **Use another email address**. A retired address says to use the website link or a link from an email.
 - Portal: the expired-link prompt replaces the error message when the refusal carries `signIn`. A link that is refused has no **Try again**; other failures, such as a lost connection, have it.
+- **Greeting:** the portal and its staff preview greet a person by first name ("Welcome, Alex.") and a company by its full name ("Welcome, Green Valley School."). A client with both is greeted as the profile shows them: by the company name when it is the primary name, else by first name. A client without a first name is greeted by the whole name (`greetingName` in `apps/web/lib/client-names.ts`).
 - Another portal link opened in the same tab starts the portal again with that link. Nothing of the link before stays on the screen, also when the new link is refused.
 
 ## Limits
