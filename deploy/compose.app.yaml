@@ -4,7 +4,7 @@
 #   docker compose -f compose.yaml -f deploy/compose.app.yaml --profile bootstrap run --rm seed   # first administrator
 #
 # This builds the images on your machine. To use the published ones instead, set DEPLOY_IMAGE_TAG to a release such as
-# 0.4.0, run the first command with `pull` in place of `up ...`, then `up -d --no-build --wait`.
+# 0.4.1, run the first command with `pull` in place of `up ...`, then `up -d --no-build --wait`.
 #
 # Values come from the root .env (see .env.example and docs/getting-started/self-hosting.md). Settings that differ
 # between your workstation and the containers use a DEPLOY_ prefix, so the same .env serves `pnpm dev` and Docker.

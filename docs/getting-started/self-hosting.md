@@ -57,7 +57,7 @@ administrator). Choose one of two ways to get them.
 Add the version you checked out to `.env`, without the `v` of the tag:
 
 ```dotenv
-DEPLOY_IMAGE_TAG=0.4.0
+DEPLOY_IMAGE_TAG=0.4.1
 ```
 
 ```bash
@@ -83,7 +83,7 @@ The published images carry a signed statement of the commit and the workflow tha
 [GitHub CLI](https://cli.github.com):
 
 ```bash
-gh attestation verify oci://ghcr.io/niyasnext/open-fieldwork-api:0.4.0 --repo niyasnext/Open-Fieldwork
+gh attestation verify oci://ghcr.io/niyasnext/open-fieldwork-api:0.4.1 --repo niyasnext/Open-Fieldwork
 ```
 
 ## 3. Create the first administrator
