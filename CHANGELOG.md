@@ -17,6 +17,8 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
   already did. A record that does not exist leads back to its list, and both pages have a main heading.
 - On a phone a tap anywhere on a client, request, quote, job or invoice opens it, and the checkbox and the menu of a client
   are large enough for a thumb.
+- The client portal greets a company by its full name instead of the first word of it. People are greeted by first name,
+  and a client without a first name by the whole name.
 
 ## [0.4.0] - 2027-01-01
 

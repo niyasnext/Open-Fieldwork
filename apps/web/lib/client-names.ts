@@ -28,6 +28,13 @@ export function nameFromParts(parts: NameParts) {
 export const hasParts = (parts: NameParts) =>
   !!(clean(parts.firstName) || clean(parts.lastName) || clean(parts.companyName));
 
+/**
+ * How the client portal greets a client: a person by first name, a company by its full name. A client without a first
+ * name is greeted by the whole name, because a single name can be a company's.
+ */
+export const greetingName = (client: { name: string } & Pick<NameParts, 'firstName' | 'companyNamePrimary'>) =>
+  (!client.companyNamePrimary && clean(client.firstName)) || client.name;
+
 /** The person behind the client, with their title ("Ms. Asha Rao"), when the parts name one. */
 export function personLabel(parts: NameParts) {
   const person = [clean(parts.firstName), clean(parts.lastName)].filter(Boolean).join(' ');

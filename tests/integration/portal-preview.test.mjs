@@ -203,6 +203,27 @@ test('staff portal preview', async (t) => {
     },
   );
 
+  await t.test('the portal and its preview say how to greet a client who has a first name and a company', async () => {
+    const parts = { firstName: 'Asha', lastName: 'Rao', companyName: `Alder Tree Works ${suffix}` };
+    for (const [companyNamePrimary, name] of [
+      [true, parts.companyName],
+      [false, 'Asha Rao'],
+    ]) {
+      const both = await ok('POST', '/clients', { ...parts, companyNamePrimary });
+      const link = await ok('POST', `/clients/${both.id}/portal-access`, {});
+      const own = await api('GET', '/portal', undefined, null, {
+        'x-portal-token': new URL(link.url).hash.replace('#token=', ''),
+      });
+      assert.equal(own.status, 200);
+      const seen = await ok('GET', `/clients/${both.id}/portal-preview`);
+      for (const view of [own.data, seen])
+        assert.deepEqual(
+          [view.client.name, view.client.firstName, view.client.companyNamePrimary],
+          [name, 'Asha', companyNamePrimary],
+        );
+    }
+  });
+
   await t.test('a preview cannot act: the portal’s write endpoints need the client’s own link', async () => {
     for (const [path, body] of [
       [`/portal/quotes/${sentQuote.id}/approve`, { name: 'Staff' }],

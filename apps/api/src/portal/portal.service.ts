@@ -234,7 +234,16 @@ export async function portalView(
       }),
     tx.client.findFirst({
       where: { id: clientId, companyId: companyId },
-      select: { id: true, name: true, email: true, phone: true, billingAddress: true },
+      // The first name, and whether the company name is the shown name, decide how the portal greets the client.
+      select: {
+        id: true,
+        name: true,
+        firstName: true,
+        companyNamePrimary: true,
+        email: true,
+        phone: true,
+        billingAddress: true,
+      },
     }),
     tx.property.findMany({ where: scope, select: propertySelect, orderBy: { name: 'asc' }, take: 500 }),
     // A quote with requested changes is hidden until staff amend and resend it.

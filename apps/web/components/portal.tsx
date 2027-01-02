@@ -63,6 +63,7 @@ import { clientViewOf } from '@/lib/quote-details';
 import { PortalQuoteNotes } from './quote-details';
 import { canConfirmVisit } from '@/lib/appointment-reminders';
 import type { PublicCustomField } from '@/lib/custom-fields';
+import { greetingName } from '@/lib/client-names';
 import { previewNotice, previewTarget, type PreviewTarget } from '@/lib/portal-preview';
 import { expiredLinkKey, onNextPortalLink, portalLinkCode, signInPath } from '@/lib/client-hub-sign-in';
 import {
@@ -475,7 +476,7 @@ export function Portal() {
                 <>
                   <div className="page-heading">
                     <div>
-                      <h1>Welcome, {data.client.name.split(' ')[0]}.</h1>
+                      <h1>Welcome, {greetingName(data.client)}.</h1>
                       <p>View your {word.many}, invoices, and upcoming service visits.</p>
                     </div>
                     <Button disabled={!!preview} onClick={() => setAction('request')}>
