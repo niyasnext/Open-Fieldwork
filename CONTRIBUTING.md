@@ -155,7 +155,7 @@ the release notes name you.
 1. Set the version in the root `package.json` and in the three workspace packages.
 2. In `CHANGELOG.md`, move the entries from "Unreleased" to a section with the version and date. Mention new migrations,
    new settings and anything an operator must do.
-3. Merge that to `main`, then push the tag: `git tag -a v0.4.0 -m "Open Fieldwork 0.4.0" && git push origin v0.4.0`.
+3. Merge that to `main`, then push the tag: `git tag -a v0.4.1 -m "Open Fieldwork 0.4.1" && git push origin v0.4.1`.
 4. The release workflow checks that the tag, version and changelog agree and runs the checks. It then builds, starts and
    publishes the container images for amd64 and arm64, and at last the release with the changelog section and the list of
    merged pull requests.

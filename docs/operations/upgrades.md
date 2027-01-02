@@ -4,8 +4,8 @@ Open Fieldwork upgrades are forward-only: each release adds database migrations 
 the new API starts. Migrations are never edited after release, and none of them deletes business data without an
 explicit, documented reason in the release notes.
 
-Read [From 0.3.0](#from-030), [From 0.2.0](#from-020) or [From 0.1.0](#from-010) as well, depending on the version you
-have now.
+Read [From 0.4.0](#from-040), [From 0.3.0](#from-030), [From 0.2.0](#from-020) or [From 0.1.0](#from-010) as well,
+depending on the version you have now.
 
 ## Before you upgrade
 
@@ -48,6 +48,11 @@ docker compose -f compose.yaml -f deploy/compose.app.yaml logs migrate
 
 The safest recovery is to restore the backup taken before the upgrade, fix the cause, and upgrade again. Do not edit
 migration files to get past an error; ask in the issue tracker if a migration fails on your data.
+
+## From 0.4.0
+
+Upgrade as described above. No setting has to change, and the database stays as it is. Reload pages that were open during
+the upgrade once.
 
 ## From 0.3.0
 

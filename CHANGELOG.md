@@ -9,6 +9,10 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 
 ## [Unreleased]
 
+## [0.4.1] - 2027-01-02
+
+This version corrects small things in 0.4.0. There is no change of the database, and no setting has to change.
+
 ### Fixed
 
 - Empty lists of a new company say what is missing and what to do next, in plain words. Some still had slogans, and an
@@ -18,7 +22,7 @@ are marked **Breaking** and explained. Patch versions (0.1.1 …) contain only f
 - On a phone a tap anywhere on a client, request, quote, job or invoice opens it, and the checkbox and the menu of a client
   are large enough for a thumb.
 - The client portal greets a company by its full name instead of the first word of it. People are greeted by first name,
-  and a client without a first name by the whole name.
+  and a client without a first name by the whole name. Contributed by rosh4976 (#106).
 
 ## [0.4.0] - 2027-01-01
 
@@ -326,7 +330,8 @@ The first public release.
 - Online payments work only with the simulated gateway. No real payment provider is included.
 - See the [product overview](docs/product/overview.md#current-limitations) for the rest.
 
-[Unreleased]: https://github.com/niyasnext/Open-Fieldwork/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/niyasnext/Open-Fieldwork/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.4.1
 [0.4.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.4.0
 [0.3.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.3.0
 [0.2.0]: https://github.com/niyasnext/Open-Fieldwork/releases/tag/v0.2.0
